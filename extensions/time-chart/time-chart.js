@@ -26,6 +26,7 @@
     range: 'all', // where everyone starts: all | lastN | mtd | lastMonth | qtd | ytd | last12m
     rangeN: 30, // days for Last N days
     rangeAnchor: 'data', // ranges end at: data (the latest date in the data) | today
+    rangeFrom: '', rangeTo: '', // range = custom: yyyy-mm-dd
     grains: ['day', 'week', 'month', 'quarter', 'year'], // grain buttons offered (finer than the data is never offered)
     showTotal: true, // total above each stacked bar
     roundWhere: 'top', // top (end of each bar) | both (both ends) | segments (every segment) | none
@@ -72,7 +73,7 @@
   }
   // new settings: keep what the viewer picked with the buttons (Month, Line, 100%…), except a start setting
   // the author just changed in Format (that one applies right away)
-  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels', range: 'range', rangeN: 'range', rangeAnchor: 'range' };
+  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range' };
   function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
@@ -324,6 +325,7 @@
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
     const k = g.dataset.ctl; view[k] = b.dataset.v;
     try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ }
+    saveStartView();
     if (k === 'grain') { selected = null; sendSelection(); }
     render();
   }
@@ -333,7 +335,31 @@
   const RANGES = [['all', 'All dates'], ['last7', 'Last 7 days'], ['last30', 'Last 30 days'], ['last90', 'Last 90 days'], ['mtd', 'Month to date'], ['lastMonth', 'Last month'], ['qtd', 'Quarter to date'], ['ytd', 'Year to date'], ['last12m', 'Last 12 months']];
   function vRange () {
     if (view.range && view.range.kind) return view.range;
-    return cfg.range === 'lastN' ? { kind: 'lastN', n: +cfg.rangeN || 30 } : { kind: cfg.range || 'all' };
+    if (cfg.range === 'lastN') return { kind: 'lastN', n: +cfg.rangeN || 30 };
+    if (cfg.range === 'custom') return { kind: 'custom', from: parseIso(cfg.rangeFrom), to: parseIso(cfg.rangeTo) };
+    return { kind: cfg.range || 'all' };
+  }
+  // editing the dashboard (Tableau Desktop or web edit): the buttons you press also set the view everyone starts
+  // with, so the published dashboard opens the way you left it (Last 30 days, Day, Stacked …)
+  const authoring = () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (e) { return false; } };
+  function saveStartView () {
+    if (!authoring()) return;
+    const r = vRange();
+    const next = { ...cfg };
+    if (view.grain) next.grain = view.grain;
+    if (view.type) next.chartType = view.type;
+    if (view.mode) next.mode = view.mode;
+    if (view.labels) next.labels = view.labels;
+    if (view.range) {
+      next.range = r.kind;
+      if (r.kind === 'lastN') next.rangeN = r.n;
+      if (r.kind === 'custom') { next.rangeFrom = isoDay(r.from); next.rangeTo = isoDay(r.to); }
+    }
+    try {
+      cfg = next; // the event that follows then finds nothing changed and keeps the view as it is
+      tableau.extensions.settings.set('config', JSON.stringify(next));
+      tableau.extensions.settings.saveAsync().catch((e) => console.warn('Could not save the start view', e));
+    } catch (e) { console.warn('Could not save the start view', e); }
   }
   function anchorT () {
     if (cfg.rangeAnchor === 'today') { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
@@ -370,6 +396,7 @@
   function setRange (r) {
     view.range = r;
     try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ }
+    saveStartView();
     selected = null; sendSelection(); render();
   }
   function closeRange () { const p = $('rangePop'); if (p) p.remove(); }
@@ -487,10 +514,21 @@
       return best;
     }
     function flushLabels () {
-      const c = chooseStyle(pendingIn, lw, true, lab);
-      if (c) pendingIn.forEach((it) => { const L = it.variants[c.v] || it.variants[0]; if (L.length && (c.rot ? fitsV : fitsH)(L, c.fs, it.w, it.h, lw)) putLabel({ lines: c.rot ? [L.join(' · ')] : L, fs: c.fs, rot: c.rot }, it.x, it.y, it.color, 'tc-lab'); });
+      // inside the bars: one size for the whole chart (the largest at which the most labels fit); then each label
+      // the best way it fits: as it is → shorter → value only → upright
+      const ways = (it, fs) => {
+        for (const L of it.variants) if (L.length && fitsH(L, fs, it.w, it.h, lw)) return { lines: L, fs, rot: false };
+        for (const L of it.variants) if (L.length && fitsV(L, fs, it.w, it.h, lw)) return { lines: [L.join(' · ')], fs, rot: true };
+        return null;
+      };
+      let bestFs = lab; let bestN = -1;
+      for (let fs = lab; fs >= Math.max(7, lab - 4); fs--) { const nOk = pendingIn.filter((it) => ways(it, fs)).length; if (nOk > bestN) { bestN = nOk; bestFs = fs; } if (nOk === pendingIn.length) break; }
+      // keep the labels alike: if most bars need the shorter form, use it everywhere (a bar that fits nothing shorter still gets its own)
+      const need = pendingIn.map((it) => { const w = ways(it, bestFs); return w ? it.variants.findIndex((L) => L.length && (L === w.lines || L.join(' · ') === w.lines[0])) : -1; }).filter((v) => v >= 0).sort((x, y) => x - y);
+      const vMin = need.length ? need[Math.floor(need.length / 2)] : 0;
+      pendingIn.forEach((it) => { const sub = { ...it, variants: it.variants.slice(vMin).filter((L) => L.length) }; putLabel(ways(sub.variants.length ? sub : it, bestFs) || ways(it, bestFs), it.x, it.y, it.color, 'tc-lab'); });
       const t = chooseStyle(pendingTop, totW, false, tot);
-      if (t) pendingTop.forEach((it) => { const L = it.variants[t.v] || it.variants[0]; if (L.length && fitsH(L, t.fs, it.w, it.h, totW)) putLabel({ lines: L, fs: t.fs, rot: false }, it.x, it.y(t.fs), cfg.totalColor || '#0b0b0b', 'tc-total', totW); });
+      if (t) pendingTop.forEach((it) => { const L = it.variants[t.v] || it.variants[0]; if (L.length && fitsH(L, t.fs, it.w, it.h, totW)) putLabel({ lines: L, fs: t.fs, rot: false }, it.x, it.y(t.fs), cfg.totalColor || '#0b0b0b', 'tc-total', totW); else { const L2 = it.variants[1] || L; if (L2.length && fitsH(L2, t.fs, it.w, it.h, totW)) putLabel({ lines: L2, fs: t.fs, rot: false }, it.x, it.y(t.fs), cfg.totalColor || '#0b0b0b', 'tc-total', totW); } });
     }
     function putLabel (f, x, yMid, color, cls, weight) {
       if (!f) return;
@@ -523,7 +561,7 @@
           node.addEventListener('mousemove', (e) => showTip(e, p, s.m)); node.addEventListener('mouseleave', hideTooltip);
           // labels inside the segment when they fit
           const lines = single ? (labs === 'none' ? [] : [valTxt(p, s.m)]) : labelLines(p, s.m);
-          if (lines.length && !single) pendingIn.push({ variants: [lines, shortLines(p, s.m)], w: bw, h, x: cx(i), y: (y1 + y2) / 2, color: inkFor(color) });
+          if (lines.length && !single) pendingIn.push({ variants: [lines, shortLines(p, s.m), labs === 'both' ? [valShort(p, s.m)] : []], w: bw, h, x: cx(i), y: (y1 + y2) / 2, color: inkFor(color) });
           // one series: the value above the bar
           if (single && lines.length) pendingTop.push({ variants: [lines, [valShort(p, s.m)]], w: step - 1, h: tot + 6, x: cx(i), y: (fs) => (s.v >= 0 ? y1 - 5 - fs / 3 : y2 + fs) });
         });

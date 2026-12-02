@@ -59,6 +59,7 @@
     $('radiusVal').textContent = (+cfg.cornerRadius >= 30 ? 'fully round' : (+cfg.cornerRadius || 0) + ' px'); $('radiusField').hidden = cfg.roundWhere === 'none';
     $('bgColorField').hidden = cfg.background !== 'custom';
     $('rangeNField').hidden = cfg.range !== 'lastN';
+    $('rangeFromField').hidden = $('rangeToField').hidden = cfg.range !== 'custom';
     $('labelColorInput').style.opacity = cfg.labelColorMode === 'custom' ? 1 : 0.35; $('grainList').classList.toggle('off', !cfg.btnGrain); }
   function drawGrains () { $('grainList').innerHTML = GRAINS.map(([g, t]) => `<label class="fx-check"><input type="checkbox" data-g="${g}" ${cfg.grains.includes(g) ? 'checked' : ''}> ${t}</label>`).join(''); }
   function drawColors () {
