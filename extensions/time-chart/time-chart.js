@@ -49,13 +49,24 @@
     worksheet.addEventListener(tableau.TableauEventType.SummaryDataChanged, refresh);
     try { worksheet.addEventListener(tableau.TableauEventType.FilterChanged, refresh); } catch (e) { /* n/a */ }
     try { (await worksheet.getParametersAsync()).forEach((p) => p.addEventListener(tableau.TableauEventType.ParameterChanged, refresh)); } catch (e) { /* none */ }
-    try { tableau.extensions.settings.addEventListener(tableau.TableauEventType.SettingsChanged, () => { loadSettings(); render(); }); } catch (e) { /* n/a */ }
+    try { tableau.extensions.settings.addEventListener(tableau.TableauEventType.SettingsChanged, settingsChanged); } catch (e) { /* n/a */ }
     const ro = new ResizeObserver(debounce(() => { const c = $('chart'); if (model && (c.clientWidth !== drawn.w || c.clientHeight !== drawn.h)) render(); }, 60));
     ro.observe(document.body);
     document.addEventListener('click', (e) => { if (selected && !e.target.closest('[data-pick], .tc-controls')) { selected = null; sendSelection(); paintSelection(); } });
     $('controls').addEventListener('click', onControl);
     ExtMenu.attach(() => { hideTooltip(); return [ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }]; });
     load();
+  }
+  // new settings: keep what the viewer picked with the buttons (Month, Line, 100%…), except a start setting
+  // the author just changed in Format (that one applies right away)
+  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels' };
+  function settingsChanged () {
+    const before = { ...cfg };
+    loadSettings();
+    let dropped = false;
+    for (const k in VIEW_OF) if (before[k] !== cfg[k] && view[VIEW_OF[k]] !== undefined) { delete view[VIEW_OF[k]]; dropped = true; }
+    if (dropped) { try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ } }
+    render();
   }
   const viewKey = () => 'timechart.view.' + (worksheet && worksheet.name) + '.' + location.pathname;
   let loading = false; let loadAgain = false; let eventTimer = 0;
@@ -542,7 +553,7 @@
     const url = new URL('format.html' + window.location.search, window.location.href).href;
     const c2 = model && model.members ? { members: model.members.map((m, i) => ({ name: m.name, color: memColor(m.name, i) })), isDate: model.isDate, native: model.native, hasColor: model.hasColor } : { members: [] };
     try { await tableau.extensions.ui.displayDialogAsync(url, JSON.stringify({ ctx: c2, defaults: DEFAULTS }), { width: 540, height: 720 }); } catch (e) { if (!(tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser)) console.error(e); }
-    loadSettings(); view = {}; try { sessionStorage.removeItem(viewKey()); } catch (er) { /* none */ } render();
+    settingsChanged();
   }
 
   // ================================================================ helpers

@@ -23,4 +23,5 @@ A measure over time as **bars, lines or area**, split by an optional **Color** d
 - Same loading as the other extensions: "Loading…" first, "Updating…" while filters apply, "No data for the current filters".
 
 ## Version history
+- **1.0.1**: Fixed: changing anything in Format Extension reset the chart to its starting view. The viewer's picks (e.g. Month, Line, 100%) now stay; only a start setting you change in Format (chart, stacking, date level, labels) applies right away.
 - **1.0.0**: First version.
