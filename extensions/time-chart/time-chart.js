@@ -22,6 +22,10 @@
     showAs: 'value', // value | pctPeriod | pctTotal | running | diff
     // viewer buttons on the chart
     btnGrain: true, btnType: true, btnMode: true, btnLabels: true,
+    btnRange: true, // date range button: calendar (from – to) and Last N days
+    range: 'all', // where everyone starts: all | lastN | mtd | lastMonth | qtd | ytd | last12m
+    rangeN: 30, // days for Last N days
+    rangeAnchor: 'data', // ranges end at: data (the latest date in the data) | today
     grains: ['day', 'week', 'month', 'quarter', 'year'], // grain buttons offered (finer than the data is never offered)
     showTotal: true, // total above each stacked bar
     roundWhere: 'top', // top (end of each bar) | both (both ends) | segments (every segment) | none
@@ -53,14 +57,15 @@
     try { tableau.extensions.settings.addEventListener(tableau.TableauEventType.SettingsChanged, settingsChanged); } catch (e) { /* n/a */ }
     const ro = new ResizeObserver(debounce(() => { const c = $('chart'); if (model && (c.clientWidth !== drawn.w || c.clientHeight !== drawn.h)) render(); }, 60));
     ro.observe(document.body);
-    document.addEventListener('click', (e) => { if (selected && !e.target.closest('[data-pick], .tc-controls')) { selected = null; sendSelection(); paintSelection(); } });
+    document.addEventListener('click', (e) => { if (!e.target.closest('.tc-pop, [data-range-btn]')) closeRange(); });
+    document.addEventListener('click', (e) => { if (selected && !e.target.closest('[data-pick], .tc-controls, .tc-pop')) { selected = null; sendSelection(); paintSelection(); } });
     $('controls').addEventListener('click', onControl);
     ExtMenu.attach(() => { hideTooltip(); return [ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }]; });
     load();
   }
   // new settings: keep what the viewer picked with the buttons (Month, Line, 100%…), except a start setting
   // the author just changed in Format (that one applies right away)
-  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels' };
+  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels', range: 'range', rangeN: 'range', rangeAnchor: 'range' };
   function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
@@ -219,7 +224,9 @@
   function periods () {
     const g = currentGrain();
     const map = new Map();
+    const rb = rangeBounds();
     model.recs.forEach((r) => {
+      if (rb && (r.t < rb.from || r.t > rb.to)) return; // outside the date range picked
       const k = model.isDate ? periodStart(r.t, g) : r.label;
       if (!map.has(k)) map.set(k, { key: k, t: model.isDate ? k : null, label: model.isDate ? null : r.label, seen: map.size, by: new Map() });
       const p = map.get(k);
@@ -274,6 +281,7 @@
     P = periods();
     chrome(true);
     const W = box.clientWidth; const H = box.clientHeight;
+    if (!P.length && rangeBounds()) return showEmpty(`<b>No data</b> in ${esc(rangeName(vRange()).toLowerCase())}.<br><span style="color:var(--ink-3)">Pick another range with the calendar button.</span>`);
     if (W < 80 || H < 60 || !P.length) return;
     draw(box, W, H);
   }
@@ -290,6 +298,10 @@
     };
     let html = '';
     const gs = grainsOffered();
+    if (cfg.btnRange && model.isDate) {
+      const rb = rangeBounds(); const r = vRange();
+      html += `<span class="tc-seg"><button type="button" data-range-btn class="tc-range${r.kind !== 'all' ? ' on' : ''}" title="Date range"><svg viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 5.5h11M4.5 1v3M9.5 1v3" stroke="currentColor" stroke-width="1.3"/></svg>${esc(rangeName(r))}${rb ? `<small>${esc(fmtDay(rb.from) + ' – ' + fmtDay(rb.to))}</small>` : ''}</button></span>`;
+    }
     if (cfg.btnGrain && gs.length > 1) html += seg('grain', currentGrain(), gs.map((g) => [g, GRAIN_NAME[g]]));
     if (cfg.btnType) html += seg('type', vType(), [['bar', 'Bar', I.bar], ['line', 'Line', I.line], ['area', 'Area', I.area]]);
     if (cfg.btnMode && model.hasColor && model.members.length > 1) html += seg('mode', vMode(), [['stack', 'Stacked'], ['pct', '100%']]);
@@ -301,11 +313,83 @@
     if (!lg.hidden) lg.innerHTML = model.members.map((m, i) => `<span><i style="background:${memColor(m.name, i)}"></i>${esc(m.name)}</span>`).join('');
   }
   function onControl (e) {
+    if (e.target.closest('[data-range-btn]')) { e.stopPropagation(); toggleRange(e.target.closest('[data-range-btn]')); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
     const k = g.dataset.ctl; view[k] = b.dataset.v;
     try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ }
     if (k === 'grain') { selected = null; sendSelection(); }
     render();
+  }
+
+  // ---------------------------------------------------------------- date range: Last N days, MTD … or a calendar from – to
+  const DAY = 864e5;
+  const RANGES = [['all', 'All dates'], ['last7', 'Last 7 days'], ['last30', 'Last 30 days'], ['last90', 'Last 90 days'], ['mtd', 'Month to date'], ['lastMonth', 'Last month'], ['qtd', 'Quarter to date'], ['ytd', 'Year to date'], ['last12m', 'Last 12 months']];
+  function vRange () {
+    if (view.range && view.range.kind) return view.range;
+    return cfg.range === 'lastN' ? { kind: 'lastN', n: +cfg.rangeN || 30 } : { kind: cfg.range || 'all' };
+  }
+  function anchorT () {
+    if (cfg.rangeAnchor === 'today') { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+    let mx = -Infinity; model.recs.forEach((r) => { if (r.t !== null && r.t > mx) mx = r.t; }); return mx;
+  }
+  function rangeBounds () {
+    if (!model || !model.isDate) return null;
+    const r = vRange(); if (r.kind === 'all') return null;
+    if (r.kind === 'custom') return r.from && r.to ? { from: Math.min(r.from, r.to), to: Math.max(r.from, r.to) } : null;
+    const a = anchorT(); if (!Number.isFinite(a)) return null;
+    const d = new Date(a); const y = d.getUTCFullYear(); const m = d.getUTCMonth();
+    const lastN = (n) => ({ from: a - (Math.max(1, n) - 1) * DAY, to: a });
+    switch (r.kind) {
+      case 'last7': return lastN(7);
+      case 'last30': return lastN(30);
+      case 'last90': return lastN(90);
+      case 'lastN': return lastN(+r.n || 30);
+      case 'mtd': return { from: Date.UTC(y, m, 1), to: a };
+      case 'lastMonth': return { from: Date.UTC(y, m - 1, 1), to: Date.UTC(y, m, 1) - DAY };
+      case 'qtd': return { from: Date.UTC(y, Math.floor(m / 3) * 3, 1), to: a };
+      case 'ytd': return { from: Date.UTC(y, 0, 1), to: a };
+      case 'last12m': return { from: Date.UTC(y, m - 11, 1), to: a };
+      default: return null;
+    }
+  }
+  function rangeName (r) {
+    if (r.kind === 'lastN') return `Last ${r.n} days`;
+    if (r.kind === 'custom') return 'Custom';
+    return (RANGES.find((x) => x[0] === r.kind) || RANGES[0])[1];
+  }
+  const fmtDay = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+  const isoDay = (t) => new Date(t).toISOString().slice(0, 10);
+  const parseIso = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
+  function setRange (r) {
+    view.range = r;
+    try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ }
+    selected = null; sendSelection(); render();
+  }
+  function closeRange () { const p = $('rangePop'); if (p) p.remove(); }
+  function toggleRange (btn) {
+    if ($('rangePop')) { closeRange(); return; }
+    const r = vRange(); const rb = rangeBounds();
+    let lo = Infinity; let hi = -Infinity; model.recs.forEach((x) => { if (x.t !== null) { lo = Math.min(lo, x.t); hi = Math.max(hi, x.t); } });
+    const pop = document.createElement('div'); pop.id = 'rangePop'; pop.className = 'tc-pop';
+    pop.innerHTML = `<div class="tc-pop-list">${RANGES.map(([k, t]) => `<button type="button" data-k="${k}" class="${r.kind === k ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>
+      <div class="tc-pop-sec">Last
+        <input type="number" id="rnN" min="1" max="3660" value="${r.kind === 'lastN' ? r.n : (+cfg.rangeN || 30)}"> days
+        <button type="button" id="rnApplyN" class="tc-pop-go">Show</button></div>
+      <div class="tc-pop-sec cal"><span>From</span><input type="date" id="rnFrom" value="${isoDay(rb ? rb.from : lo)}" min="${isoDay(lo)}" max="${isoDay(hi)}">
+        <span>To</span><input type="date" id="rnTo" value="${isoDay(rb ? rb.to : hi)}" min="${isoDay(lo)}" max="${isoDay(hi)}">
+        <button type="button" id="rnApplyC" class="tc-pop-go">Show</button></div>
+      <div class="tc-pop-note">Data from ${esc(fmtDay(lo))} to ${esc(fmtDay(hi))}${cfg.rangeAnchor === 'today' ? ' · ranges end today' : ' · ranges end at the latest date'}</div>`;
+    document.body.appendChild(pop);
+    const b = btn.getBoundingClientRect();
+    pop.style.top = (b.bottom + 4) + 'px';
+    pop.style.left = Math.max(6, Math.min(innerWidth - pop.offsetWidth - 6, b.left)) + 'px';
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const k = e.target.closest('[data-k]'); if (k) { closeRange(); setRange({ kind: k.dataset.k }); return; }
+      if (e.target.id === 'rnApplyN') { const n = Math.max(1, Math.min(3660, parseInt($('rnN').value, 10) || 30)); closeRange(); setRange({ kind: 'lastN', n }); return; }
+      if (e.target.id === 'rnApplyC') { const f = parseIso($('rnFrom').value); const t = parseIso($('rnTo').value); if (f === null || t === null) return; closeRange(); setRange({ kind: 'custom', from: f, to: t }); }
+    });
+    pop.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target.id === 'rnN' ? $('rnApplyN') : $('rnApplyC')).click(); } if (e.key === 'Escape') closeRange(); });
   }
 
   const NS = 'http://www.w3.org/2000/svg';

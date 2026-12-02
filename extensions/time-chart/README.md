@@ -1,6 +1,6 @@
 # Time Chart
 
-A measure over time as **bars, lines or area**, split by an optional **Color** dimension like Tableau. Buttons on the chart let viewers switch **Day / Week / Month / Quarter / Year**, **Bar / Line / Area**, **Stacked / 100%** and the **labels** (value + %, value, %, none).
+A measure over time as **bars, lines or area**, split by an optional **Color** dimension like Tableau. Buttons on the chart let viewers pick a **date range** (Last N days, MTD, YTD, calendar from – to …), switch **Day / Week / Month / Quarter / Year**, **Bar / Line / Area**, **Stacked / 100%** and the **labels** (value + %, value, %, none).
 
 ## Set up
 
@@ -23,6 +23,7 @@ A measure over time as **bars, lines or area**, split by an optional **Color** d
 - Same loading as the other extensions: "Loading…" first, "Updating…" while filters apply, "No data for the current filters".
 
 ## Version history
+- **1.2.0**: Date range button on the chart (calendar icon): All dates, Last 7 / 30 / 90 days, Month to date, Last month, Quarter to date, Year to date, Last 12 months, **Last N days** (type N) or **From – To** with a calendar. The chosen range shows on the button. Format → Chart → Date range: where everyone starts and whether ranges end at the latest date in the data or today; Viewer buttons: show / hide it. It filters this chart only.
 - **1.1.0**: Rounded bars fixed and adjustable: Format → Chart → **Round** (the top of each bar / both ends / every segment / nothing) and **Corner radius** (0–30 px; 30 = fully round). The whole bar is rounded as one shape, so the rounding shows even when the top segment is thin. Totals above narrow bars no longer touch each other.
 - **1.0.1**: Fixed: changing anything in Format Extension reset the chart to its starting view. The viewer's picks (e.g. Month, Line, 100%) now stay; only a start setting you change in Format (chart, stacking, date level, labels) applies right away.
 - **1.0.0**: First version.

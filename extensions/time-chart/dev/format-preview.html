@@ -4,12 +4,12 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.1.0" />
+  <meta name="ext-version" content="1.2.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Time Chart (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.1.0" />
+  <link rel="stylesheet" href="./format.css?v=1.2.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="./format.js?v=1.1.0" defer></script>
+  <script src="./format.js?v=1.2.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -33,6 +33,15 @@
             <label class="fx-field">Week starts on <select name="weekStart"><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></label>
           </div>
           <p class="fx-hint" id="dateHint"></p>
+        </section>
+        <section>
+          <h2>Date range</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Start with <select name="range"><option value="all">All dates</option><option value="lastN">Last N days</option><option value="mtd">Month to date</option><option value="lastMonth">Last month</option><option value="qtd">Quarter to date</option><option value="ytd">Year to date</option><option value="last12m">Last 12 months</option></select></label>
+            <label class="fx-field" id="rangeNField">N days <input type="number" name="rangeN" min="1" max="3660" step="1" /></label>
+            <label class="fx-field">Ranges end at <select name="rangeAnchor"><option value="data">The latest date in the data</option><option value="today">Today</option></select></label>
+          </div>
+          <p class="fx-hint">Viewers change it with the calendar button on the chart (Last 7 / 30 / 90 days, MTD, last month, QTD, YTD, last 12 months, last N days or from – to). It only changes this chart, not the dashboard.</p>
         </section>
         <section>
           <h2>Show values as</h2>
@@ -62,6 +71,7 @@
       <div class="fx-tab" data-pane="buttons" hidden>
         <section>
           <h2>Buttons on the chart</h2>
+          <label class="fx-check"><input type="checkbox" name="btnRange" /> Date range (calendar and Last N days)</label>
           <label class="fx-check"><input type="checkbox" name="btnGrain" /> Day / Week / Month / Quarter / Year</label>
           <div class="chips sp" id="grainList"></div>
           <label class="fx-check"><input type="checkbox" name="btnType" /> Bar / Line / Area</label>
