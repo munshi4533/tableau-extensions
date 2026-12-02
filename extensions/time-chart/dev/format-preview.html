@@ -4,12 +4,12 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.2.1" />
+  <meta name="ext-version" content="1.3.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Time Chart (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.2.1" />
+  <link rel="stylesheet" href="./format.css?v=1.3.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="./format.js?v=1.2.1" defer></script>
+  <script src="./format.js?v=1.3.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -94,11 +94,27 @@
           <div id="colors"></div>
         </section>
         <section>
-          <h2>Text and background</h2>
+          <h2>Text</h2>
+          <div class="fx-grid"><label class="fx-field">Font <select name="fontFamily"><option value="system">System (default)</option><option value="tableau">Tableau (Benton Sans)</option><option value="arial">Arial</option><option value="helvetica">Helvetica</option><option value="segoe">Segoe UI</option><option value="georgia">Georgia</option></select></label></div>
+          <div class="fx-text">
+            <span class="h"></span><span class="h">Size</span><span class="h">Weight</span><span class="h">Color</span>
+            <span class="n">Title</span>
+            <select name="titleSize"><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option></select><select name="titleWeight"><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option></select><input type="color" name="titleColor" />
+            <span class="n">Labels in bars</span>
+            <select name="labelSize"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option></select><select name="labelWeight"><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option></select><input type="color" name="labelColor" id="labelColorInput" />
+            <span class="n">Totals above bars</span>
+            <select name="totalSize"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option></select><select name="totalWeight"><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option></select><input type="color" name="totalColor" />
+            <span class="n">Axes</span>
+            <select name="axisSize"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select><select name="axisWeight"><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option></select><input type="color" name="axisColor" />
+            <span class="n">Legend</span>
+            <select name="legendSize"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select><span></span><input type="color" name="legendColor" />
+          </div>
+          <div class="fx-grid"><label class="fx-field">Label color in bars <select name="labelColorMode"><option value="auto">Automatic (white on dark, black on light)</option><option value="custom">Always the color above</option></select></label></div>
+          <p class="fx-hint">Labels get shorter or a little smaller by themselves when bars are narrow.</p>
+        </section>
+        <section>
+          <h2>Background</h2>
           <div class="fx-grid">
-            <label class="fx-field">Labels <select name="labelSize"><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select></label>
-            <label class="fx-field">Axes <select name="axisSize"><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option></select></label>
-            <label class="fx-field">Title <select name="titleSize"><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>18</option></select></label>
             <label class="fx-field">Background <select name="background"><option value="transparent">Transparent</option><option value="white">White</option><option value="custom">Custom color</option></select></label>
             <label class="fx-color" id="bgColorField">Color <input type="color" name="bgColor" /></label>
           </div>

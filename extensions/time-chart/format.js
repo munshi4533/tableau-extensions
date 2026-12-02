@@ -9,7 +9,7 @@
   const form = document.getElementById('form');
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NUM = new Set(['rangeN', 'cornerRadius', 'weekStart', 'barWidth', 'labelSize', 'axisSize', 'titleSize']);
+  const NUM = new Set(['totalSize', 'legendSize', 'rangeN', 'cornerRadius', 'weekStart', 'barWidth', 'labelSize', 'axisSize', 'titleSize']);
   const GRAINS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year']];
   const verMeta = document.querySelector('meta[name="ext-version"]');
   if (verMeta) { const h = document.querySelector('.fx-top p'); if (h) h.textContent += ` · v${verMeta.content}`; }
@@ -58,7 +58,8 @@
   function refresh () {
     $('radiusVal').textContent = (+cfg.cornerRadius >= 30 ? 'fully round' : (+cfg.cornerRadius || 0) + ' px'); $('radiusField').hidden = cfg.roundWhere === 'none';
     $('bgColorField').hidden = cfg.background !== 'custom';
-    $('rangeNField').hidden = cfg.range !== 'lastN'; $('grainList').classList.toggle('off', !cfg.btnGrain); }
+    $('rangeNField').hidden = cfg.range !== 'lastN';
+    $('labelColorInput').style.opacity = cfg.labelColorMode === 'custom' ? 1 : 0.35; $('grainList').classList.toggle('off', !cfg.btnGrain); }
   function drawGrains () { $('grainList').innerHTML = GRAINS.map(([g, t]) => `<label class="fx-check"><input type="checkbox" data-g="${g}" ${cfg.grains.includes(g) ? 'checked' : ''}> ${t}</label>`).join(''); }
   function drawColors () {
     if (!ctx.members.length || !ctx.hasColor) { $('colors').innerHTML = '<p class="fx-hint">Put a dimension on <b>Color</b> to split the chart; its members get a color each here.</p>'; return; }

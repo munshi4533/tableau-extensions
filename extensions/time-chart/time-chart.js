@@ -35,6 +35,13 @@
     showLegend: true, gridlines: true, showYAxis: true,
     colors: {}, // member -> color
     labelSize: 11, axisSize: 11, titleSize: 15,
+    // text: font, and size / weight / color of each part
+    fontFamily: 'system', // system | tableau | arial | helvetica | segoe | georgia
+    titleWeight: '700', titleColor: '#0b0b0b',
+    labelWeight: '600', labelColorMode: 'auto', labelColor: '#ffffff', // labels in the bars: auto = white on dark, black on light
+    totalSize: 11, totalWeight: '700', totalColor: '#0b0b0b', // totals / values above the bars
+    axisWeight: '400', axisColor: '#898781',
+    legendSize: 11, legendColor: '#52514e',
     background: 'transparent', bgColor: '#ffffff'
   };
 
@@ -395,7 +402,9 @@
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a, p, t) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] !== undefined && a[k] !== null) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; if (p) p.appendChild(e); return e; };
   const ctx = document.createElement('canvas').getContext('2d');
-  const tw = (t, size, weight) => { ctx.font = `${weight || 400} ${size}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`; return ctx.measureText(t).width; };
+  const FONTS = { system: '-apple-system, "Segoe UI", Roboto, Arial, sans-serif', tableau: '"Benton Sans", "Tableau Book", -apple-system, "Segoe UI", Arial, sans-serif', arial: 'Arial, Helvetica, sans-serif', helvetica: '"Helvetica Neue", Helvetica, Arial, sans-serif', segoe: '"Segoe UI", Tahoma, Arial, sans-serif', georgia: 'Georgia, "Times New Roman", serif' };
+  const font = () => FONTS[cfg.fontFamily] || FONTS.system;
+  const tw = (t, size, weight) => { ctx.font = `${weight || 400} ${size}px ${font()}`; return ctx.measureText(t).width; };
   function niceTicks (lo, hi, count) {
     if (hi === lo) hi = lo + 1;
     const span = hi - lo; const step0 = span / Math.max(1, count);
@@ -408,7 +417,9 @@
   function draw (box, W, H) {
     const type = vType(); const pct = vMode() === 'pct' && model.hasColor && model.members.length > 1; const labs = vLabels();
     const mems = model.members.map((m) => m.name);
-    const n = P.length; const lab = +cfg.labelSize || 11; const ax = +cfg.axisSize || 11;
+    const n = P.length; const lab = +cfg.labelSize || 11; const ax = +cfg.axisSize || 11; const tot = +cfg.totalSize || 11;
+    const lw = cfg.labelWeight || '600'; const totW = cfg.totalWeight || '700'; const axW = cfg.axisWeight || '400';
+    const inkFor = (color) => (cfg.labelColorMode === 'custom' ? (cfg.labelColor || '#ffffff') : inkOn(color));
     const stacked = type !== 'line' || pct; // line: each member its own value (unless 100%)
     // y values to draw: stacked (positive up, negative down) or each line on its own
     const share = (p, m) => (p.yTotal ? (p.y.get(m) || 0) / p.yTotal : 0);
@@ -423,11 +434,11 @@
     const tStep = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 1;
     const fmtY = (v) => (pct || isPctValue() ? fmtPct(v, tStep * 100 < 1 ? 1 : 0) : axisNum(v, tStep));
     const yMin = ticks[0]; const yMax = ticks[ticks.length - 1];
-    const L = cfg.showYAxis ? Math.max(...ticks.map((t) => tw(fmtY(t), ax))) + 10 : 4; const R = 6; const T = showTot ? lab + 8 : 8;
+    const L = cfg.showYAxis ? Math.max(...ticks.map((t) => tw(fmtY(t), ax, axW))) + 10 : 4; const R = 6; const T = showTot ? tot + 8 : 8;
     // x labels: thin out so they never overlap
     const labelsX = P.map((p) => p.label);
     const step = (W - L - R) / n;
-    const maxLw = Math.max(...labelsX.map((t) => tw(t, ax))) + 10;
+    const maxLw = Math.max(...labelsX.map((t) => tw(t, ax, axW))) + 10;
     const every = Math.max(1, Math.ceil(maxLw / step));
     const B = ax + 12;
     const ih = H - T - B; const iw = W - L - R;
@@ -436,16 +447,16 @@
     const svg = el('svg', { width: W, height: H, class: 'tc-svg' }, box);
     if (cfg.gridlines || cfg.showYAxis) ticks.forEach((t) => {
       if (cfg.gridlines) el('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), class: t === 0 ? 'tc-zero' : 'tc-grid' }, svg);
-      if (cfg.showYAxis) el('text', { x: L - 6, y: y(t) + ax / 3, 'text-anchor': 'end', 'font-size': ax, class: 'tc-axis' }, svg, fmtY(t));
+      if (cfg.showYAxis) el('text', { x: L - 6, y: y(t) + ax / 3, 'text-anchor': 'end', 'font-size': ax, 'font-weight': axW, class: 'tc-axis' }, svg, fmtY(t));
     });
     let lastRight = -1e9;
     P.forEach((p, i) => {
       if (i % every) return;
-      const wl = tw(p.label, ax); const half = wl / 2; const anchor = cx(i) + half > W ? 'end' : cx(i) - half < 0 ? 'start' : 'middle';
+      const wl = tw(p.label, ax, axW); const half = wl / 2; const anchor = cx(i) + half > W ? 'end' : cx(i) - half < 0 ? 'start' : 'middle';
       const left = anchor === 'end' ? W - 1 - wl : anchor === 'start' ? 1 : cx(i) - half;
       if (left < lastRight + 6) return; // would touch the label before
       lastRight = left + wl;
-      el('text', { x: anchor === 'end' ? W - 1 : anchor === 'start' ? 1 : cx(i), y: H - 6, 'text-anchor': anchor, 'font-size': ax, class: 'tc-axis x' }, svg, p.label);
+      el('text', { x: anchor === 'end' ? W - 1 : anchor === 'start' ? 1 : cx(i), y: H - 6, 'text-anchor': anchor, 'font-size': ax, 'font-weight': axW, class: 'tc-axis x' }, svg, p.label);
     });
     // labels never on top of each other (lines that come close)
     const placed = [];
@@ -462,11 +473,11 @@
     const pendingIn = []; const pendingTop = [];
     const fitsH = (lines, fs, w, h, weight) => Math.max(...lines.map((t) => tw(t, fs, weight))) <= w - 4 && lines.length * (fs + 2) + 2 <= h;
     const fitsV = (lines, fs, w, h, weight) => tw(lines.join(' · '), fs, weight) <= h - 6 && fs + 2 <= w - 2;
-    function chooseStyle (items, weight, allowRot) {
+    function chooseStyle (items, weight, allowRot, base) {
       if (!items.length) return null;
       const cands = [];
-      for (let v = 0; v < 2; v++) for (let fs = lab; fs >= Math.max(8, lab - 3); fs--) cands.push({ v, fs, rot: false });
-      if (allowRot) for (let v = 0; v < 2; v++) for (let fs = lab; fs >= Math.max(8, lab - 3); fs--) cands.push({ v, fs, rot: true });
+      for (let v = 0; v < 2; v++) for (let fs = base; fs >= Math.max(8, base - 3); fs--) cands.push({ v, fs, rot: false });
+      if (allowRot) for (let v = 0; v < 2; v++) for (let fs = base; fs >= Math.max(8, base - 3); fs--) cands.push({ v, fs, rot: true });
       let best = null; let bestScore = 0;
       for (const c of cands) {
         const ok = items.filter((it) => { const L = it.variants[c.v] || it.variants[0]; return L.length && (c.rot ? fitsV : fitsH)(L, c.fs, it.w, it.h, weight); }).length / items.length;
@@ -476,15 +487,15 @@
       return best;
     }
     function flushLabels () {
-      const c = chooseStyle(pendingIn, 600, true);
-      if (c) pendingIn.forEach((it) => { const L = it.variants[c.v] || it.variants[0]; if (L.length && (c.rot ? fitsV : fitsH)(L, c.fs, it.w, it.h, 600)) putLabel({ lines: c.rot ? [L.join(' · ')] : L, fs: c.fs, rot: c.rot }, it.x, it.y, it.color, 'tc-lab'); });
-      const t = chooseStyle(pendingTop, 700, false);
-      if (t) pendingTop.forEach((it) => { const L = it.variants[t.v] || it.variants[0]; if (L.length && fitsH(L, t.fs, it.w, it.h, 700)) putLabel({ lines: L, fs: t.fs, rot: false }, it.x, it.y(t.fs), 'var(--ink-1)', 'tc-total', 700); });
+      const c = chooseStyle(pendingIn, lw, true, lab);
+      if (c) pendingIn.forEach((it) => { const L = it.variants[c.v] || it.variants[0]; if (L.length && (c.rot ? fitsV : fitsH)(L, c.fs, it.w, it.h, lw)) putLabel({ lines: c.rot ? [L.join(' · ')] : L, fs: c.fs, rot: c.rot }, it.x, it.y, it.color, 'tc-lab'); });
+      const t = chooseStyle(pendingTop, totW, false, tot);
+      if (t) pendingTop.forEach((it) => { const L = it.variants[t.v] || it.variants[0]; if (L.length && fitsH(L, t.fs, it.w, it.h, totW)) putLabel({ lines: L, fs: t.fs, rot: false }, it.x, it.y(t.fs), cfg.totalColor || '#0b0b0b', 'tc-total', totW); });
     }
     function putLabel (f, x, yMid, color, cls, weight) {
       if (!f) return;
-      if (f.rot) { el('text', { x, y: yMid, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': f.fs, 'font-weight': weight || 600, fill: color, class: cls, transform: `rotate(-90 ${x} ${yMid})` }, svg, f.lines[0]); return; }
-      f.lines.forEach((t, k) => el('text', { x, y: yMid + (k - (f.lines.length - 1) / 2) * (f.fs + 2) + f.fs / 3, 'text-anchor': 'middle', 'font-size': f.fs, 'font-weight': weight || 600, fill: color, class: cls }, svg, t));
+      if (f.rot) { el('text', { x, y: yMid, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': f.fs, 'font-weight': weight || lw, fill: color, class: cls, transform: `rotate(-90 ${x} ${yMid})` }, svg, f.lines[0]); return; }
+      f.lines.forEach((t, k) => el('text', { x, y: yMid + (k - (f.lines.length - 1) / 2) * (f.fs + 2) + f.fs / 3, 'text-anchor': 'middle', 'font-size': f.fs, 'font-weight': weight || lw, fill: color, class: cls }, svg, t));
     }
     const single = !model.hasColor || mems.length === 1;
 
@@ -512,11 +523,11 @@
           node.addEventListener('mousemove', (e) => showTip(e, p, s.m)); node.addEventListener('mouseleave', hideTooltip);
           // labels inside the segment when they fit
           const lines = single ? (labs === 'none' ? [] : [valTxt(p, s.m)]) : labelLines(p, s.m);
-          if (lines.length && !single) pendingIn.push({ variants: [lines, shortLines(p, s.m)], w: bw, h, x: cx(i), y: (y1 + y2) / 2, color: inkOn(color) });
+          if (lines.length && !single) pendingIn.push({ variants: [lines, shortLines(p, s.m)], w: bw, h, x: cx(i), y: (y1 + y2) / 2, color: inkFor(color) });
           // one series: the value above the bar
-          if (single && lines.length) pendingTop.push({ variants: [lines, [valShort(p, s.m)]], w: step - 1, h: lab + 6, x: cx(i), y: (fs) => (s.v >= 0 ? y1 - 5 - fs / 3 : y2 + fs) });
+          if (single && lines.length) pendingTop.push({ variants: [lines, [valShort(p, s.m)]], w: step - 1, h: tot + 6, x: cx(i), y: (fs) => (s.v >= 0 ? y1 - 5 - fs / 3 : y2 + fs) });
         });
-        if (showTot && pos > 0) pendingTop.push({ variants: [[isPctValue() ? fmtPct(p.yTotal, 1) : fmtShort(p.yTotal, model.unit)], [isPctValue() ? fmtPct(p.yTotal, 0) : compactNum(p.yTotal)]], w: step - 1, h: lab + 6, x: cx(i), y: (fs) => y(pos) - 5 - fs / 3 });
+        if (showTot && pos > 0) pendingTop.push({ variants: [[isPctValue() ? fmtPct(p.yTotal, 1) : fmtShort(p.yTotal, model.unit)], [isPctValue() ? fmtPct(p.yTotal, 0) : compactNum(p.yTotal)]], w: step - 1, h: tot + 6, x: cx(i), y: (fs) => y(pos) - 5 - fs / 3 });
       });
       flushLabels();
     } else {
@@ -539,14 +550,14 @@
         // labels: on the line (value or %), inside the area band when it fits
         if (labs !== 'none' && n <= 40) list.forEach((q) => {
           if (!q) return; const p = P[q.i];
-          if (type === 'line') { const t = labs === 'pct' && !single ? pctTxt(p, m) : valTxt(p, m); if (tw(t, lab - 1, 600) <= step * 1.6 && free(q.x, q.y1 - 7, tw(t, lab - 1, 600) + 4, lab + 1)) el('text', { x: q.x, y: q.y1 - 7, 'text-anchor': 'middle', 'font-size': lab - 1, 'font-weight': 600, fill: color, class: 'tc-lab' }, svg, t); } else {
+          if (type === 'line') { const t = labs === 'pct' && !single ? pctTxt(p, m) : valTxt(p, m); if (tw(t, lab - 1, lw) <= step * 1.6 && free(q.x, q.y1 - 7, tw(t, lab - 1, lw) + 4, lab + 1)) el('text', { x: q.x, y: q.y1 - 7, 'text-anchor': 'middle', 'font-size': lab - 1, 'font-weight': lw, fill: cfg.labelColorMode === 'custom' ? cfg.labelColor : color, class: 'tc-lab' }, svg, t); } else {
             const lines = single ? [valTxt(p, m)] : labelLines(p, m); const h = q.y0 - q.y1;
-            if (lines.length) pendingIn.push({ variants: [lines, single ? [valShort(p, m)] : shortLines(p, m)], w: step, h, x: q.x, y: (q.y0 + q.y1) / 2, color: inkOn(color) });
+            if (lines.length) pendingIn.push({ variants: [lines, single ? [valShort(p, m)] : shortLines(p, m)], w: step, h, x: q.x, y: (q.y0 + q.y1) / 2, color: inkFor(color) });
           }
         });
       });
       flushLabels();
-      if (type === 'area' && showTot) P.forEach((p, i) => { const tot = mems.reduce((a, m) => a + Math.max(0, yOf(p, m) || 0), 0); const t = fmtShort(p.yTotal, model.unit); if (n <= 40 && tw(t, lab, 700) <= step + 4) el('text', { x: cx(i), y: y(tot) - 5, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 700, class: 'tc-total' }, svg, t); });
+      if (type === 'area' && showTot) P.forEach((p, i) => { const tot = mems.reduce((a, m) => a + Math.max(0, yOf(p, m) || 0), 0); const t = fmtShort(p.yTotal, model.unit); if (n <= 40 && tw(t, +cfg.totalSize || 11, totW) <= step + 4) el('text', { x: cx(i), y: y(tot) - 5, 'text-anchor': 'middle', 'font-size': +cfg.totalSize || 11, 'font-weight': totW, fill: cfg.totalColor || '#0b0b0b', class: 'tc-total' }, svg, t); });
       // one hover / click target per period
       const guide = el('line', { y1: T, y2: T + ih, class: 'tc-guide', display: 'none' }, svg);
       P.forEach((p, i) => {
@@ -678,6 +689,9 @@
     const r = document.documentElement.style;
     r.setProperty('--surface', cfg.background === 'white' ? '#ffffff' : cfg.background === 'custom' ? (cfg.bgColor || '#ffffff') : 'transparent');
     r.setProperty('--title-size', (+cfg.titleSize || 15) + 'px');
+    r.setProperty('--font', font()); r.setProperty('--title-weight', cfg.titleWeight || '700'); r.setProperty('--title-color', cfg.titleColor || '#0b0b0b');
+    r.setProperty('--axis-color', cfg.axisColor || '#898781');
+    r.setProperty('--legend-size', (+cfg.legendSize || 11) + 'px'); r.setProperty('--legend-color', cfg.legendColor || '#52514e');
   }
   function hideTooltip () { const t = $('tooltip'); if (t) t.hidden = true; }
   function showEmpty (html) { const e = $('empty'); e.innerHTML = `<div>${html}</div>`; e.hidden = false; }

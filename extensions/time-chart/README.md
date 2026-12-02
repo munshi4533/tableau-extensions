@@ -11,7 +11,7 @@ A measure over time as **bars, lines or area**, split by an optional **Color** d
 5. **Format Extension:**
    - **Chart:** what the chart starts with (Bar / Line / Area, Stacked / 100%, date level, week start); **Show values as**: actual, % of the period total, % of the grand total, running total, difference vs previous period (no table calculation needed); labels and total above stacked bars; rounded bars (where: top / both ends / every segment; corner radius 0–30 px) and bar width; smooth lines, dots.
    - **Viewer buttons:** show / hide each button group, and which date levels are offered.
-   - **Look:** title, legend, gridlines, value axis, member colors, text sizes, background.
+   - **Look:** title, legend, gridlines, value axis, member colors, text (font; size, weight and color of title, labels, totals, axes, legend), background.
 
 ## How it works
 
@@ -23,6 +23,7 @@ A measure over time as **bars, lines or area**, split by an optional **Color** d
 - Same loading as the other extensions: "Loading…" first, "Updating…" while filters apply, "No data for the current filters".
 
 ## Version history
+- **1.3.0**: Text settings (Format → Look → Text): font (System, Tableau / Benton Sans, Arial, Helvetica, Segoe UI, Georgia) and size / weight (Regular, Semibold, Bold) / color for the title, labels in bars, totals above bars, axes and legend; label color in bars automatic (white on dark, black on light) or always your color.
 - **1.2.1**: Fixed: labels disappeared on narrow bars (e.g. Last 30 days by day). Labels now get shorter (1,857.9M → 1,858M, 54.70% → 55%), a little smaller, or turn upright inside tall narrow bars; one style is used for the whole chart so all bars look the same.
 - **1.2.0**: Date range button on the chart (calendar icon): All dates, Last 7 / 30 / 90 days, Month to date, Last month, Quarter to date, Year to date, Last 12 months, **Last N days** (type N) or **From – To** with a calendar. The chosen range shows on the button. Format → Chart → Date range: where everyone starts and whether ranges end at the latest date in the data or today; Viewer buttons: show / hide it. It filters this chart only.
 - **1.1.0**: Rounded bars fixed and adjustable: Format → Chart → **Round** (the top of each bar / both ends / every segment / nothing) and **Corner radius** (0–30 px; 30 = fully round). The whole bar is rounded as one shape, so the rounding shows even when the top segment is thin. Totals above narrow bars no longer touch each other.
