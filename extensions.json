@@ -61,5 +61,14 @@
     "manifestName": "StageFlow",
     "trex": "manifests/StageFlow.trex",
     "preview": "extensions/stage-flow/dev/preview.html"
+  },
+  {
+    "id": "time-chart",
+    "name": "Time Chart",
+    "version": "1.0.0",
+    "description": "A measure over time as bars, lines or area, split by an optional Color dimension like Tableau. Viewer buttons: Day / Week / Month / Quarter / Year, Bar / Line / Area, Stacked / 100%, labels. Show values as actual, % of period, % of total, running total or difference \u2014 no table calculation needed.",
+    "manifestName": "TimeChart",
+    "trex": "manifests/TimeChart.trex",
+    "preview": "extensions/time-chart/dev/preview.html"
   }
 ]

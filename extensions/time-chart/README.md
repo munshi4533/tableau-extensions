@@ -1,0 +1,26 @@
+# Time Chart
+
+A measure over time as **bars, lines or area**, split by an optional **Color** dimension like Tableau. Buttons on the chart let viewers switch **Day / Week / Month / Quarter / Year**, **Bar / Line / Area**, **Stacked / 100%** and the **labels** (value + %, value, %, none).
+
+## Set up
+
+1. Marks card → **Viz Extensions** → Time Chart.
+2. **Date:** an exact date or `DAY(date)` (continuous) to switch between day, week, month, quarter and year. A text or month-only date (e.g. *Formatted Date*) also works, shown as it is, without the date buttons.
+3. **Value:** one measure, e.g. `SUM(Total Amount)`. Sums and counts add up correctly when switching from day to month; distinct counts and averages do not.
+4. **Color** (optional): a dimension that splits the bars / lines, e.g. *Transaction Sub-Type for Group*.
+5. **Format Extension:**
+   - **Chart:** what the chart starts with (Bar / Line / Area, Stacked / 100%, date level, week start); **Show values as**: actual, % of the period total, % of the grand total, running total, difference vs previous period (no table calculation needed); labels and total above stacked bars; bar corners (square → fully round) and width; smooth lines, dots.
+   - **Viewer buttons:** show / hide each button group, and which date levels are offered.
+   - **Look:** title, legend, gridlines, value axis, member colors, text sizes, background.
+
+## How it works
+
+- Stacked bars show the total above each bar; segments show value and % of the period when they fit.
+- 100%: every period adds up to 100%, segments show their share.
+- Lines show each member's own value (or its share in 100%); areas stack.
+- Click a bar or segment (or a period on a line / area) to filter the dashboard; works with one dashboard-wide filter action that targets every sheet (the chart stays whole). Cmd / Ctrl + click adds, an empty spot clears.
+- A viewer's button choices stay while they use the dashboard (this browser tab).
+- Same loading as the other extensions: "Loading…" first, "Updating…" while filters apply, "No data for the current filters".
+
+## Version history
+- **1.0.0**: First version.

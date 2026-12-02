@@ -1,0 +1,30 @@
+{
+  "name": "Time Chart",
+  "manifestName": "TimeChart",
+  "version": "1.0.0",
+  "description": "A measure over time as bars, lines or area, split by an optional Color dimension like Tableau. Viewer buttons: Day / Week / Month / Quarter / Year, Bar / Line / Area, Stacked / 100%, labels. Show values as actual, % of period, % of total, running total or difference — no table calculation needed.",
+  "entry": "index.html",
+  "icon": "icon.png",
+  "formatDialog": true,
+  "previewPages": ["index.html", "format.html"],
+  "encodings": [
+    {
+      "id": "date", "name": "Date",
+      "roles": ["discrete-dimension", "continuous-dimension"],
+      "maxCount": 1, "icon": "letter-x",
+      "tooltip": "The date. Use an exact date or DAY(date) to switch between day, week, month, quarter and year; a month or text date (e.g. Formatted Date) is shown as it is."
+    },
+    {
+      "id": "value", "name": "Value",
+      "dataType": "numeric", "roles": ["continuous-measure"],
+      "maxCount": 1, "icon": "metric",
+      "tooltip": "The measure, e.g. SUM(Total Amount). Use sums and counts: they add up when you switch from day to month."
+    },
+    {
+      "id": "color", "name": "Color",
+      "roles": ["discrete-dimension"],
+      "maxCount": 1, "icon": "color",
+      "tooltip": "Optional. A dimension that splits the bars / lines (e.g. Transaction Sub-Type for Group)."
+    }
+  ]
+}

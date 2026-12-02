@@ -1,0 +1,586 @@
+/* Time Chart – Tableau Viz Extension
+ * A measure over time: bars, lines or area, split by an optional Color dimension (like Tableau's Color shelf).
+ * Viewer buttons (each can be hidden in Format): Day / Week / Month / Quarter / Year, Bar / Line / Area,
+ * Stacked / 100%, labels (value + %, value, %, none).
+ * Show values as: actual, % of the period total, % of the grand total, running total, difference vs previous period
+ * (computed here: no table calculation needed). Click a bar / segment to filter the dashboard.
+ */
+/* global tableau, ExtMenu */
+'use strict';
+
+(function () {
+  const PALETTE = ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'];
+  const GRAINS = ['day', 'week', 'month', 'quarter', 'year'];
+  const GRAIN_NAME = { day: 'Day', week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' };
+  const DEFAULTS = {
+    title: '', showTitle: true,
+    chartType: 'bar', // bar | line | area
+    mode: 'stack', // stack | pct (100% stacked)
+    labels: 'both', // both (value + %) | value | pct | none
+    grain: 'auto', // auto (as on the sheet) | day | week | month | quarter | year
+    weekStart: 0, // 0 = Sunday, 1 = Monday, 6 = Saturday
+    showAs: 'value', // value | pctPeriod | pctTotal | running | diff
+    // viewer buttons on the chart
+    btnGrain: true, btnType: true, btnMode: true, btnLabels: true,
+    grains: ['day', 'week', 'month', 'quarter', 'year'], // grain buttons offered (finer than the data is never offered)
+    showTotal: true, // total above each stacked bar
+    corners: 'slight', // square | slight | rounded | pill (top of each bar)
+    barWidth: 72, // % of the slot
+    lineSmooth: true, markers: true,
+    showLegend: true, gridlines: true, showYAxis: true,
+    colors: {}, // member -> color
+    labelSize: 11, axisSize: 11, titleSize: 15,
+    background: 'transparent', bgColor: '#ffffff'
+  };
+
+  let cfg = { ...DEFAULTS };
+  let worksheet = null;
+  let model = null; let lastData = null; let lastEnc = null;
+  let view = {}; // the viewer's choices (grain, type, mode, labels) for this session
+  const $ = (id) => document.getElementById(id);
+
+  // ================================================================ init + data (same loading as the other extensions)
+  async function init () {
+    try { await tableau.extensions.initializeAsync({ configure: openFormatDialog }); } catch (e) { showEmpty('<b>Could not start the extension.</b><br>' + esc(e.message || e)); return; }
+    worksheet = tableau.extensions.worksheetContent.worksheet;
+    loadSettings();
+    try { view = JSON.parse(sessionStorage.getItem(viewKey()) || '{}') || {}; } catch (e) { view = {}; }
+    document.body.classList.add('is-first-load');
+    worksheet.addEventListener(tableau.TableauEventType.SummaryDataChanged, refresh);
+    try { worksheet.addEventListener(tableau.TableauEventType.FilterChanged, refresh); } catch (e) { /* n/a */ }
+    try { (await worksheet.getParametersAsync()).forEach((p) => p.addEventListener(tableau.TableauEventType.ParameterChanged, refresh)); } catch (e) { /* none */ }
+    try { tableau.extensions.settings.addEventListener(tableau.TableauEventType.SettingsChanged, () => { loadSettings(); render(); }); } catch (e) { /* n/a */ }
+    const ro = new ResizeObserver(debounce(() => { const c = $('chart'); if (model && (c.clientWidth !== drawn.w || c.clientHeight !== drawn.h)) render(); }, 60));
+    ro.observe(document.body);
+    document.addEventListener('click', (e) => { if (selected && !e.target.closest('[data-pick], .tc-controls')) { selected = null; sendSelection(); paintSelection(); } });
+    $('controls').addEventListener('click', onControl);
+    ExtMenu.attach(() => { hideTooltip(); return [ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }]; });
+    load();
+  }
+  const viewKey = () => 'timechart.view.' + (worksheet && worksheet.name) + '.' + location.pathname;
+  let loading = false; let loadAgain = false; let eventTimer = 0;
+  function refresh () { clearTimeout(eventTimer); eventTimer = setTimeout(load, 40); }
+  let lastSig = ''; let emptyTries = 0; let updTimer = 0; let selfSelectAt = 0;
+  const EMPTY_WAITS = [400, 800, 1500, 3000, 4500];
+  function setUpdating (on) {
+    clearTimeout(updTimer);
+    let badge = $('updating');
+    if (on && !badge) { badge = document.createElement('div'); badge.id = 'updating'; badge.className = 'ext-updating'; badge.innerHTML = '<i></i>Updating…'; document.body.appendChild(badge); }
+    document.body.classList.toggle('is-updating', !!on);
+  }
+  async function load () {
+    if (loading) { loadAgain = true; return; }
+    loading = true; loadAgain = false;
+    let changed = false; let waiting = false;
+    await selecting; // never read while Tableau is still applying our click
+    if (lastData) updTimer = setTimeout(() => { if (Date.now() - selfSelectAt > 4000) setUpdating(true); }, 450);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const [data, enc] = await Promise.all([getRows(), getEncodings()]);
+        if (!data.rows.length && lastData && lastData.rows.length && emptyTries < EMPTY_WAITS.length) {
+          if (Date.now() - selfSelectAt > 4000) setUpdating(true);
+          setTimeout(refresh, EMPTY_WAITS[emptyTries++]); waiting = true; break;
+        }
+        emptyTries = 0;
+        const sig = signature(data, enc);
+        if (sig !== lastSig || !model || model.error) {
+          lastSig = sig;
+          const m2 = buildModel(data, enc);
+          // one dashboard action that also targets this sheet: our own click filtered our own data → keep the whole chart
+          if (isSelfFilter(m2)) liveModel = m2; else { liveModel = null; lastData = data; lastEnc = enc; model = m2; changed = true; }
+        }
+        break;
+      } catch (e) {
+        console.error(e);
+        if (loadAgain) break;
+        if (attempt === 0) { await new Promise((r) => setTimeout(r, 300)); continue; }
+        if (!lastData) { model = { error: e.message || String(e) }; changed = true; }
+      }
+    }
+    loading = false;
+    document.body.classList.remove('is-first-load');
+    if (!waiting) setUpdating(false);
+    try { if (changed) render(); } catch (e) { console.error(e); }
+    if (loadAgain) { load(); return; }
+    if (awaitingFull && (!liveModel || Date.now() - awaitingFull > 15000)) awaitingFull = 0;
+    if (selPending && !awaitingFull) { const ev = selPending; selPending = null; sendSelection(ev); }
+  }
+  function signature ({ rows, columns }, enc) {
+    let h = 2166136261;
+    const add = (str) => { for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } };
+    add(JSON.stringify(Object.keys(enc).map((k) => [k, (enc[k] || []).map((f) => f.name)])));
+    add(columns.map((c) => c.fieldName).join('|'));
+    for (const r of rows) for (const c of columns) { const dv = r[c.fieldName]; add(dv ? String(dv.value) + '\u0001' + (dv.formattedValue ?? '') : ''); }
+    return rows.length + ':' + (h >>> 0);
+  }
+  async function getRows () {
+    const reader = await worksheet.getSummaryDataReaderAsync(undefined, { ignoreSelection: true, applyWorksheetFormatting: true });
+    const rows = []; let columns = []; let offset = 0;
+    try {
+      for (let p = 0; p < reader.pageCount; p++) {
+        const page = await reader.getPageAsync(p);
+        columns = page.columns;
+        page.data.forEach((d, i) => { const row = { __tupleId: offset + i + 1 }; for (const c of columns) row[c.fieldName] = d[c.index]; rows.push(row); });
+        offset += page.data.length;
+      }
+    } finally { await reader.releaseAsync().catch(() => {}); }
+    return { rows, columns };
+  }
+  async function getEncodings () {
+    const spec = await worksheet.getVisualSpecificationAsync();
+    const map = {};
+    if (spec.activeMarksSpecificationIndex < 0) return map;
+    for (const enc of spec.marksSpecifications[spec.activeMarksSpecificationIndex].encodings) (map[enc.id] = map[enc.id] || []).push(enc.field);
+    return map;
+  }
+
+  // ================================================================ model: rows → date (or category) × member × value
+  function buildModel ({ rows, columns }, enc) {
+    const dF = enc.date && enc.date[0]; const vF = enc.value && enc.value[0]; const cF = enc.color && enc.color[0];
+    if (!dF || !vF) return { empty: true, need: [!dF && 'a <b>Date</b>', !vF && 'a <b>Value</b> (e.g. SUM(Total Amount))'].filter(Boolean) };
+    if (!rows.length) return { empty: true, noData: true };
+    const names = columns.map((c) => c.fieldName);
+    const taken = new Set();
+    const key = (f) => { if (!f) return null; const k = resolve(f.name, names.filter((n) => !taken.has(n))) || resolve(f.name, names); if (k) taken.add(k); return k; };
+    const dK = key(dF); const vK = key(vF); const cK = key(cF);
+    const members = new Map(); let sample = null;
+    const recs = [];
+    let allDates = true;
+    rows.forEach((r) => {
+      const v = toNumber(r[vK]); if (v === null) return;
+      const dv = r[vK]; if (dv.formattedValue && (!sample || Math.abs(v) > Math.abs(sample.y))) sample = { text: dv.formattedValue, y: v };
+      const t = parseDate(r[dK]);
+      if (t === null) allDates = false;
+      const label = formatted(r[dK]);
+      const mem = cK ? (formatted(r[cK]) || 'Null') : '';
+      if (!members.has(mem)) members.set(mem, { name: mem, seen: members.size });
+      recs.push({ t, label, member: mem, v, tuple: r.__tupleId, rowKey: String(r[dK] ? r[dK].value : '') + '\u001f' + mem });
+    });
+    // the grain of the data: the finest step between dates (only for real dates)
+    let native = 'day';
+    if (allDates) {
+      const ts = [...new Set(recs.map((x) => x.t))].sort((a, b) => a - b);
+      const d = (t) => new Date(t);
+      if (ts.every((t) => d(t).getUTCMonth() === 0 && d(t).getUTCDate() === 1) && ts.length > 0) native = 'year';
+      else if (ts.every((t) => d(t).getUTCDate() === 1 && d(t).getUTCMonth() % 3 === 0) && hasGap(ts, 80)) native = 'quarter';
+      else if (ts.every((t) => d(t).getUTCDate() === 1)) native = 'month';
+      else if (hasGap(ts, 6.5) && new Set(ts.map((t) => d(t).getUTCDay())).size === 1) native = 'week';
+    }
+    return { recs, members: [...members.values()], hasColor: !!cK, isDate: allDates, native, unit: detectUnit(sample && sample.text, sample && sample.y), colorName: cF ? cleanName(cF.name) : '', valueName: cleanName(vF.name) };
+  }
+  function hasGap (ts, days) { for (let i = 1; i < ts.length; i++) if ((ts[i] - ts[i - 1]) / 864e5 < days) return false; return ts.length > 1; }
+  // grains a viewer can pick: never finer than the data
+  function grainsOffered () {
+    if (!model.isDate) return [];
+    const min = GRAINS.indexOf(model.native);
+    return GRAINS.filter((g, i) => i >= min && (cfg.grains || GRAINS).includes(g));
+  }
+  function currentGrain () {
+    if (!model.isDate) return null;
+    const offered = grainsOffered();
+    const want = view.grain || (cfg.grain === 'auto' ? model.native : cfg.grain);
+    return offered.includes(want) ? want : (offered.includes(model.native) ? model.native : offered[0] || model.native);
+  }
+  const vType = () => view.type || cfg.chartType;
+  const vMode = () => view.mode || cfg.mode;
+  const vLabels = () => view.labels || cfg.labels;
+
+  function periodStart (t, g) {
+    const d = new Date(t); const y = d.getUTCFullYear(); const m = d.getUTCMonth();
+    if (g === 'year') return Date.UTC(y, 0, 1);
+    if (g === 'quarter') return Date.UTC(y, Math.floor(m / 3) * 3, 1);
+    if (g === 'month') return Date.UTC(y, m, 1);
+    if (g === 'week') { const back = (d.getUTCDay() - (+cfg.weekStart || 0) + 7) % 7; return t - back * 864e5; }
+    return t;
+  }
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function periodLabel (t, g, oneYear) {
+    const d = new Date(t); const y = d.getUTCFullYear(); const m = d.getUTCMonth();
+    if (g === 'year') return String(y);
+    if (g === 'quarter') return `Q${Math.floor(m / 3) + 1} ${y}`;
+    if (g === 'month') return `${MON[m]} ${y}`;
+    const dm = `${d.getUTCDate()} ${MON[m]}`;
+    if (g === 'week') return 'Wk ' + dm + (oneYear ? '' : ` ${String(y).slice(2)}`);
+    return dm + (oneYear ? '' : ` ${y}`);
+  }
+  // periods (in time order, or the sheet's order for text dates) with each member's value and marks
+  function periods () {
+    const g = currentGrain();
+    const map = new Map();
+    model.recs.forEach((r) => {
+      const k = model.isDate ? periodStart(r.t, g) : r.label;
+      if (!map.has(k)) map.set(k, { key: k, t: model.isDate ? k : null, label: model.isDate ? null : r.label, seen: map.size, by: new Map() });
+      const p = map.get(k);
+      const cell = p.by.get(r.member) || { v: 0, tuples: [], rowKeys: [] };
+      cell.v += r.v; cell.tuples.push(r.tuple); cell.rowKeys.push(r.rowKey); p.by.set(r.member, cell);
+    });
+    const list = [...map.values()].sort((a, b) => (model.isDate ? a.t - b.t : a.seen - b.seen));
+    if (model.isDate) {
+      const oneYear = new Set(list.map((p) => new Date(p.t).getUTCFullYear())).size === 1;
+      list.forEach((p) => { p.label = periodLabel(p.t, g, oneYear); });
+    }
+    // show values as
+    const mems = model.members.map((m) => m.name);
+    const grand = list.reduce((a, p) => a + [...p.by.values()].reduce((x, c) => x + c.v, 0), 0);
+    const run = new Map(); const prev = new Map();
+    list.forEach((p) => {
+      p.raw = new Map(mems.map((m) => [m, p.by.has(m) ? p.by.get(m).v : 0]));
+      p.total = [...p.raw.values()].reduce((a, b) => a + b, 0);
+      p.y = new Map();
+      mems.forEach((m) => {
+        const v = p.raw.get(m);
+        let y = v;
+        if (cfg.showAs === 'pctPeriod') y = p.total ? v / p.total : 0;
+        else if (cfg.showAs === 'pctTotal') y = grand ? v / grand : 0;
+        else if (cfg.showAs === 'running') { y = (run.get(m) || 0) + v; run.set(m, y); } else if (cfg.showAs === 'diff') { y = prev.has(m) ? v - prev.get(m) : null; prev.set(m, v); }
+        p.y.set(m, y);
+      });
+      p.yTotal = mems.reduce((a, m) => a + (p.y.get(m) || 0), 0);
+    });
+    return list;
+  }
+  const isPctValue = () => cfg.showAs === 'pctPeriod' || cfg.showAs === 'pctTotal';
+  const memColor = (name, i) => (cfg.colors[name] || PALETTE[i % PALETTE.length]);
+
+  // ================================================================ render
+  let drawn = { w: 0, h: 0 }; let P = null;
+  function render () {
+    hideTooltip(); applyStyle();
+    const box = $('chart'); box.innerHTML = '';
+    $('empty').hidden = true;
+    if (!model) return;
+    try { renderInner(box); } catch (e) { console.error(e); box.innerHTML = ''; showEmpty('<b>Could not draw the chart.</b><br>' + esc(e.message || String(e))); }
+    drawn = { w: box.clientWidth, h: box.clientHeight };
+    paintSelection();
+  }
+  function renderInner (box) {
+    if (model.error) { chrome(false); return showEmpty('<b>Something went wrong.</b><br>' + esc(model.error)); }
+    if (model.empty) {
+      chrome(false);
+      return showEmpty(model.noData ? '<b>No data</b> for the current filters.' : `Drag ${model.need.join(' and ')} onto the Marks card.<br><span style="color:var(--ink-3)">Optional: a dimension on <b>Color</b> to split the bars (like Tableau).</span>`);
+    }
+    P = periods();
+    chrome(true);
+    const W = box.clientWidth; const H = box.clientHeight;
+    if (W < 80 || H < 60 || !P.length) return;
+    draw(box, W, H);
+  }
+  // title, viewer buttons, legend
+  function chrome (on) {
+    $('title').textContent = on && cfg.showTitle ? (cfg.title || model.valueName || '') : '';
+    const ctl = $('controls');
+    if (!on) { ctl.innerHTML = ''; $('legend').hidden = true; return; }
+    const seg = (name, cur, items) => `<span class="tc-seg" data-ctl="${name}">${items.map(([v, t, ic]) => `<button type="button" data-v="${v}" class="${v === cur ? 'on' : ''}" title="${esc(t)}">${ic || ''}${esc(t)}</button>`).join('')}</span>`;
+    const I = {
+      bar: '<svg viewBox="0 0 14 14"><rect x="1" y="6" width="3" height="7" fill="currentColor"/><rect x="5.5" y="2" width="3" height="11" fill="currentColor"/><rect x="10" y="4" width="3" height="9" fill="currentColor"/></svg>',
+      line: '<svg viewBox="0 0 14 14"><path d="M1 11 L5 6 L8 8 L13 2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+      area: '<svg viewBox="0 0 14 14"><path d="M1 11 L5 6 L8 8 L13 2 L13 13 L1 13 Z" fill="currentColor" opacity=".75"/></svg>'
+    };
+    let html = '';
+    const gs = grainsOffered();
+    if (cfg.btnGrain && gs.length > 1) html += seg('grain', currentGrain(), gs.map((g) => [g, GRAIN_NAME[g]]));
+    if (cfg.btnType) html += seg('type', vType(), [['bar', 'Bar', I.bar], ['line', 'Line', I.line], ['area', 'Area', I.area]]);
+    if (cfg.btnMode && model.hasColor && model.members.length > 1) html += seg('mode', vMode(), [['stack', 'Stacked'], ['pct', '100%']]);
+    if (cfg.btnLabels) html += seg('labels', vLabels(), model.hasColor ? [['both', 'Value + %'], ['value', 'Value'], ['pct', '%'], ['none', 'None']] : [['value', 'Labels'], ['none', 'None']]);
+    ctl.innerHTML = html;
+    $('header').hidden = !$('title').textContent && !html;
+    const lg = $('legend');
+    lg.hidden = !(cfg.showLegend && model.hasColor);
+    if (!lg.hidden) lg.innerHTML = model.members.map((m, i) => `<span><i style="background:${memColor(m.name, i)}"></i>${esc(m.name)}</span>`).join('');
+  }
+  function onControl (e) {
+    const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
+    const k = g.dataset.ctl; view[k] = b.dataset.v;
+    try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ }
+    if (k === 'grain') { selected = null; sendSelection(); }
+    render();
+  }
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, a, p, t) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] !== undefined && a[k] !== null) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; if (p) p.appendChild(e); return e; };
+  const ctx = document.createElement('canvas').getContext('2d');
+  const tw = (t, size, weight) => { ctx.font = `${weight || 400} ${size}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`; return ctx.measureText(t).width; };
+  function niceTicks (lo, hi, count) {
+    if (hi === lo) hi = lo + 1;
+    const span = hi - lo; const step0 = span / Math.max(1, count);
+    const mag = Math.pow(10, Math.floor(Math.log10(step0))); const err = step0 / mag;
+    const step = (err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1) * mag;
+    const a = Math.floor(lo / step) * step; const b = Math.ceil(hi / step) * step;
+    const out = []; for (let v = a; v <= b + step / 2; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+  function draw (box, W, H) {
+    const type = vType(); const pct = vMode() === 'pct' && model.hasColor && model.members.length > 1; const labs = vLabels();
+    const mems = model.members.map((m) => m.name);
+    const n = P.length; const lab = +cfg.labelSize || 11; const ax = +cfg.axisSize || 11;
+    const stacked = type !== 'line' || pct; // line: each member its own value (unless 100%)
+    // y values to draw: stacked (positive up, negative down) or each line on its own
+    const share = (p, m) => (p.yTotal ? (p.y.get(m) || 0) / p.yTotal : 0);
+    const yOf = (p, m) => (pct ? share(p, m) : (p.y.get(m) ?? 0));
+    let lo = 0; let hi = 0;
+    P.forEach((p) => {
+      if (stacked) { let pos = 0; let neg = 0; mems.forEach((m) => { const v = yOf(p, m) || 0; if (v >= 0) pos += v; else neg += v; }); hi = Math.max(hi, pos); lo = Math.min(lo, neg); } else mems.forEach((m) => { const v = yOf(p, m); if (v !== null) { hi = Math.max(hi, v); lo = Math.min(lo, v); } });
+    });
+    if (pct) { lo = 0; hi = 1; }
+    const showTot = !pct && stacked && cfg.showTotal && type !== 'line' && model.hasColor && mems.length > 1;
+    const ticks = pct ? (H < 200 ? [0, 0.5, 1] : H < 320 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1]) : niceTicks(lo, hi * (showTot ? 1.08 : 1.04), Math.max(2, Math.min(6, Math.floor(H / 60))));
+    const tStep = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 1;
+    const fmtY = (v) => (pct || isPctValue() ? fmtPct(v, tStep * 100 < 1 ? 1 : 0) : axisNum(v, tStep));
+    const yMin = ticks[0]; const yMax = ticks[ticks.length - 1];
+    const L = cfg.showYAxis ? Math.max(...ticks.map((t) => tw(fmtY(t), ax))) + 10 : 4; const R = 6; const T = showTot ? lab + 8 : 8;
+    // x labels: thin out so they never overlap
+    const labelsX = P.map((p) => p.label);
+    const step = (W - L - R) / n;
+    const maxLw = Math.max(...labelsX.map((t) => tw(t, ax))) + 10;
+    const every = Math.max(1, Math.ceil(maxLw / step));
+    const B = ax + 12;
+    const ih = H - T - B; const iw = W - L - R;
+    const y = (v) => T + ih - ((v - yMin) / (yMax - yMin)) * ih;
+    const cx = (i) => L + step * i + step / 2;
+    const svg = el('svg', { width: W, height: H, class: 'tc-svg' }, box);
+    if (cfg.gridlines || cfg.showYAxis) ticks.forEach((t) => {
+      if (cfg.gridlines) el('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), class: t === 0 ? 'tc-zero' : 'tc-grid' }, svg);
+      if (cfg.showYAxis) el('text', { x: L - 6, y: y(t) + ax / 3, 'text-anchor': 'end', 'font-size': ax, class: 'tc-axis' }, svg, fmtY(t));
+    });
+    let lastRight = -1e9;
+    P.forEach((p, i) => {
+      if (i % every) return;
+      const wl = tw(p.label, ax); const half = wl / 2; const anchor = cx(i) + half > W ? 'end' : cx(i) - half < 0 ? 'start' : 'middle';
+      const left = anchor === 'end' ? W - 1 - wl : anchor === 'start' ? 1 : cx(i) - half;
+      if (left < lastRight + 6) return; // would touch the label before
+      lastRight = left + wl;
+      el('text', { x: anchor === 'end' ? W - 1 : anchor === 'start' ? 1 : cx(i), y: H - 6, 'text-anchor': anchor, 'font-size': ax, class: 'tc-axis x' }, svg, p.label);
+    });
+    // labels never on top of each other (lines that come close)
+    const placed = [];
+    const free = (x, yy, w, h) => { const r = [x - w / 2, yy - h, x + w / 2, yy]; if (placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) return false; placed.push(r); return true; };
+    const valTxt = (p, m) => { const v = p.y.get(m); return v === null || v === undefined ? '' : isPctValue() ? fmtPct(v, 1) : fmtShort(v, model.unit); };
+    const pctTxt = (p, m) => fmtPct(share(p, m), 2);
+    const labelLines = (p, m) => (labs === 'both' ? [valTxt(p, m), pctTxt(p, m)] : labs === 'value' ? [valTxt(p, m)] : labs === 'pct' ? [pctTxt(p, m)] : []).filter(Boolean);
+    const single = !model.hasColor || mems.length === 1;
+
+    if (type === 'bar') {
+      const bw = Math.max(1, step * Math.min(0.95, Math.max(0.2, (+cfg.barWidth || 72) / 100)));
+      const rad = { square: 0, slight: Math.min(3, bw / 4), rounded: Math.min(8, bw / 3), pill: bw / 2 }[cfg.corners] ?? 0;
+      P.forEach((p, i) => {
+        let pos = 0; let neg = 0;
+        const segs = mems.map((m, j) => { const v = yOf(p, m) || 0; const a = v >= 0 ? pos : neg; const b = a + v; if (v >= 0) pos = b; else neg = b; return { m, j, a, b, v }; }).filter((s) => s.v !== 0);
+        const topPos = segs.filter((s) => s.v > 0).pop(); const topNeg = segs.filter((s) => s.v < 0).pop();
+        segs.forEach((s) => {
+          const x = cx(i) - bw / 2; const y1 = y(Math.max(s.a, s.b)); const y2 = y(Math.min(s.a, s.b)); const h = Math.max(0.5, y2 - y1);
+          const r = Math.min(rad, h);
+          const color = memColor(s.m, s.j);
+          // rounded corners only at the end of the bar (top of the stack, or bottom of a negative stack)
+          const d = s === topPos && r > 0 ? `M${x},${y2} L${x},${y1 + r} Q${x},${y1} ${x + r},${y1} L${x + bw - r},${y1} Q${x + bw},${y1} ${x + bw},${y1 + r} L${x + bw},${y2} Z`
+            : s === topNeg && r > 0 ? `M${x},${y1} L${x + bw},${y1} L${x + bw},${y2 - r} Q${x + bw},${y2} ${x + bw - r},${y2} L${x + r},${y2} Q${x},${y2} ${x},${y2 - r} Z`
+              : `M${x},${y1} h${bw} v${h} h${-bw} Z`;
+          const node = el('path', { d, fill: color, class: 'tc-mark' }, svg);
+          pick(node, p, [s.m]);
+          node.addEventListener('mousemove', (e) => showTip(e, p, s.m)); node.addEventListener('mouseleave', hideTooltip);
+          // labels inside the segment when they fit
+          const lines = single ? (labs === 'none' ? [] : [valTxt(p, s.m)]) : labelLines(p, s.m);
+          if (lines.length && !single) {
+            const need = lines.length * (lab + 2) + 2; const wNeed = Math.max(...lines.map((t) => tw(t, lab, 600)));
+            if (h >= need && bw >= wNeed + 4) lines.forEach((t, k) => el('text', { x: cx(i), y: (y1 + y2) / 2 + (k - (lines.length - 1) / 2) * (lab + 2) + lab / 3, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 600, fill: inkOn(color), class: 'tc-lab' }, svg, t));
+          }
+          if (single && lines.length && tw(lines[0], lab, 600) <= step) el('text', { x: cx(i), y: (s.v >= 0 ? y1 - 5 : y2 + lab + 2), 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 600, class: 'tc-total' }, svg, lines[0]);
+        });
+        if (showTot && pos > 0) { const t = isPctValue() ? fmtPct(p.yTotal, 1) : fmtShort(p.yTotal, model.unit); if (tw(t, lab, 700) <= step + 4) el('text', { x: cx(i), y: y(pos) - 5, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 700, class: 'tc-total' }, svg, t); }
+      });
+    } else {
+      // line / area: one path per member
+      const pts = mems.map((m, j) => {
+        let acc = P.map(() => 0);
+        if (stacked) { acc = P.map((p) => mems.slice(0, j).reduce((a, mm) => a + (yOf(p, mm) || 0), 0)); }
+        return P.map((p, i) => { const v = yOf(p, m); return v === null ? null : { i, x: cx(i), y0: y(stacked ? acc[i] : 0), y1: y(stacked ? acc[i] + v : v), v }; });
+      });
+      const path = (list, key) => { const ok = list.filter(Boolean); if (!ok.length) return ''; return cfg.lineSmooth ? smooth(ok.map((q) => [q.x, q[key]])) : 'M' + ok.map((q) => `${q.x},${q[key]}`).join(' L'); };
+      mems.forEach((m, j) => {
+        const color = memColor(m, j); const list = pts[j];
+        if (type === 'area') {
+          const ok = list.filter(Boolean); if (!ok.length) return;
+          const top = path(list, 'y1'); const base = cfg.lineSmooth ? smooth(ok.slice().reverse().map((q) => [q.x, q.y0])).replace(/^M/, 'L') : 'L' + ok.slice().reverse().map((q) => `${q.x},${q.y0}`).join(' L');
+          el('path', { d: top + ' ' + base + ' Z', fill: color, opacity: 0.85, class: 'tc-area' }, svg);
+          el('path', { d: top, fill: 'none', stroke: '#fff', 'stroke-width': 1, opacity: 0.8 }, svg);
+        } else el('path', { d: path(list, 'y1'), fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+        if (type === 'line' && cfg.markers && n <= 60) list.forEach((q) => { if (q) el('circle', { cx: q.x, cy: q.y1, r: 3, fill: color }, svg); });
+        // labels: on the line (value or %), inside the area band when it fits
+        if (labs !== 'none' && n <= 40) list.forEach((q) => {
+          if (!q) return; const p = P[q.i];
+          if (type === 'line') { const t = labs === 'pct' && !single ? pctTxt(p, m) : valTxt(p, m); if (tw(t, lab - 1, 600) <= step * 1.6 && free(q.x, q.y1 - 7, tw(t, lab - 1, 600) + 4, lab + 1)) el('text', { x: q.x, y: q.y1 - 7, 'text-anchor': 'middle', 'font-size': lab - 1, 'font-weight': 600, fill: color, class: 'tc-lab' }, svg, t); } else {
+            const lines = single ? [valTxt(p, m)] : labelLines(p, m); const h = q.y0 - q.y1;
+            if (lines.length && h >= lines.length * (lab + 2) + 2 && Math.max(...lines.map((t) => tw(t, lab, 600))) <= step) lines.forEach((t, k) => el('text', { x: q.x, y: (q.y0 + q.y1) / 2 + (k - (lines.length - 1) / 2) * (lab + 2) + lab / 3, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 600, fill: inkOn(color), class: 'tc-lab' }, svg, t));
+          }
+        });
+      });
+      if (type === 'area' && showTot) P.forEach((p, i) => { const tot = mems.reduce((a, m) => a + Math.max(0, yOf(p, m) || 0), 0); const t = fmtShort(p.yTotal, model.unit); if (n <= 40 && tw(t, lab, 700) <= step + 4) el('text', { x: cx(i), y: y(tot) - 5, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 700, class: 'tc-total' }, svg, t); });
+      // one hover / click target per period
+      const guide = el('line', { y1: T, y2: T + ih, class: 'tc-guide', display: 'none' }, svg);
+      P.forEach((p, i) => {
+        const hit = el('rect', { x: L + step * i, y: T, width: step, height: ih, fill: 'transparent', class: 'tc-hit' }, svg);
+        pick(hit, p, mems);
+        hit.addEventListener('mousemove', (e) => { guide.setAttribute('x1', cx(i)); guide.setAttribute('x2', cx(i)); guide.removeAttribute('display'); showTip(e, p); });
+        hit.addEventListener('mouseleave', () => { guide.setAttribute('display', 'none'); hideTooltip(); });
+      });
+    }
+  }
+  // Catmull-Rom → cubic Bézier through the points
+  function smooth (pts) {
+    if (pts.length < 3) return 'M' + pts.map((p) => p.join(',')).join(' L');
+    let d = `M${pts[0][0]},${pts[0][1]}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i]; const p1 = pts[i]; const p2 = pts[i + 1]; const p3 = pts[i + 2] || p2;
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]; const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += ` C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p2[0]},${p2[1]}`;
+    }
+    return d;
+  }
+  function inkOn (hex) { const c = String(hex).replace('#', ''); if (c.length < 6) return '#0b0b0b'; const r = parseInt(c.slice(0, 2), 16); const g = parseInt(c.slice(2, 4), 16); const b = parseInt(c.slice(4, 6), 16); return (0.299 * r + 0.587 * g + 0.114 * b) < 150 ? '#ffffff' : '#0b0b0b'; }
+
+  function showTip (e, p, focus) {
+    const mems = model.members.map((m) => m.name);
+    const showAsName = { value: '', pctPeriod: '% of period', pctTotal: '% of total', running: 'Running total', diff: 'Change vs previous' }[cfg.showAs];
+    let html = `<div class="tc-tt-head">${esc(p.label)}</div>`;
+    html += mems.filter((m) => p.raw.get(m) !== 0 || p.by.has(m)).map((m, j) => {
+      const i = model.members.findIndex((x) => x.name === m);
+      const v = p.raw.get(m); const sh = p.total ? v / p.total : null;
+      const extra = showAsName ? ` · ${showAsName} ${isPctValue() ? fmtPct(p.y.get(m), 1) : fmtShort(p.y.get(m), model.unit)}` : '';
+      return `<div class="tc-tt-row${m === focus ? ' hl' : ''}"><span>${model.hasColor ? `<i style="background:${memColor(m, i)}"></i>${esc(m)}` : esc(model.valueName)}</span><b>${esc(fmtFull(v, model.unit))}${model.hasColor && mems.length > 1 ? ' · ' + fmtPct(sh, 2) : ''}${esc(extra)}</b></div>`;
+    }).join('');
+    if (model.hasColor && mems.length > 1) html += `<div class="tc-tt-row tot"><span>Total</span><b>${esc(fmtFull(p.total, model.unit))}</b></div>`;
+    const tt = $('tooltip'); tt.innerHTML = html; tt.hidden = false;
+    const b = tt.getBoundingClientRect();
+    let x = e.clientX + 14; let yy = e.clientY + 14;
+    if (x + b.width > innerWidth - 4) x = e.clientX - b.width - 14;
+    if (yy + b.height > innerHeight - 4) yy = Math.max(4, e.clientY - b.height - 14);
+    tt.style.left = Math.max(4, x) + 'px'; tt.style.top = yy + 'px';
+  }
+
+  // ================================================================ click to filter the dashboard
+  // a mark = the rows of one period (× member). Works with one dashboard-wide filter action (this sheet included).
+  let selected = null; // Set of row keys (date value × member)
+  let liveModel = null; let sentKeys = new Set(); let selecting = Promise.resolve(); let selPending = null; let awaitingFull = 0;
+  function pick (node, p, mems) {
+    const keys = [].concat(...mems.map((m) => (p.by.get(m) || { rowKeys: [] }).rowKeys));
+    node.setAttribute('data-pick', keys.join('\u001e'));
+    node.addEventListener('click', (e) => { e.stopPropagation(); select(keys, e); });
+  }
+  function select (keys, e) {
+    if (!keys.length) return;
+    const ks = new Set(keys);
+    const same = selected && selected.size === ks.size && keys.every((k) => selected.has(k));
+    if ((e.ctrlKey || e.metaKey) && selected) { const next = new Set(selected); const allIn = keys.every((k) => next.has(k)); keys.forEach((k) => (allIn ? next.delete(k) : next.add(k))); selected = next.size ? next : null; } else selected = same ? null : ks;
+    hideTooltip(); paintSelection(); sendSelection({ pageX: e.pageX, pageY: e.pageY });
+  }
+  function paintSelection () {
+    const box = $('chart'); box.classList.toggle('has-sel', !!selected);
+    box.querySelectorAll('[data-pick]').forEach((n) => { const ks = n.getAttribute('data-pick').split('\u001e'); n.classList.toggle('picked', !!selected && ks.length > 0 && ks.every((k) => selected.has(k))); });
+  }
+  function isSelfFilter (m2) {
+    if (!selected || !model || !model.recs || !m2 || !m2.recs) return false;
+    const now = m2.recs.map((r) => r.rowKey);
+    if (!now.length || now.length >= model.recs.length) return false;
+    return now.every((k) => selected.has(k) || sentKeys.has(k));
+  }
+  function doSelect (ids, ev) {
+    if (ids.length && selected) sentKeys = liveModel ? new Set([...sentKeys, ...selected]) : new Set(selected);
+    const p = worksheet.selectTuplesAsync(ids, tableau.SelectOptions.Simple, { tooltipAnchorPoint: { x: ev ? ev.pageX : 0, y: ev ? ev.pageY : 0 } }).catch((er) => console.warn('Could not select', er));
+    selecting = Promise.race([p, new Promise((res) => setTimeout(res, 8000))]);
+  }
+  function sendSelection (ev) {
+    selfSelectAt = Date.now();
+    if (loading) { selPending = ev || {}; return; }
+    if (!selected) { doSelect([], ev); return; }
+    const src = liveModel || model;
+    const byKey = new Map(); src.recs.forEach((r) => { (byKey.get(r.rowKey) || byKey.set(r.rowKey, []).get(r.rowKey)).push(r.tuple); });
+    if (liveModel && ![...selected].every((k) => byKey.has(k))) { selPending = ev || {}; awaitingFull = Date.now(); doSelect([], null); setTimeout(refresh, 3000); setTimeout(refresh, 8000); return; }
+    doSelect([].concat(...[...selected].map((k) => byKey.get(k) || [])), ev);
+  }
+
+  // ================================================================ numbers
+  function fmtPct (p, d) { if (p === null || p === undefined || !Number.isFinite(p)) return '–'; return (p * 100).toFixed(d ?? 1) + '%'; }
+  const nf = (d) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // axis numbers: in Tableau's display unit (e.g. M), only the decimals the tick step needs
+  function axisNum (v, step) {
+    const u = model.unit || {};
+    if (u.pct) return fmtPct(v, 0);
+    if (u.scale > 1) { const q = v / u.scale; const st = step / u.scale; const d = st >= 1 ? 0 : st >= 0.1 ? 1 : 2; return (v < 0 ? '−' : '') + (u.prefix || '') + nf(d).format(Math.abs(q)) + u.suffix; }
+    return fmtShort(v, u);
+  }
+  function fmtFull (v, u) {
+    if (v === null || v === undefined || !Number.isFinite(v)) return '–';
+    const neg = v < 0; const n = Math.abs(v); u = u || {};
+    let body;
+    if (u.pct) body = nf(Math.max(1, u.decimals || 0)).format(n * 100) + '%';
+    else if (u.scale > 1) { const q = n / u.scale; body = nf(Math.max(u.decimals || 0, 1)).format(q) + u.suffix; } else body = nf(n % 1 ? Math.min(2, Math.max(1, u.decimals || 0)) : 0).format(n) + (u.suffix || '');
+    return (neg ? '−' : '') + (u.prefix || '') + body;
+  }
+  function fmtShort (v, u) {
+    if (v === null || v === undefined || !Number.isFinite(v)) return '–';
+    u = u || {};
+    if (u.pct || u.scale > 1) return fmtFull(v, u);
+    const neg = v < 0; const n = Math.abs(v);
+    const sc = (div, s) => { const q = n / div; return nf(q < 10 ? 2 : q < 100 ? 1 : 0).format(q) + s; };
+    const body = n >= 1e9 ? sc(1e9, 'B') : n >= 1e6 ? sc(1e6, 'M') : n >= 1e4 ? sc(1e3, 'K') : nf(n % 1 ? 1 : 0).format(n);
+    return (neg ? '−' : '') + (u.prefix || '') + body;
+  }
+
+  // ================================================================ chrome + settings
+  function applyStyle () {
+    const r = document.documentElement.style;
+    r.setProperty('--surface', cfg.background === 'white' ? '#ffffff' : cfg.background === 'custom' ? (cfg.bgColor || '#ffffff') : 'transparent');
+    r.setProperty('--title-size', (+cfg.titleSize || 15) + 'px');
+  }
+  function hideTooltip () { const t = $('tooltip'); if (t) t.hidden = true; }
+  function showEmpty (html) { const e = $('empty'); e.innerHTML = `<div>${html}</div>`; e.hidden = false; }
+  function loadSettings () {
+    let saved = {};
+    try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
+    cfg = { ...DEFAULTS, ...saved }; cfg.colors = cfg.colors || {}; cfg.grains = Array.isArray(cfg.grains) ? cfg.grains : GRAINS.slice();
+  }
+  async function openFormatDialog () {
+    const url = new URL('format.html' + window.location.search, window.location.href).href;
+    const c2 = model && model.members ? { members: model.members.map((m, i) => ({ name: m.name, color: memColor(m.name, i) })), isDate: model.isDate, native: model.native, hasColor: model.hasColor } : { members: [] };
+    try { await tableau.extensions.ui.displayDialogAsync(url, JSON.stringify({ ctx: c2, defaults: DEFAULTS }), { width: 540, height: 720 }); } catch (e) { if (!(tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser)) console.error(e); }
+    loadSettings(); view = {}; try { sessionStorage.removeItem(viewKey()); } catch (er) { /* none */ } render();
+  }
+
+  // ================================================================ helpers
+  function parseDate (dv) {
+    if (!dv) return null;
+    const nv = dv.nativeValue;
+    if (nv === null || nv === undefined || nv === '%null%') return null;
+    if (nv instanceof Date && !isNaN(nv)) return Date.UTC(nv.getUTCFullYear(), nv.getUTCMonth(), nv.getUTCDate());
+    const s = typeof dv.value === 'string' ? dv.value : '';
+    const mm = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return mm ? Date.UTC(+mm[1], +mm[2] - 1, +mm[3]) : null;
+  }
+  function toNumber (dv) { if (!dv) return null; const v = typeof dv.nativeValue === 'number' ? dv.nativeValue : (dv.nativeValue === null ? NaN : Number(dv.value)); return Number.isFinite(v) ? v : null; }
+  const formatted = (dv) => { if (!dv || dv.nativeValue === null || dv.value === '%null%') return ''; return String(dv.formattedValue ?? dv.value ?? ''); };
+  function resolve (name, names) {
+    if (names.includes(name)) return name;
+    const lc = String(name).toLowerCase(); const cn = cleanName(name).toLowerCase();
+    return names.find((n) => n.toLowerCase() === lc) || names.find((n) => cleanName(n).toLowerCase() === cn) || names.find((n) => n.toLowerCase().includes(cn)) || null;
+  }
+  const cleanName = (n) => String(n || '').replace(/^(SUM|AVG|MIN|MAX|CNT|CNTD|COUNT|COUNTD|MEDIAN|ATTR|AGG|YEAR|QUARTER|MONTH|WEEK|DAY|MDY)\((.*)\)$/i, '$2');
+  function detectUnit (sample, value) {
+    if (!sample) return { prefix: '', suffix: '', pct: false, scale: 1, decimals: 0 };
+    const s = String(sample).trim();
+    const prefix = (s.match(/^[^\d\-−(.]*/) || [''])[0]; const suffix = (s.match(/[^\d.,)]*$/) || [''])[0];
+    const pct = /%\s*$/.test(s);
+    const num = (s.match(/\d[\d,]*(\.\d+)?/) || [''])[0]; const shown = parseFloat(num.replace(/,/g, ''));
+    let scale = 1;
+    if (!pct && Number.isFinite(value) && value !== 0 && shown > 0) {
+      const r = Math.log10(Math.abs(value) / shown);
+      const best = [0, 3, 6, 9, 12].reduce((a, e) => (Math.abs(r - e) < Math.abs(r - a) ? e : a), 0);
+      if (Math.abs(r - best) < 0.3) scale = Math.pow(10, best);
+    }
+    const dm = num.match(/\.(\d+)$/);
+    return { prefix, suffix, pct, scale, decimals: dm ? dm[1].length : 0 };
+  }
+  function esc (s) { return String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+  function debounce (fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+  { const v = document.querySelector('meta[name="ext-version"]'); console.log('[' + document.title + '] version', v ? v.content : '?'); }
+  init();
+})();

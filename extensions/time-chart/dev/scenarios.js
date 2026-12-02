@@ -1,0 +1,37 @@
+/* Sample data for previewing Time Chart without Tableau. Open dev/preview.html?scenario=<name>&cfg={...} */
+/* global MockTableau */
+(function () {
+  function rng (seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+  // daily funding by type, 1 Dec 2025 – 2 Dec 2026 (amounts in SAR, shown like Tableau "1,857.9M")
+  function daily (M, withColor) {
+    const rnd = rng(11);
+    const columns = ['DAY(effective_dt)', ...(withColor ? ['Transaction Sub-Type for Group'] : []), 'SUM(Total Amount)'];
+    const types = ['date', ...(withColor ? ['string'] : []), 'float'];
+    const data = [];
+    for (let t = Date.UTC(2025, 11, 1); t <= Date.UTC(2026, 11, 2); t += 864e5) {
+      const d = new Date(t); const mi = (d.getUTCFullYear() - 2025) * 12 + d.getUTCMonth() - 11; const growth = 1 + mi * 0.035;
+      const wk = [0.8, 1.15, 1.1, 1.05, 1.0, 0.75, 0.7][d.getUTCDay()];
+      const sal = d.getUTCDate() >= 24 && d.getUTCDate() <= 28 ? 2.6 : 0.75;
+      const a = 51e6 * growth * wk * sal * (0.85 + rnd() * 0.3); const b = 62e6 * growth * 1.05 * wk * (0.85 + rnd() * 0.3);
+      const fmt = (v) => (v / 1e6).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'M';
+      const dd = M.dv(M.iso(d), d, M.fmtDay(d));
+      if (withColor) { data.push([dd, M.dv('Salary transfer', 'Salary transfer', 'Salary transfer'), M.dv(a, a, fmt(a))]); data.push([dd, M.dv('Other incoming', 'Other incoming', 'Other incoming'), M.dv(b, b, fmt(b))]); } else { const v = a + b; data.push([dd, M.dv(v, v, fmt(v))]); }
+    }
+    const encodings = [{ id: 'date', field: M.field(columns[0]) }, { id: 'value', field: M.field(columns[columns.length - 1]) }];
+    if (withColor) encodings.push({ id: 'color', field: M.field(columns[1]) });
+    return { columns, types, data, encodings };
+  }
+  MockTableau.scenario('funding', (M) => daily(M, true));
+  MockTableau.scenario('single', (M) => daily(M, false));
+  // a text date like "Formatted Date": shown as it is (no Day / Week / Month buttons)
+  MockTableau.scenario('textDate', (M) => {
+    const MONTHS = ['December-2025', 'January-2026', 'February-2026', 'March-2026', 'April-2026', 'May-2026', 'June-2026', 'July-2026', 'August-2026', 'September-2026', 'October-2026', 'November-2026', 'December-2026'];
+    const A = [1538.1, 1692.9, 1492.0, 1824.4, 1783.3, 1949.6, 1895.6, 2256.1, 2095.0, 2138.8, 2043.5, 1945.3, 144.0];
+    const B = [1857.9, 2140.1, 1923.1, 2470.9, 2384.9, 2535.9, 2533.3, 3051.0, 2915.8, 3332.7, 3276.1, 3326.7, 270.4];
+    const columns = ['Formatted Date', 'Transaction Sub-Type for Group', 'SUM(Total Amount)'];
+    const data = [];
+    MONTHS.forEach((m, i) => [['Salary transfer', A[i]], ['Other incoming', B[i]]].forEach(([g, v]) => { const x = v * 1e6; data.push([M.dv(m, m, m), M.dv(g, g, g), M.dv(x, x, v.toLocaleString('en-US', { minimumFractionDigits: 1 }) + 'M')]); }));
+    return { columns, types: ['string', 'string', 'float'], data, encodings: [{ id: 'date', field: M.field(columns[0]) }, { id: 'color', field: M.field(columns[1]) }, { id: 'value', field: M.field(columns[2]) }] };
+  });
+  MockTableau.scenario('empty', () => ({ columns: [], data: [], encodings: [] }));
+})();
