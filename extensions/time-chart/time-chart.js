@@ -453,6 +453,39 @@
     const valTxt = (p, m) => { const v = p.y.get(m); return v === null || v === undefined ? '' : isPctValue() ? fmtPct(v, 1) : fmtShort(v, model.unit); };
     const pctTxt = (p, m) => fmtPct(share(p, m), 2);
     const labelLines = (p, m) => (labs === 'both' ? [valTxt(p, m), pctTxt(p, m)] : labs === 'value' ? [valTxt(p, m)] : labs === 'pct' ? [pctTxt(p, m)] : []).filter(Boolean);
+    // the same label, shorter (for narrow bars): 1,857.9M → 1,858M, 54.70% → 55%
+    const valShort = (p, m) => { const v = p.y.get(m); return v === null || v === undefined ? '' : isPctValue() ? fmtPct(v, 0) : compactNum(v); };
+    const pctShort = (p, m) => fmtPct(share(p, m), 0);
+    const shortLines = (p, m) => (labs === 'both' ? [valShort(p, m), pctShort(p, m)] : labs === 'value' ? [valShort(p, m)] : labs === 'pct' ? [pctShort(p, m)] : []).filter(Boolean);
+    // labels are collected first, then ONE style is chosen for the whole chart (as it is, shorter, a bit smaller,
+    // or upright in narrow tall bars) so every bar looks the same; a label that still does not fit is left out
+    const pendingIn = []; const pendingTop = [];
+    const fitsH = (lines, fs, w, h, weight) => Math.max(...lines.map((t) => tw(t, fs, weight))) <= w - 4 && lines.length * (fs + 2) + 2 <= h;
+    const fitsV = (lines, fs, w, h, weight) => tw(lines.join(' · '), fs, weight) <= h - 6 && fs + 2 <= w - 2;
+    function chooseStyle (items, weight, allowRot) {
+      if (!items.length) return null;
+      const cands = [];
+      for (let v = 0; v < 2; v++) for (let fs = lab; fs >= Math.max(8, lab - 3); fs--) cands.push({ v, fs, rot: false });
+      if (allowRot) for (let v = 0; v < 2; v++) for (let fs = lab; fs >= Math.max(8, lab - 3); fs--) cands.push({ v, fs, rot: true });
+      let best = null; let bestScore = 0;
+      for (const c of cands) {
+        const ok = items.filter((it) => { const L = it.variants[c.v] || it.variants[0]; return L.length && (c.rot ? fitsV : fitsH)(L, c.fs, it.w, it.h, weight); }).length / items.length;
+        if (ok >= 0.9) return c;
+        if (ok > bestScore + 0.05) { best = c; bestScore = ok; }
+      }
+      return best;
+    }
+    function flushLabels () {
+      const c = chooseStyle(pendingIn, 600, true);
+      if (c) pendingIn.forEach((it) => { const L = it.variants[c.v] || it.variants[0]; if (L.length && (c.rot ? fitsV : fitsH)(L, c.fs, it.w, it.h, 600)) putLabel({ lines: c.rot ? [L.join(' · ')] : L, fs: c.fs, rot: c.rot }, it.x, it.y, it.color, 'tc-lab'); });
+      const t = chooseStyle(pendingTop, 700, false);
+      if (t) pendingTop.forEach((it) => { const L = it.variants[t.v] || it.variants[0]; if (L.length && fitsH(L, t.fs, it.w, it.h, 700)) putLabel({ lines: L, fs: t.fs, rot: false }, it.x, it.y(t.fs), 'var(--ink-1)', 'tc-total', 700); });
+    }
+    function putLabel (f, x, yMid, color, cls, weight) {
+      if (!f) return;
+      if (f.rot) { el('text', { x, y: yMid, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': f.fs, 'font-weight': weight || 600, fill: color, class: cls, transform: `rotate(-90 ${x} ${yMid})` }, svg, f.lines[0]); return; }
+      f.lines.forEach((t, k) => el('text', { x, y: yMid + (k - (f.lines.length - 1) / 2) * (f.fs + 2) + f.fs / 3, 'text-anchor': 'middle', 'font-size': f.fs, 'font-weight': weight || 600, fill: color, class: cls }, svg, t));
+    }
     const single = !model.hasColor || mems.length === 1;
 
     if (type === 'bar') {
@@ -479,14 +512,13 @@
           node.addEventListener('mousemove', (e) => showTip(e, p, s.m)); node.addEventListener('mouseleave', hideTooltip);
           // labels inside the segment when they fit
           const lines = single ? (labs === 'none' ? [] : [valTxt(p, s.m)]) : labelLines(p, s.m);
-          if (lines.length && !single) {
-            const need = lines.length * (lab + 2) + 2; const wNeed = Math.max(...lines.map((t) => tw(t, lab, 600)));
-            if (h >= need && bw >= wNeed + 4) lines.forEach((t, k) => el('text', { x: cx(i), y: (y1 + y2) / 2 + (k - (lines.length - 1) / 2) * (lab + 2) + lab / 3, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 600, fill: inkOn(color), class: 'tc-lab' }, svg, t));
-          }
-          if (single && lines.length && tw(lines[0], lab, 600) <= step) el('text', { x: cx(i), y: (s.v >= 0 ? y1 - 5 : y2 + lab + 2), 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 600, class: 'tc-total' }, svg, lines[0]);
+          if (lines.length && !single) pendingIn.push({ variants: [lines, shortLines(p, s.m)], w: bw, h, x: cx(i), y: (y1 + y2) / 2, color: inkOn(color) });
+          // one series: the value above the bar
+          if (single && lines.length) pendingTop.push({ variants: [lines, [valShort(p, s.m)]], w: step - 1, h: lab + 6, x: cx(i), y: (fs) => (s.v >= 0 ? y1 - 5 - fs / 3 : y2 + fs) });
         });
-        if (showTot && pos > 0) { const t = isPctValue() ? fmtPct(p.yTotal, 1) : fmtShort(p.yTotal, model.unit); if (tw(t, lab, 700) <= step - 3) el('text', { x: cx(i), y: y(pos) - 5, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 700, class: 'tc-total' }, svg, t); }
+        if (showTot && pos > 0) pendingTop.push({ variants: [[isPctValue() ? fmtPct(p.yTotal, 1) : fmtShort(p.yTotal, model.unit)], [isPctValue() ? fmtPct(p.yTotal, 0) : compactNum(p.yTotal)]], w: step - 1, h: lab + 6, x: cx(i), y: (fs) => y(pos) - 5 - fs / 3 });
       });
+      flushLabels();
     } else {
       // line / area: one path per member
       const pts = mems.map((m, j) => {
@@ -509,10 +541,11 @@
           if (!q) return; const p = P[q.i];
           if (type === 'line') { const t = labs === 'pct' && !single ? pctTxt(p, m) : valTxt(p, m); if (tw(t, lab - 1, 600) <= step * 1.6 && free(q.x, q.y1 - 7, tw(t, lab - 1, 600) + 4, lab + 1)) el('text', { x: q.x, y: q.y1 - 7, 'text-anchor': 'middle', 'font-size': lab - 1, 'font-weight': 600, fill: color, class: 'tc-lab' }, svg, t); } else {
             const lines = single ? [valTxt(p, m)] : labelLines(p, m); const h = q.y0 - q.y1;
-            if (lines.length && h >= lines.length * (lab + 2) + 2 && Math.max(...lines.map((t) => tw(t, lab, 600))) <= step) lines.forEach((t, k) => el('text', { x: q.x, y: (q.y0 + q.y1) / 2 + (k - (lines.length - 1) / 2) * (lab + 2) + lab / 3, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 600, fill: inkOn(color), class: 'tc-lab' }, svg, t));
+            if (lines.length) pendingIn.push({ variants: [lines, single ? [valShort(p, m)] : shortLines(p, m)], w: step, h, x: q.x, y: (q.y0 + q.y1) / 2, color: inkOn(color) });
           }
         });
       });
+      flushLabels();
       if (type === 'area' && showTot) P.forEach((p, i) => { const tot = mems.reduce((a, m) => a + Math.max(0, yOf(p, m) || 0), 0); const t = fmtShort(p.yTotal, model.unit); if (n <= 40 && tw(t, lab, 700) <= step + 4) el('text', { x: cx(i), y: y(tot) - 5, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 700, class: 'tc-total' }, svg, t); });
       // one hover / click target per period
       const guide = el('line', { y1: T, y2: T + ih, class: 'tc-guide', display: 'none' }, svg);
@@ -605,6 +638,16 @@
   // ================================================================ numbers
   function fmtPct (p, d) { if (p === null || p === undefined || !Number.isFinite(p)) return '–'; return (p * 100).toFixed(d ?? 1) + '%'; }
   const nf = (d) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // a number in as few characters as possible (narrow bars): 1,857.9M → 1,858M, 123,456 → 123K
+  function compactNum (v) {
+    const u = model.unit || {};
+    if (!Number.isFinite(v)) return '–';
+    if (u.pct) return fmtPct(v, 0);
+    const neg = v < 0; const n = Math.abs(v);
+    let body;
+    if (u.scale > 1) { const q = n / u.scale; body = (q >= 10 ? nf(0).format(q) : nf(1).format(q)) + u.suffix; } else body = n >= 1e9 ? nf(n >= 1e10 ? 0 : 1).format(n / 1e9) + 'B' : n >= 1e6 ? nf(n >= 1e7 ? 0 : 1).format(n / 1e6) + 'M' : n >= 1e3 ? nf(n >= 1e4 ? 0 : 1).format(n / 1e3) + 'K' : nf(0).format(n);
+    return (neg ? '−' : '') + (u.prefix || '') + body;
+  }
   // axis numbers: in Tableau's display unit (e.g. M), only the decimals the tick step needs
   function axisNum (v, step) {
     const u = model.unit || {};
