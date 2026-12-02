@@ -4,12 +4,12 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.1" />
+  <meta name="ext-version" content="1.1.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Time Chart (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.1" />
+  <link rel="stylesheet" href="./format.css?v=1.1.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="./format.js?v=1.0.1" defer></script>
+  <script src="./format.js?v=1.1.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -51,7 +51,8 @@
         <section>
           <h2>Bars and lines</h2>
           <div class="fx-grid">
-            <label class="fx-field">Bar corners <select name="corners"><option value="square">Square</option><option value="slight">Slightly rounded</option><option value="rounded">Rounded</option><option value="pill">Fully round</option></select></label>
+            <label class="fx-field">Round <select name="roundWhere"><option value="top">The top of each bar</option><option value="both">Both ends of each bar</option><option value="segments">Every segment</option><option value="none">Nothing (square)</option></select></label>
+            <label class="fx-field" id="radiusField">Corner radius: <b id="radiusVal"></b><input type="range" name="cornerRadius" min="0" max="30" step="1" /></label>
             <label class="fx-field">Bar width (%) <select name="barWidth"><option>40</option><option>50</option><option>60</option><option>72</option><option>80</option><option>90</option></select></label>
           </div>
           <label class="fx-check"><input type="checkbox" name="lineSmooth" /> Smooth lines and areas</label>

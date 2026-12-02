@@ -9,7 +9,7 @@
   const form = document.getElementById('form');
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NUM = new Set(['weekStart', 'barWidth', 'labelSize', 'axisSize', 'titleSize']);
+  const NUM = new Set(['cornerRadius', 'weekStart', 'barWidth', 'labelSize', 'axisSize', 'titleSize']);
   const GRAINS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year']];
   const verMeta = document.querySelector('meta[name="ext-version"]');
   if (verMeta) { const h = document.querySelector('.fx-top p'); if (h) h.textContent += ` · v${verMeta.content}`; }
@@ -20,6 +20,8 @@
     original = tableau.extensions.settings.get('config') || null;
     let saved = {}; try { saved = original ? JSON.parse(original) : {}; } catch (e) { saved = {}; }
     cfg = JSON.parse(JSON.stringify({ ...DEFAULTS, ...saved }));
+    if (saved.corners && saved.cornerRadius === undefined) { cfg.cornerRadius = { square: 0, slight: 3, rounded: 8, pill: 30 }[saved.corners] ?? 6; if (saved.corners === 'square') cfg.roundWhere = 'none'; }
+    delete cfg.corners;
     cfg.colors = cfg.colors || {}; cfg.grains = Array.isArray(cfg.grains) ? cfg.grains : GRAINS.map((g) => g[0]);
     fillSimple(); drawGrains(); drawColors(); refresh();
     $('dateHint').textContent = ctx.isDate === false ? 'The Date on the sheet is text (e.g. Formatted Date): it is shown as it is. Put a real date (exact date or DAY(date)) on Date to switch between day, week, month, quarter and year.'
@@ -53,7 +55,9 @@
       if (el.type === 'checkbox') el.checked = !!cfg[el.name]; else el.value = cfg[el.name];
     }
   }
-  function refresh () { $('bgColorField').hidden = cfg.background !== 'custom'; $('grainList').classList.toggle('off', !cfg.btnGrain); }
+  function refresh () {
+    $('radiusVal').textContent = (+cfg.cornerRadius >= 30 ? 'fully round' : (+cfg.cornerRadius || 0) + ' px'); $('radiusField').hidden = cfg.roundWhere === 'none';
+    $('bgColorField').hidden = cfg.background !== 'custom'; $('grainList').classList.toggle('off', !cfg.btnGrain); }
   function drawGrains () { $('grainList').innerHTML = GRAINS.map(([g, t]) => `<label class="fx-check"><input type="checkbox" data-g="${g}" ${cfg.grains.includes(g) ? 'checked' : ''}> ${t}</label>`).join(''); }
   function drawColors () {
     if (!ctx.members.length || !ctx.hasColor) { $('colors').innerHTML = '<p class="fx-hint">Put a dimension on <b>Color</b> to split the chart; its members get a color each here.</p>'; return; }

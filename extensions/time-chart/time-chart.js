@@ -24,7 +24,8 @@
     btnGrain: true, btnType: true, btnMode: true, btnLabels: true,
     grains: ['day', 'week', 'month', 'quarter', 'year'], // grain buttons offered (finer than the data is never offered)
     showTotal: true, // total above each stacked bar
-    corners: 'slight', // square | slight | rounded | pill (top of each bar)
+    roundWhere: 'top', // top (end of each bar) | both (both ends) | segments (every segment) | none
+    cornerRadius: 6, // px (capped at half the bar width)
     barWidth: 72, // % of the slot
     lineSmooth: true, markers: true,
     showLegend: true, gridlines: true, showYAxis: true,
@@ -254,7 +255,7 @@
   const memColor = (name, i) => (cfg.colors[name] || PALETTE[i % PALETTE.length]);
 
   // ================================================================ render
-  let drawn = { w: 0, h: 0 }; let P = null;
+  let drawn = { w: 0, h: 0 }; let P = null; let drawCount = 0;
   function render () {
     hideTooltip(); applyStyle();
     const box = $('chart'); box.innerHTML = '';
@@ -372,20 +373,24 @@
 
     if (type === 'bar') {
       const bw = Math.max(1, step * Math.min(0.95, Math.max(0.2, (+cfg.barWidth || 72) / 100)));
-      const rad = { square: 0, slight: Math.min(3, bw / 4), rounded: Math.min(8, bw / 3), pill: bw / 2 }[cfg.corners] ?? 0;
+      const where = cfg.roundWhere || 'top';
+      const rad = where === 'none' ? 0 : Math.max(0, Math.min(+cfg.cornerRadius >= 30 ? Infinity : (+cfg.cornerRadius || 0), bw / 2)); // 30 = fully round
+      const defs = el('defs', {}, svg); const uid = 'tc' + (++drawCount);
+      // the whole bar (all its segments) is cut to one rounded shape, so the rounding shows even when the top segment is thin
+      const clipTo = (id, x, yTop, yBot, rt, rb) => { const cp = el('clipPath', { id }, defs); el('path', { d: roundRect(x, yTop, bw, yBot - yTop, rt, rb) }, cp); return `url(#${id})`; };
       P.forEach((p, i) => {
         let pos = 0; let neg = 0;
         const segs = mems.map((m, j) => { const v = yOf(p, m) || 0; const a = v >= 0 ? pos : neg; const b = a + v; if (v >= 0) pos = b; else neg = b; return { m, j, a, b, v }; }).filter((s) => s.v !== 0);
-        const topPos = segs.filter((s) => s.v > 0).pop(); const topNeg = segs.filter((s) => s.v < 0).pop();
+        const x0 = cx(i) - bw / 2;
+        const gPos = el('g', rad && where !== 'segments' && pos > 0 ? { 'clip-path': clipTo(`${uid}p${i}`, x0, y(pos), y(0), rad, where === 'both' ? rad : 0) } : {}, svg);
+        const gNeg = el('g', rad && where !== 'segments' && neg < 0 ? { 'clip-path': clipTo(`${uid}n${i}`, x0, y(0), y(neg), where === 'both' ? rad : 0, rad) } : {}, svg);
         segs.forEach((s) => {
           const x = cx(i) - bw / 2; const y1 = y(Math.max(s.a, s.b)); const y2 = y(Math.min(s.a, s.b)); const h = Math.max(0.5, y2 - y1);
-          const r = Math.min(rad, h);
           const color = memColor(s.m, s.j);
-          // rounded corners only at the end of the bar (top of the stack, or bottom of a negative stack)
-          const d = s === topPos && r > 0 ? `M${x},${y2} L${x},${y1 + r} Q${x},${y1} ${x + r},${y1} L${x + bw - r},${y1} Q${x + bw},${y1} ${x + bw},${y1 + r} L${x + bw},${y2} Z`
-            : s === topNeg && r > 0 ? `M${x},${y1} L${x + bw},${y1} L${x + bw},${y2 - r} Q${x + bw},${y2} ${x + bw - r},${y2} L${x + r},${y2} Q${x},${y2} ${x},${y2 - r} Z`
-              : `M${x},${y1} h${bw} v${h} h${-bw} Z`;
-          const node = el('path', { d, fill: color, class: 'tc-mark' }, svg);
+          // every segment its own rounded block (a thin gap between them), or plain inside the rounded bar shape
+          const gap = where === 'segments' && rad && segs.length > 1 && h > 3 ? 1 : 0;
+          const d = where === 'segments' && rad ? roundRect(x, y1 + gap / 2, bw, h - gap, rad, rad) : `M${x},${y1} h${bw} v${h} h${-bw} Z`;
+          const node = el('path', { d, fill: color, class: 'tc-mark' }, s.v >= 0 ? gPos : gNeg);
           pick(node, p, [s.m]);
           node.addEventListener('mousemove', (e) => showTip(e, p, s.m)); node.addEventListener('mouseleave', hideTooltip);
           // labels inside the segment when they fit
@@ -396,7 +401,7 @@
           }
           if (single && lines.length && tw(lines[0], lab, 600) <= step) el('text', { x: cx(i), y: (s.v >= 0 ? y1 - 5 : y2 + lab + 2), 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 600, class: 'tc-total' }, svg, lines[0]);
         });
-        if (showTot && pos > 0) { const t = isPctValue() ? fmtPct(p.yTotal, 1) : fmtShort(p.yTotal, model.unit); if (tw(t, lab, 700) <= step + 4) el('text', { x: cx(i), y: y(pos) - 5, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 700, class: 'tc-total' }, svg, t); }
+        if (showTot && pos > 0) { const t = isPctValue() ? fmtPct(p.yTotal, 1) : fmtShort(p.yTotal, model.unit); if (tw(t, lab, 700) <= step - 3) el('text', { x: cx(i), y: y(pos) - 5, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 700, class: 'tc-total' }, svg, t); }
       });
     } else {
       // line / area: one path per member
@@ -434,6 +439,11 @@
         hit.addEventListener('mouseleave', () => { guide.setAttribute('display', 'none'); hideTooltip(); });
       });
     }
+  }
+  // a rectangle with its own top and bottom corner radius (each capped so the shape stays valid)
+  function roundRect (x, y, w, h, rt, rb) {
+    h = Math.max(0, h); rt = Math.max(0, Math.min(rt, w / 2, rb ? h / 2 : h)); rb = Math.max(0, Math.min(rb, w / 2, rt ? h / 2 : h));
+    return `M${x},${y + rt} Q${x},${y} ${x + rt},${y} L${x + w - rt},${y} Q${x + w},${y} ${x + w},${y + rt} L${x + w},${y + h - rb} Q${x + w},${y + h} ${x + w - rb},${y + h} L${x + rb},${y + h} Q${x},${y + h} ${x},${y + h - rb} Z`;
   }
   // Catmull-Rom → cubic Bézier through the points
   function smooth (pts) {
@@ -547,6 +557,7 @@
   function loadSettings () {
     let saved = {};
     try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
+    if (saved.corners && saved.cornerRadius === undefined) { saved.cornerRadius = { square: 0, slight: 3, rounded: 8, pill: 99 }[saved.corners] ?? 6; if (saved.corners === 'square') saved.roundWhere = 'none'; }
     cfg = { ...DEFAULTS, ...saved }; cfg.colors = cfg.colors || {}; cfg.grains = Array.isArray(cfg.grains) ? cfg.grains : GRAINS.slice();
   }
   async function openFormatDialog () {

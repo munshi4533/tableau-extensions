@@ -9,7 +9,7 @@ A measure over time as **bars, lines or area**, split by an optional **Color** d
 3. **Value:** one measure, e.g. `SUM(Total Amount)`. Sums and counts add up correctly when switching from day to month; distinct counts and averages do not.
 4. **Color** (optional): a dimension that splits the bars / lines, e.g. *Transaction Sub-Type for Group*.
 5. **Format Extension:**
-   - **Chart:** what the chart starts with (Bar / Line / Area, Stacked / 100%, date level, week start); **Show values as**: actual, % of the period total, % of the grand total, running total, difference vs previous period (no table calculation needed); labels and total above stacked bars; bar corners (square → fully round) and width; smooth lines, dots.
+   - **Chart:** what the chart starts with (Bar / Line / Area, Stacked / 100%, date level, week start); **Show values as**: actual, % of the period total, % of the grand total, running total, difference vs previous period (no table calculation needed); labels and total above stacked bars; rounded bars (where: top / both ends / every segment; corner radius 0–30 px) and bar width; smooth lines, dots.
    - **Viewer buttons:** show / hide each button group, and which date levels are offered.
    - **Look:** title, legend, gridlines, value axis, member colors, text sizes, background.
 
@@ -23,5 +23,6 @@ A measure over time as **bars, lines or area**, split by an optional **Color** d
 - Same loading as the other extensions: "Loading…" first, "Updating…" while filters apply, "No data for the current filters".
 
 ## Version history
+- **1.1.0**: Rounded bars fixed and adjustable: Format → Chart → **Round** (the top of each bar / both ends / every segment / nothing) and **Corner radius** (0–30 px; 30 = fully round). The whole bar is rounded as one shape, so the rounding shows even when the top segment is thin. Totals above narrow bars no longer touch each other.
 - **1.0.1**: Fixed: changing anything in Format Extension reset the chart to its starting view. The viewer's picks (e.g. Month, Line, 100%) now stay; only a start setting you change in Format (chart, stacking, date level, labels) applies right away.
 - **1.0.0**: First version.
