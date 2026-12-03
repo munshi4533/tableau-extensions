@@ -74,7 +74,7 @@
   {
     "id": "time-chart",
     "name": "Time Chart",
-    "version": "1.3.1",
+    "version": "1.3.2",
     "description": "A measure over time as bars, lines or area, split by an optional Color dimension like Tableau. Viewer buttons: Day / Week / Month / Quarter / Year, Bar / Line / Area, Stacked / 100%, labels. Show values as actual, % of period, % of total, running total or difference \u2014 no table calculation needed.",
     "manifestName": "TimeChart",
     "trex": "manifests/TimeChart.trex",

@@ -69,6 +69,14 @@
     document.addEventListener('click', (e) => { if (selected && !e.target.closest('[data-pick], .tc-controls, .tc-pop')) { selected = null; sendSelection(); paintSelection(); } });
     $('controls').addEventListener('click', onControl);
     ExtMenu.attach(() => { hideTooltip(); return [ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }]; });
+    // Tableau Server draws a blue focus border around the zone while the extension has the keyboard focus:
+    // after a click on the chart or a button, hand the focus back to the dashboard (not while typing in a field)
+    document.addEventListener('pointerup', () => setTimeout(() => {
+      const a = document.activeElement;
+      if (a && a.matches && a.matches('input, select, textarea')) return;
+      if (document.getElementById('rangePop')) return;
+      try { window.parent.focus(); } catch (e) { /* not allowed here */ }
+    }, 0));
     load();
   }
   // new settings: keep what the viewer picked with the buttons (Month, Line, 100%…), except a start setting

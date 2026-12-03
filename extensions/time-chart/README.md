@@ -23,6 +23,7 @@ A measure over time as **bars, lines or area**, split by an optional **Color** d
 - Same loading as the other extensions: "Loading…" first, "Updating…" while filters apply, "No data for the current filters".
 
 ## Version history
+- **1.3.2**: No blue focus border on Tableau Server after clicking the chart or its buttons (the focus goes back to the dashboard).
 - **1.3.1**: The **start view** is what you leave it at: while editing the dashboard (Desktop or web edit), the buttons you press (date range, Day / Week…, Bar / Line / Area, Stacked / 100%, labels) are saved, so the published dashboard opens that way instead of All dates. New start ranges in Format: Last 7 / 30 / 90 days and From – to (fixed dates). Labels: every segment gets a label whenever any form fits (as it is, shorter, value only, upright), one size and form for the whole chart.
 - **1.3.0**: Text settings (Format → Look → Text): font (System, Tableau / Benton Sans, Arial, Helvetica, Segoe UI, Georgia) and size / weight (Regular, Semibold, Bold) / color for the title, labels in bars, totals above bars, axes and legend; label color in bars automatic (white on dark, black on light) or always your color.
 - **1.2.1**: Fixed: labels disappeared on narrow bars (e.g. Last 30 days by day). Labels now get shorter (1,857.9M → 1,858M, 54.70% → 55%), a little smaller, or turn upright inside tall narrow bars; one style is used for the whole chart so all bars look the same.
