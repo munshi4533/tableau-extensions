@@ -1,0 +1,24 @@
+{
+  "name": "KPI Explorer",
+  "manifestName": "KPIExplorer",
+  "version": "1.0.0",
+  "description": "Every KPI on the sheet in one place: a grouped, searchable KPI list with the latest value and growth, and one big trend chart for the KPI picked (or a catalog of KPI tiles). Each KPI rolls up its own way (Sum, Average, Last, Min, Max), formula KPIs for ratios, date range and Day / Week / Month / Quarter / Year, Value / Growth % / % vs first.",
+  "entry": "index.html",
+  "icon": "icon.png",
+  "formatDialog": true,
+  "previewPages": ["index.html", "format.html"],
+  "encodings": [
+    {
+      "id": "date", "name": "Date",
+      "roles": ["discrete-dimension", "continuous-dimension"],
+      "maxCount": 1, "icon": "letter-x",
+      "tooltip": "The date at DAY level (exact date or DAY(date)) to switch between day, week, month, quarter and year. A month date also works (Month and coarser)."
+    },
+    {
+      "id": "kpis", "name": "KPIs",
+      "dataType": "numeric", "roles": ["continuous-measure"],
+      "maxCount": 60, "icon": "metric",
+      "tooltip": "All the measures to offer, e.g. SUM(Transaction Amount), SUM(Fee Income), COUNTD(Customer). Select several in the Data pane and drag them here together. Groups, names and roll-ups are set in Format Extension."
+    }
+  ]
+}

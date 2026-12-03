@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="ext-version" content="1.0.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Format KPI Explorer</title>
+  <link rel="stylesheet" href="./format.css?v=1.0.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.0"></script>
+  <script src="./format.js?v=1.0.0" defer></script>
+</head>
+<body>
+  <form id="form" class="fx" autocomplete="off">
+    <header class="fx-top">
+      <h1>Format KPI Explorer</h1>
+      <p>Changes preview live on the sheet.</p>
+      <nav class="fx-tabs" id="tabs">
+        <button type="button" data-tab="kpis" class="on">KPIs</button>
+        <button type="button" data-tab="chart">Layout and chart</button>
+        <button type="button" data-tab="buttons">Viewer buttons</button>
+        <button type="button" data-tab="look">Look</button>
+      </nav>
+    </header>
+    <main class="fx-body">
+      <div class="fx-tab" data-pane="kpis">
+        <section>
+          <h2>KPIs from the sheet</h2>
+          <p class="fx-hint">Every measure on the <b>KPIs</b> shelf. Give each a name, a group (the list and the catalog are grouped by it) and how it adds up from days to weeks / months: <b>Sum</b> for amounts and counts, <b>Last</b> for balances, <b>Average</b> for rates. Viewers can change the roll-up on the chart; this is where they start. A name like <i>Deposits | Balance</i> on the sheet fills the group by itself.</p>
+          <div class="fx-grid"><label class="fx-field">Group for KPIs without one <input type="text" name="defaultGroup" /></label></div>
+          <div id="kpiList"></div>
+          <datalist id="groupNames"></datalist>
+        </section>
+        <section>
+          <h2>Formula KPIs</h2>
+          <p class="fx-hint">For ratios and "per customer" KPIs, worked out for each period from the KPIs above (each with its own roll-up), e.g. <code>[Transaction Amount (SAR)] / [No of Transactions]</code>. Use + − * / and ( ). Hidden KPIs can still be used here.</p>
+          <div id="formulaList"></div>
+          <button type="button" id="addFormula" class="fx-btn ghost add">+ Add a formula KPI</button>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="chart" hidden>
+        <section>
+          <h2>Layout</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Layout <select name="layout"><option value="list">List + one chart</option><option value="catalog">Catalog of KPI tiles</option></select></label>
+            <label class="fx-field">Start with KPI <select name="startKpi" id="startKpi"></select></label>
+          </div>
+          <div id="listOpts">
+            <div class="fx-grid">
+              <label class="fx-field">List width <select name="listWidth"><option value="220">Narrow</option><option value="280">Medium</option><option value="340">Wide</option></select></label>
+              <label class="fx-field">Groups <select name="groupsOpen"><option value="all">All open</option><option value="picked">Only the group of the KPI shown</option></select></label>
+            </div>
+            <label class="fx-check"><input type="checkbox" name="listValues" /> Latest value and growth next to each KPI in the list</label>
+            <p class="fx-hint">In a narrow zone the list opens from the KPI name (like a dropdown).</p>
+          </div>
+          <div id="catOpts" class="fx-grid">
+            <label class="fx-field">Tile size <select name="tileWidth"><option value="160">Small</option><option value="190">Medium</option><option value="240">Large</option></select></label>
+          </div>
+        </section>
+        <section>
+          <h2>The chart starts with</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Chart <select name="chartType"><option value="bar">Bar</option><option value="line">Line</option><option value="area">Area</option></select></label>
+            <label class="fx-field">Show <select name="showAs"><option value="value">Value</option><option value="growth">Growth % vs previous period</option><option value="index">% change from the first period</option></select></label>
+            <label class="fx-field">Date level <select name="grain"><option value="auto">As on the sheet</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option></select></label>
+            <label class="fx-field">Week starts on <select name="weekStart"><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></label>
+          </div>
+          <p class="fx-hint" id="dateHint"></p>
+          <label class="fx-check"><input type="checkbox" name="skipPartial" /> Leave out a period that is not complete yet <small>(e.g. this month after 2 days)</small></label>
+          <label class="fx-check"><input type="checkbox" name="showLabels" /> Values on the bars / points</label>
+          <label class="fx-check"><input type="checkbox" name="showStats" /> Quick stats (average, best, change over the range)</label>
+          <label class="fx-check"><input type="checkbox" name="showDesc" /> KPI description under its name</label>
+          <label class="fx-check"><input type="checkbox" name="allowCompare" /> "Compare with" another KPI</label>
+        </section>
+        <section>
+          <h2>Date range</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Start with <select name="range"><option value="all">All dates</option><option value="last7">Last 7 days</option><option value="last30">Last 30 days</option><option value="last90">Last 90 days</option><option value="lastN">Last N days</option><option value="custom">From – to (fixed dates)</option><option value="mtd">Month to date</option><option value="lastMonth">Last month</option><option value="qtd">Quarter to date</option><option value="ytd">Year to date</option><option value="last12m">Last 12 months</option></select></label>
+            <label class="fx-field" id="rangeNField">N days <input type="number" name="rangeN" min="1" max="3660" step="1" /></label>
+            <label class="fx-field" id="rangeFromField">From <input type="date" name="rangeFrom" /></label>
+            <label class="fx-field" id="rangeToField">To <input type="date" name="rangeTo" /></label>
+            <label class="fx-field">Ranges end at <select name="rangeAnchor"><option value="data">The latest date in the data</option><option value="today">Today</option></select></label>
+          </div>
+          <p class="fx-hint">Tip: while editing the dashboard, what you pick on the chart (KPI, range, date level, chart, roll-up) is saved as the start view too.</p>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="buttons" hidden>
+        <section>
+          <h2>Buttons on the chart</h2>
+          <label class="fx-check"><input type="checkbox" name="btnRange" /> Date range (calendar and Last N days)</label>
+          <label class="fx-check"><input type="checkbox" name="btnGrain" /> Day / Week / Month / Quarter / Year</label>
+          <div class="chips sp" id="grainList"></div>
+          <label class="fx-check"><input type="checkbox" name="btnType" /> Bar / Line / Area</label>
+          <label class="fx-check"><input type="checkbox" name="btnShow" /> Value / Growth % / % vs first</label>
+          <label class="fx-check"><input type="checkbox" name="btnAgg" /> Roll-up (Sum / Average / Last …) for the KPI shown</label>
+          <p class="fx-hint">A viewer's choices stay while they use the dashboard; the settings here are where everyone starts.</p>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="look" hidden>
+        <section>
+          <h2>Title</h2>
+          <label class="fx-check"><input type="checkbox" name="showTitle" /> Title above everything</label>
+          <div class="fx-grid"><label class="fx-field">Title <input type="text" name="title" placeholder="e.g. Bank KPIs" /></label></div>
+        </section>
+        <section>
+          <h2>Colors</h2>
+          <div class="fx-grid">
+            <label class="fx-color">Bars and lines <input type="color" name="accent" /></label>
+            <label class="fx-color">Compare line <input type="color" name="compareColor" /></label>
+            <label class="fx-color">Good change <input type="color" name="upColor" /></label>
+            <label class="fx-color">Bad change <input type="color" name="downColor" /></label>
+          </div>
+          <p class="fx-hint">Growth is green when it goes the good way: up, or down for KPIs marked "lower is better".</p>
+        </section>
+        <section>
+          <h2>Text</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Font <select name="fontFamily"><option value="system">System (default)</option><option value="tableau">Tableau (Benton Sans)</option><option value="arial">Arial</option><option value="helvetica">Helvetica</option><option value="segoe">Segoe UI</option><option value="georgia">Georgia</option></select></label>
+            <label class="fx-field">Title size <select name="titleSize"><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>18</option><option>20</option><option>22</option></select></label>
+            <label class="fx-field">KPI name size <select name="nameSize"><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>20</option><option>22</option></select></label>
+            <label class="fx-field">Big number size <select name="bigSize"><option>18</option><option>20</option><option>22</option><option>24</option><option>28</option><option>32</option><option>36</option></select></label>
+            <label class="fx-field">Value labels <select name="labelSize"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select></label>
+            <label class="fx-field">Axes <select name="axisSize"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option></select></label>
+          </div>
+        </section>
+        <section>
+          <h2>Chart</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Corner radius: <b id="radiusVal"></b><input type="range" name="cornerRadius" min="0" max="30" step="1" /></label>
+            <label class="fx-field">Bar width (%) <select name="barWidth"><option>40</option><option>50</option><option>60</option><option>70</option><option>80</option><option>90</option></select></label>
+          </div>
+          <label class="fx-check"><input type="checkbox" name="lineSmooth" /> Smooth lines and areas</label>
+          <label class="fx-check"><input type="checkbox" name="markers" /> Dots on lines</label>
+          <label class="fx-check"><input type="checkbox" name="gridlines" /> Gridlines</label>
+          <label class="fx-check"><input type="checkbox" name="showYAxis" /> Value axis</label>
+        </section>
+        <section>
+          <h2>Background</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Background <select name="background"><option value="transparent">Transparent</option><option value="white">White</option><option value="custom">Custom color</option></select></label>
+            <label class="fx-color" id="bgColorField">Color <input type="color" name="bgColor" /></label>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="fx-foot">
+      <button type="button" id="reset" class="fx-btn ghost">Reset to defaults</button>
+      <span class="fx-spacer"></span>
+      <button type="button" id="cancel" class="fx-btn ghost">Cancel</button>
+      <button type="button" id="ok" class="fx-btn primary">OK</button>
+    </footer>
+  </form>
+</body>
+</html>

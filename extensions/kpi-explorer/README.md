@@ -1,0 +1,47 @@
+# KPI Explorer
+
+Every KPI on the sheet in one place. A **grouped, searchable list** of KPIs (each with its latest value and growth) and **one big trend chart** for the KPI picked, or a **catalog of KPI tiles** with a small trend each. It replaces a "pick a measure" parameter + CASE calculation.
+
+## Set up
+
+1. Marks card → **Viz Extensions** → KPI Explorer.
+2. **Date:** the date at day level (exact date or `DAY(date)`), so the chart can switch between day, week, month, quarter and year. A month date also works (Month and coarser).
+3. **KPIs:** select all the measures you want in the Data pane (Cmd / Ctrl + click) and drag them onto KPIs together, e.g. `SUM(Transaction Amount)`, `SUM(Fee Income)`, `SUM(No of Transactions)`. Up to 60.
+4. **Format Extension → KPIs:** name, group, roll-up and "lower is better" for each KPI, their order, and **formula KPIs** for ratios.
+5. **Format Extension → Layout and chart:** List + one chart, or Catalog of KPI tiles; the KPI, chart, date level and date range everyone starts with.
+
+## Roll-ups: how each KPI adds up from days to weeks / months
+
+| Roll-up | For | Example |
+|---|---|---|
+| Sum | amounts and counts | Transaction Amount, No of Transactions, New Customers |
+| Last | balances (the end of the period) | Deposit Balance, Active Customers |
+| Average | rates (average of the daily values) | Funding Ratio %, Declined Txn % |
+| First / Min / Max | | |
+| Distinct count | `COUNTD(...)` | Transacting Customers |
+
+The extension guesses a roll-up from the field (COUNTD → distinct count, AVG → average, "balance" → last, "%" / "ratio" / "rate" → average, else sum); fix it in Format. Viewers can change it on the chart (Roll-up).
+
+**Distinct counts don't add up:** the same customer on many days. A COUNTD KPI is only shown at the sheet's own date level. To see it by month, put the date at MONTH on the sheet (then everything is by month and coarser).
+
+**Ratios:** add a formula KPI, e.g. `[Transaction Amount (SAR)] / [No of Transactions]`, worked out per period from the KPIs' own roll-ups (correct, unlike an average of daily ratios). Show it as a number, number with decimals or percent; add "SAR " before it.
+
+## Groups
+
+The list and the catalog are grouped. Set the group per KPI in Format, or name the measure `Deposits | Deposit Balance` in Tableau and the group fills in by itself.
+
+## What viewers can do
+
+- Search the KPIs (name, group, description), open / close groups, pick a KPI.
+- Date range (Last N days, MTD, YTD, last 12 months, calendar from – to …), Day / Week / Month / Quarter / Year, Bar / Line / Area.
+- Show: **Value**, **Growth %** vs the previous period, or **% vs first** (change since the first period). A % KPI changes in points (pt).
+- **Compare with** another KPI (dashed line; its own axis for values).
+- Roll-up of the KPI shown.
+- Click a bar (or a period on a line) to filter the dashboard; works with one dashboard-wide filter action that also targets this sheet.
+
+In a narrow zone the list opens from the KPI name, like a dropdown. Growth is green when it goes the good way (down for KPIs marked "lower is better", e.g. NPL, churn, cost). A period that is not complete yet (e.g. this month after two days) is left out, so the chart doesn't show a false drop; turn this off in Format.
+
+While editing the dashboard, what you pick on the chart (KPI, range, date level, chart, show, roll-up) is saved as the start view.
+
+## Version history
+- **1.0.0**: First version: List + one chart and Catalog layouts, groups, search, per-KPI roll-ups, formula KPIs, compare, unfinished periods left out.

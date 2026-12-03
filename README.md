@@ -12,6 +12,7 @@ One GitHub repository, many Tableau **Viz Extensions** (Tableau 2024.2+ on Deskt
 | Funnel | `extensions/funnel/` | `manifests/Funnel.trex` |
 | Stage Flow | `extensions/stage-flow/` | `manifests/StageFlow.trex` |
 | Time Chart | `extensions/time-chart/` | `manifests/TimeChart.trex` |
+| KPI Explorer | `extensions/kpi-explorer/` | `manifests/KPIExplorer.trex` |
 
 (The live list is on the landing page: `https://<github-user>.github.io/tableau-extensions/`.)
 
