@@ -4,7 +4,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background: var(--surface); color: var(--ink-1); font-family: var(--font); font-size: 12px; }
 .kx-root { position: fixed; inset: 0; display: flex; flex-direction: column; padding: 8px 10px 4px; gap: 6px; }
-.kx-title { font-size: var(--title-size); font-weight: 700; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kx-title { font-size: var(--title-size); font-weight: var(--title-weight, 700); color: var(--title-color, #0b0b0b); flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kx-title[hidden] { display: none; }
 .kx-main { position: relative; flex: 1 1 auto; min-height: 0; }
 .kx-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--ink-2); padding: 20px; line-height: 1.5; }
@@ -38,7 +38,7 @@ mark { background: #fff1a8; color: inherit; border-radius: 2px; }
 .kx-b.narrow { grid-template-columns: minmax(0, 1fr); }
 .kx-b.narrow .kx-side { display: none; }
 .kx-b.narrow .kx-side.pop { display: flex; position: absolute; z-index: 30; left: 0; top: 30px; width: min(340px, 100%); max-height: calc(100% - 34px); background: #fff; border: 1px solid rgba(11,11,11,.12); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.14); padding: 8px; }
-.kx-picker { font: inherit; font-size: var(--name-size); font-weight: 700; color: var(--ink-1); border: 0; background: none; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; text-align: left; }
+.kx-picker { font: inherit; font-size: var(--name-size); font-weight: var(--name-weight, 700); color: var(--name-color, #0b0b0b); border: 0; background: none; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; text-align: left; }
 .kx-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kx-picker svg { width: 12px; height: 12px; flex: none; color: var(--ink-3); }
 .kx-picker:hover svg { color: var(--ink-1); }
@@ -48,8 +48,8 @@ mark { background: #fff1a8; color: inherit; border-radius: 2px; }
 .kx-crumb { font-size: 10.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; display: flex; align-items: center; gap: 8px; }
 .kx-back { font: inherit; font-size: 11.5px; text-transform: none; letter-spacing: 0; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; }
 .kx-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
-.kx-name { font-size: var(--name-size); font-weight: 700; margin: 0; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kx-big { font-size: var(--big-size); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.kx-name { font-size: var(--name-size); font-weight: var(--name-weight, 700); color: var(--name-color, #0b0b0b); margin: 0; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kx-big { font-size: var(--big-size); font-weight: var(--big-weight, 700); color: var(--big-color, #0b0b0b); line-height: 1; font-variant-numeric: tabular-nums; }
 .kx-meta { color: var(--ink-3); font-size: 11px; }
 .kx-agg { font: inherit; font-size: 11px; padding: 2px 4px; border: 1px solid #d6d5cf; border-radius: 6px; background: #fff; color: var(--ink-1); }
 .kx-desc { color: var(--ink-2); font-size: 11.5px; margin-top: -2px; }
@@ -77,8 +77,8 @@ mark { background: #fff1a8; color: inherit; border-radius: 2px; }
 .kx-svg text { font-family: var(--font); font-variant-numeric: tabular-nums; }
 .kx-grid { stroke: #edece7; }
 .kx-zero { stroke: #c3c2b7; }
-.kx-axis { fill: var(--ink-3); }
-.kx-lab { pointer-events: none; fill: var(--ink-2); }
+.kx-axis { fill: var(--axis-color, #898781); }
+.kx-lab { pointer-events: none; }
 .kx-guide { stroke: var(--ink-3); stroke-dasharray: 3 3; }
 .kx-mark { cursor: pointer; }
 .kx-hit { cursor: pointer; }

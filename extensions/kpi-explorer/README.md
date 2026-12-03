@@ -28,7 +28,7 @@ The extension guesses a roll-up from the field (COUNTD → distinct count, AVG �
 
 ## Groups
 
-The list and the catalog are grouped. Set the group per KPI in Format, or name the measure `Deposits | Deposit Balance` in Tableau and the group fills in by itself.
+The list and the catalog are grouped. Groups come automatically from the KPI names (e.g. *Approved Loans* → Lending, *Active Customers* → Customers, *… %* → Rates (%), *… per customer* → Averages & per customer). To set your own, type a group name in each KPI's **Group** box in Format (same name = same group), or press *Fill the boxes with the automatic groups* and edit them. Naming a measure `Deposits | Deposit Balance` in Tableau also sets its group.
 
 ## What viewers can do
 
@@ -44,4 +44,6 @@ In a narrow zone the list opens from the KPI name, like a dropdown. Growth is gr
 While editing the dashboard, what you pick on the chart (KPI, range, date level, chart, show, roll-up) is saved as the start view.
 
 ## Version history
+- **1.2.0**: Bar style like Time Chart (Format → Layout and chart → Bars and lines): round the top / both ends / nothing, corner radius 0–30, bar width, bar color (one color / green-red by change vs previous / latest bar highlighted), values above or inside the bars. Format → Look → Text: size, weight and color for the title, KPI name, big number, values and axes.
+- **1.1.0**: **Automatic groups** from the KPI names (Deposits, Customers, Transactions, Cards, Transfers, Lending, Revenue & cost, Averages & per customer, Rates (%)), on by default; Format → KPIs: "Fill the boxes with the automatic groups" (then edit them) and "Clear all groups". Roll-up guess: % KPIs and "Last Day" KPIs.
 - **1.0.0**: First version: List + one chart and Catalog layouts, groups, search, per-KPI roll-ups, formula KPIs, compare, unfinished periods left out.

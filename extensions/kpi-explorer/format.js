@@ -13,6 +13,19 @@
   const SKIP = new Set(['kpis', 'formulas', 'order', 'grains']);
   const GRAINS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year']];
   const AGGS = [['sum', 'Sum'], ['avg', 'Average'], ['last', 'Last'], ['first', 'First'], ['min', 'Min'], ['max', 'Max'], ['distinct', 'Distinct count (as on the sheet)']];
+  // automatic (same rules as the chart) groups from the KPI name (the first rule that matches wins; per customer / averages and % first)
+  const AUTO_GROUPS = [
+    ['Averages & per customer', /\bper\b|\bavg\b|\baverage\b|ticket|\bmean\b/i],
+    ['Rates (%)', /%|\bratio\b|\brate\b|\bpct\b|percent|\bshare\b|conversion/i],
+    ['Revenue & cost', /profit|revenue|income|\bfees?\b|\bcost|margin|expense|p&l|pnl|commission|interest/i],
+    ['Lending', /loan|lending|financ|\bnpl\b|disburs|applica|approv|reject|instal|repay|overdue|delinq/i],
+    ['Deposits', /deposit|balance|funding|funded|\bcasa\b|saving|\bpots?\b|inflow|outflow|incoming|outgoing/i],
+    ['Cards', /\bcards?\b|\bpos\b|\batm\b|e-?com/i],
+    ['Transfers', /transfer|remit|\bsarie\b|\bips\b|swift|beneficiar/i],
+    ['Customers', /customer|\busers?\b|client|account|onboard|churn|\bactive\b|signup|sign-up|kyc|\bnew\b/i],
+    ['Transactions', /transaction|\btxns?\b|\bspend|amount|volume|\bcount\b|\bno\.? of\b/i]
+  ];
+  const guessGroup = (name) => { const n = String(name || ''); const g = AUTO_GROUPS.find(([, re]) => re.test(n)); return g ? g[0] : ''; };
   const verMeta = document.querySelector('meta[name="ext-version"]');
   if (verMeta) { const h = document.querySelector('.fx-top p'); if (h) h.textContent += ` · v${verMeta.content}`; }
 
@@ -32,7 +45,19 @@
       if (el.name && el.name in DEFAULTS && !SKIP.has(el.name)) {
         cfg[el.name] = el.type === 'checkbox' ? el.checked : (NUM.has(el.name) ? +el.value : el.value);
         refresh(); scheduleSave();
+        if (el.name === 'autoGroup' || el.name === 'defaultGroup') { drawKpis(); drawFormulas(); }
       }
+    });
+    $('fillGroups').addEventListener('click', () => {
+      // write the automatic groups into the boxes (then edit them); boxes you filled stay as they are
+      ctx.kpis.forEach((k) => { const s = { ...(cfg.kpis[k.id] || {}) }; if (!s.group && !k.group) { const g = guessGroup(s.name || k.name) || cfg.defaultGroup || 'KPIs'; s.group = g; cfg.kpis[k.id] = s; } });
+      cfg.formulas.forEach((f) => { if (!f.group) f.group = guessGroup(f.name) || 'Calculated'; });
+      drawKpis(); drawFormulas(); scheduleSave();
+    });
+    $('clearGroups').addEventListener('click', () => {
+      ctx.kpis.forEach((k) => { if (cfg.kpis[k.id]) delete cfg.kpis[k.id].group; });
+      cfg.formulas.forEach((f) => { f.group = ''; });
+      drawKpis(); drawFormulas(); scheduleSave();
     });
     $('kpiList').addEventListener('input', onKpiInput);
     $('kpiList').addEventListener('change', (e) => { onKpiInput(e); if (e.target.dataset.f === 'name' || e.target.dataset.f === 'group') { drawStart(); drawGroups(); } });
@@ -40,7 +65,7 @@
     $('formulaList').addEventListener('input', onFormulaInput);
     $('formulaList').addEventListener('change', (e) => { onFormulaInput(e); drawStart(); drawGroups(); });
     $('formulaList').addEventListener('click', onFormulaClick);
-    $('addFormula').addEventListener('click', () => { const fid = 'k' + Date.now().toString(36); cfg.formulas.push({ id: fid, name: 'New formula', group: 'Calculated', expr: '', format: 'number' }); cfg.order.push('f:' + fid); drawFormulas(); drawStart(); scheduleSave(); const last = $('formulaList').lastElementChild; if (last) { last.scrollIntoView({ block: 'nearest' }); const n = last.querySelector('[data-f="name"]'); n.focus(); n.select(); } });
+    $('addFormula').addEventListener('click', () => { const fid = 'k' + Date.now().toString(36); cfg.formulas.push({ id: fid, name: 'New formula', group: '', expr: '', format: 'number' }); cfg.order.push('f:' + fid); drawFormulas(); drawStart(); scheduleSave(); const last = $('formulaList').lastElementChild; if (last) { last.scrollIntoView({ block: 'nearest' }); const n = last.querySelector('[data-f="name"]'); n.focus(); n.select(); } });
     $('grainList').addEventListener('change', (e) => { const g = e.target.dataset.g; if (!g) return; cfg.grains = GRAINS.map((x) => x[0]).filter((x) => (x === g ? e.target.checked : cfg.grains.includes(x))); scheduleSave(); });
     $('tabs').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tab]'); if (!b) return;
@@ -73,6 +98,8 @@
   }
   function refresh () {
     $('radiusVal').textContent = (+cfg.cornerRadius >= 30 ? 'fully round' : (+cfg.cornerRadius || 0) + ' px');
+    $('radiusField').hidden = cfg.roundWhere === 'none';
+    $('labelColorInput').style.opacity = cfg.labelColorMode === 'custom' || cfg.labelPos !== 'inside' ? 1 : 0.35;
     $('bgColorField').hidden = cfg.background !== 'custom';
     $('rangeNField').hidden = cfg.range !== 'lastN';
     $('rangeFromField').hidden = $('rangeToField').hidden = cfg.range !== 'custom';
@@ -82,7 +109,8 @@
   function drawGrains () { $('grainList').innerHTML = GRAINS.map(([g, t]) => `<label class="fx-check"><input type="checkbox" data-g="${g}" ${cfg.grains.includes(g) ? 'checked' : ''}> ${t}</label>`).join(''); }
 
   // ---------------------------------------------------------------- KPIs from the sheet
-  const eff = (k) => { const s = cfg.kpis[k.id] || {}; return { name: s.name || k.name, group: s.group || k.group || '', agg: s.agg || k.agg, down: s.down ?? k.down, hidden: !!s.hidden, desc: s.desc || '', prefix: s.prefix ?? '', suffix: s.suffix ?? '' }; };
+  const autoOf = (name) => (cfg.autoGroup ? guessGroup(name) : '');
+  const eff = (k) => { const s = cfg.kpis[k.id] || {}; return { name: s.name || k.name, group: s.group || k.group || '', shownGroup: s.group || k.group || autoOf(s.name || k.name) || cfg.defaultGroup || 'KPIs', agg: s.agg || k.agg, down: s.down ?? k.down, hidden: !!s.hidden, desc: s.desc || '', prefix: s.prefix ?? '', suffix: s.suffix ?? '' }; };
   const kpiById = (id) => ctx.kpis.find((k) => k.id === id);
   const formulaById = (id) => cfg.formulas.find((f) => 'f:' + f.id === id);
   function drawKpis () {
@@ -97,7 +125,7 @@
           <label class="fx-check" style="margin:0"><input type="checkbox" data-f="show" ${e.hidden ? '' : 'checked'}> Show</label></div>
         <div class="row">
           <label class="fx-field">Name <input type="text" data-f="name" value="${esc(e.name)}" placeholder="${esc(k.name)}"></label>
-          <label class="fx-field">Group <input type="text" data-f="group" value="${esc(e.group)}" placeholder="${esc(cfg.defaultGroup || 'KPIs')}" list="groupNames"></label>
+          <label class="fx-field">Group <input type="text" data-f="group" value="${esc(e.group)}" placeholder="${esc(e.shownGroup)}${e.group ? '' : ' (automatic)'}" list="groupNames"></label>
           <label class="fx-field">Roll-up <select data-f="agg">${AGGS.map(([v, t]) => `<option value="${v}" ${e.agg === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <label class="fx-check"><input type="checkbox" data-f="down" ${e.down ? 'checked' : ''}> Lower is better</label>
         </div>
@@ -132,9 +160,9 @@
   }
   function drawGroups () {
     const g = new Set();
-    ctx.kpis.forEach((k) => { const e = eff(k); if (e.group) g.add(e.group); });
-    cfg.formulas.forEach((f) => g.add(f.group || 'Calculated'));
-    ['Deposits', 'Customers', 'Cards', 'Lending', 'Transfers', 'Revenue'].forEach((x) => g.add(x));
+    ctx.kpis.forEach((k) => g.add(eff(k).shownGroup));
+    cfg.formulas.forEach((f) => g.add(f.group || autoOf(f.name) || 'Calculated'));
+    AUTO_GROUPS.forEach(([x]) => g.add(x));
     $('groupNames').innerHTML = [...g].map((x) => `<option value="${esc(x)}">`).join('');
   }
   function drawStart () {
@@ -158,7 +186,7 @@
           <button type="button" class="x" data-del title="Delete">×</button></div>
         <div class="row">
           <label class="fx-field">Name <input type="text" data-f="name" value="${esc(f.name || '')}"></label>
-          <label class="fx-field">Group <input type="text" data-f="group" value="${esc(f.group || '')}" placeholder="Calculated" list="groupNames"></label>
+          <label class="fx-field">Group <input type="text" data-f="group" value="${esc(f.group || '')}" placeholder="${esc(autoOf(f.name) || 'Calculated')}${f.group ? '' : ' (automatic)'}" list="groupNames"></label>
           <label class="fx-field wide">Formula <input type="text" class="formula" data-f="expr" value="${esc(f.expr || '')}" placeholder="[Transaction Amount (SAR)] / [No of Transactions]"></label>
         </div>
         <div class="chips">${names.map((n) => `<button type="button" data-ins="${esc(n)}">[${esc(n)}]</button>`).join('')}</div>

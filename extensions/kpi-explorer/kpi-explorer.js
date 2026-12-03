@@ -37,9 +37,15 @@
     order: [], // KPI ids in Format order (new KPIs follow)
     formulas: [], // { id, name, group, expr, format: number | pct | dec, decimals, prefix, suffix, down, hidden, desc }
     defaultGroup: 'KPIs',
+    autoGroup: true, // groups from the KPI names when a KPI has none (Format or "Group | Name")
     fontFamily: 'system', titleSize: 15, nameSize: 17, bigSize: 28, labelSize: 11, axisSize: 11,
     accent: '#2a78d6', compareColor: '#f28e2b', upColor: '#1e8e4f', downColor: '#d23f3f',
+    roundWhere: 'top', // top | both | none
     cornerRadius: 4, barWidth: 70, lineSmooth: true, gridlines: true, showYAxis: true, markers: true,
+    barColorMode: 'single', // single | growth (good / bad change vs previous) | last (latest bar highlighted)
+    labelPos: 'above', // above | inside
+    titleWeight: '700', titleColor: '#0b0b0b', nameWeight: '700', nameColor: '#0b0b0b', bigWeight: '700', bigColor: '#0b0b0b',
+    labelWeight: '600', labelColor: '#52514e', labelColorMode: 'auto', axisWeight: '400', axisColor: '#898781',
     background: 'transparent', bgColor: '#ffffff'
   };
 
@@ -200,11 +206,24 @@
     if (/^AVG\(/i.test(f) || /^MEDIAN\(/i.test(f)) return 'avg';
     if (/^MIN\(/i.test(f)) return 'min';
     if (/^MAX\(/i.test(f)) return 'max';
-    if (/balance|outstanding|portfolio|\bactive\b|headcount|stock|closing|end of/.test(n)) return 'last';
     if (b.unit && b.unit.pct) return 'avg';
     if (/%|ratio|\brate\b|pct|percent|average|\bavg\b|\bper\b|share|margin|yield/.test(n)) return 'avg';
+    if (/balance|outstanding|portfolio|\bactive\b|headcount|stock|closing|end of|last day|as of/.test(n)) return 'last';
     return 'sum';
   }
+  // automatic groups from the KPI name (the first rule that matches wins; per customer / averages and % first)
+  const AUTO_GROUPS = [
+    ['Averages & per customer', /\bper\b|\bavg\b|\baverage\b|ticket|\bmean\b/i],
+    ['Rates (%)', /%|\bratio\b|\brate\b|\bpct\b|percent|\bshare\b|conversion/i],
+    ['Revenue & cost', /profit|revenue|income|\bfees?\b|\bcost|margin|expense|p&l|pnl|commission|interest/i],
+    ['Lending', /loan|lending|financ|\bnpl\b|disburs|applica|approv|reject|instal|repay|overdue|delinq/i],
+    ['Deposits', /deposit|balance|funding|funded|\bcasa\b|saving|\bpots?\b|inflow|outflow|incoming|outgoing/i],
+    ['Cards', /\bcards?\b|\bpos\b|\batm\b|e-?com/i],
+    ['Transfers', /transfer|remit|\bsarie\b|\bips\b|swift|beneficiar/i],
+    ['Customers', /customer|\busers?\b|client|account|onboard|churn|\bactive\b|signup|sign-up|kyc|\bnew\b/i],
+    ['Transactions', /transaction|\btxns?\b|\bspend|amount|volume|\bcount\b|\bno\.? of\b/i]
+  ];
+  const guessGroup = (name) => { const n = String(name || ''); const g = AUTO_GROUPS.find(([, re]) => re.test(n)); return g ? g[0] : ''; };
   const guessDown = (n) => /npl|churn|cost|declin|reject|fail|complain|default|overdue|delinq|loss|expense|cancel|fraud|dispute|chargeback|error|attrition/i.test(n);
   let kpiCache = null;
   function allKpis () {
@@ -212,13 +231,13 @@
     const list = model.base.map((b) => {
       const s = cfg.kpis[b.id] || {}; const sp = splitName(b.raw);
       const name = s.name || sp.name;
-      return { id: b.id, src: b, name, group: s.group || sp.group || cfg.defaultGroup || 'KPIs', aggDefault: s.agg || guessAgg(b), down: s.down ?? guessDown(name), hidden: !!s.hidden, desc: s.desc || '', unit: { ...b.unit, prefix: s.prefix ?? b.unit.prefix, suffix: s.suffix ?? b.unit.suffix }, calc: null, raw: b.raw };
+      return { id: b.id, src: b, name, group: s.group || sp.group || (cfg.autoGroup ? guessGroup(name) : '') || cfg.defaultGroup || 'KPIs', aggDefault: s.agg || guessAgg(b), down: s.down ?? guessDown(name), hidden: !!s.hidden, desc: s.desc || '', unit: { ...b.unit, prefix: s.prefix ?? b.unit.prefix, suffix: s.suffix ?? b.unit.suffix }, calc: null, raw: b.raw };
     });
     (cfg.formulas || []).forEach((f) => {
       if (!f || !f.id) return;
       const fmt = f.format || 'number';
       const unit = { prefix: f.prefix || '', suffix: f.suffix || '', pct: fmt === 'pct', scale: 1, decimals: fmt === 'number' ? 0 : (f.decimals ?? (fmt === 'pct' ? 1 : 2)), fixed: fmt !== 'number' };
-      list.push({ id: 'f:' + f.id, name: f.name || 'Formula', group: f.group || 'Calculated', aggDefault: 'calc', down: !!f.down, hidden: !!f.hidden, desc: f.desc || '', unit, calc: f, raw: f.name || '' });
+      list.push({ id: 'f:' + f.id, name: f.name || 'Formula', group: f.group || (cfg.autoGroup ? guessGroup(f.name) : '') || 'Calculated', aggDefault: 'calc', down: !!f.down, hidden: !!f.hidden, desc: f.desc || '', unit, calc: f, raw: f.name || '' });
     });
     const ord = new Map((cfg.order || []).map((id, i) => [id, i]));
     list.forEach((k, i) => { k.seen = i; });
@@ -689,7 +708,7 @@
     const P = F.list; const n = P.length; const sh = vShow(); const type = vType();
     const a = shown(k, values(k)); const b = k2 ? shown(k2, values(k2)) : null;
     const same = b && sh !== 'value' && !!k.unit.pct === !!k2.unit.pct; // growth: one axis when both are % or both are points
-    const ax = +cfg.axisSize || 11; const lab = +cfg.labelSize || 11;
+    const ax = +cfg.axisSize || 11; const lab = +cfg.labelSize || 11; const axW = cfg.axisWeight || '400'; const lw = cfg.labelWeight || '600';
     const ext = (arr, zero) => { const v = arr.filter((x) => x !== null && Number.isFinite(x)); let lo = Math.min(...v, zero ? 0 : Infinity); let hi = Math.max(...v, zero ? 0 : -Infinity); if (!v.length) { lo = 0; hi = 1; } return [lo, hi]; };
     const zero = type !== 'line' || sh !== 'value';
     let [lo, hi] = ext(same ? a.concat(b) : a, zero);
@@ -712,9 +731,9 @@
     const svg = el('svg', { width: W, height: H, class: 'kx-svg' }, box);
     ticks.forEach((t) => {
       if (cfg.gridlines) el('line', { x1: Lw, x2: W - Rw, y1: y(t), y2: y(t), class: t === 0 ? 'kx-zero' : 'kx-grid' }, svg);
-      if (cfg.showYAxis) el('text', { x: Lw - 6, y: y(t) + ax / 3, 'text-anchor': 'end', 'font-size': ax, class: 'kx-axis' }, svg, fmtY(t, k));
+      if (cfg.showYAxis) el('text', { x: Lw - 6, y: y(t) + ax / 3, 'text-anchor': 'end', 'font-size': ax, 'font-weight': axW, class: 'kx-axis' }, svg, fmtY(t, k));
     });
-    if (t2 && cfg.showYAxis) t2.forEach((t) => el('text', { x: W - Rw + 6, y: y2(t) + ax / 3, 'font-size': ax, fill: cfg.compareColor }, svg, fmtY2(t)));
+    if (t2 && cfg.showYAxis) t2.forEach((t) => el('text', { x: W - Rw + 6, y: y2(t) + ax / 3, 'font-size': ax, 'font-weight': axW, fill: cfg.compareColor }, svg, fmtY2(t)));
     if (!cfg.gridlines && yMin < 0) el('line', { x1: Lw, x2: W - Rw, y1: y(0), y2: y(0), class: 'kx-zero' }, svg);
     // x labels, thinned so they never touch
     const maxLw = Math.max(...P.map((p) => tw(p.label, ax))) + 10; const every = Math.max(1, Math.ceil(maxLw / step));
@@ -724,28 +743,47 @@
       const wl = tw(p.label, ax); const half = wl / 2; const anchor = cx(i) + half > W ? 'end' : cx(i) - half < 0 ? 'start' : 'middle';
       const left = anchor === 'end' ? W - 1 - wl : anchor === 'start' ? 1 : cx(i) - half;
       if (left < lastRight + 6) return; lastRight = left + wl;
-      el('text', { x: anchor === 'end' ? W - 1 : anchor === 'start' ? 1 : cx(i), y: H - 6, 'text-anchor': anchor, 'font-size': ax, class: 'kx-axis' }, svg, p.label);
+      el('text', { x: anchor === 'end' ? W - 1 : anchor === 'start' ? 1 : cx(i), y: H - 6, 'text-anchor': anchor, 'font-size': ax, 'font-weight': axW, class: 'kx-axis' }, svg, p.label);
     });
     const col = cfg.accent || '#2a78d6';
     const neg = (v) => sh !== 'value' && v < 0;
     // labels: the full form if (nearly) all fit, else the short one everywhere, else none
     const labelPlan = (arr, kk, room) => {
       if (!labelsOn) return null;
-      const okFull = arr.filter((v, i) => v === null || tw(fmtShown(v, kk, false), lab, 600) <= room(i)).length;
+      const okFull = arr.filter((v, i) => v === null || tw(fmtShown(v, kk, false), lab, lw) <= room(i)).length;
       if (okFull >= arr.length * 0.9) return false;
-      const okShort = arr.filter((v, i) => v === null || tw(fmtShown(v, kk, true), lab, 600) <= room(i)).length;
+      const okShort = arr.filter((v, i) => v === null || tw(fmtShown(v, kk, true), lab, lw) <= room(i)).length;
       return okShort >= arr.length * 0.6 ? true : null;
     };
     if (type === 'bar') {
       const bw = Math.max(1, step * Math.min(0.92, Math.max(0.2, (+cfg.barWidth || 70) / 100)));
-      const rad = Math.max(0, Math.min(+cfg.cornerRadius >= 30 ? Infinity : (+cfg.cornerRadius || 0), bw / 2));
-      const plan = labelPlan(a, k, () => step - 2);
+      const where = cfg.roundWhere || 'top';
+      const rad = where === 'none' ? 0 : Math.max(0, Math.min(+cfg.cornerRadius >= 30 ? Infinity : (+cfg.cornerRadius || 0), bw / 2));
+      // values inside the bars when they fit there (else above, so they never disappear)
+      const inPlan = cfg.labelPos === 'inside' ? labelPlan(a, k, () => bw - 4) : null;
+      const inside = inPlan !== null && inPlan !== undefined;
+      const plan = inside ? inPlan : labelPlan(a, k, () => step - 2);
+      const raw = values(k); let lastI = -1; a.forEach((v, i) => { if (v !== null && Number.isFinite(v)) lastI = i; });
+      // bar color: one color, good / bad change vs the previous period, or the latest bar highlighted (the rest lighter)
+      const barColor = (v, i) => {
+        if (neg(v)) return cfg.downColor;
+        if (cfg.barColorMode === 'growth') { const g = i ? growth(k, raw[i], raw[i - 1]) : null; if (g === null || Math.abs(g) < 1e-9) return col; return (k.down ? g < 0 : g > 0) ? cfg.upColor : cfg.downColor; }
+        if (cfg.barColorMode === 'last') return i === lastI ? col : lighten(col, 0.6);
+        return col;
+      };
       a.forEach((v, i) => {
         if (v === null || !Number.isFinite(v)) return;
         const x = cx(i) - bw / 2; const top = y(Math.max(0, v)); const bot = y(Math.min(0, v)); const h = Math.max(0.5, bot - top);
-        const node = el('path', { d: v >= 0 ? roundRect(x, top, bw, h, rad, 0) : roundRect(x, top, bw, h, 0, rad), fill: neg(v) ? cfg.downColor : col, class: 'kx-mark' }, svg);
+        const end = rad; const base = where === 'both' ? rad : 0;
+        const fill = barColor(v, i);
+        const node = el('path', { d: v >= 0 ? roundRect(x, top, bw, h, end, base) : roundRect(x, top, bw, h, base, end), fill, class: 'kx-mark' }, svg);
         pick(node, P[i]); hover(node, i);
-        if (plan !== null && plan !== undefined) { const t = fmtShown(v, k, plan); if (tw(t, lab, 600) <= step - 2) el('text', { x: cx(i), y: v >= 0 ? top - 5 : bot + lab + 2, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 600, class: 'kx-lab' }, svg, t); }
+        if (plan === null || plan === undefined) return;
+        const t = fmtShown(v, k, plan); const w = tw(t, lab, lw);
+        if (inside && w <= bw - 4 && h >= lab + 8) {
+          const ink = cfg.labelColorMode === 'custom' ? cfg.labelColor : inkOn(fill.startsWith('#') ? fill : '#ffffff');
+          el('text', { x: cx(i), y: v >= 0 ? top + lab + 4 : bot - 6, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': lw, fill: ink, class: 'kx-lab' }, svg, t);
+        } else if (w <= step - 2) el('text', { x: cx(i), y: v >= 0 ? top - 5 : bot + lab + 2, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': lw, fill: cfg.labelColor, class: 'kx-lab' }, svg, t);
       });
     } else {
       const pts = a.map((v, i) => (v === null || !Number.isFinite(v) ? null : [cx(i), y(v)])).filter(Boolean);
@@ -757,7 +795,7 @@
         const plan = labelPlan(a, k, () => step * 1.6);
         if (plan !== null && plan !== undefined) {
           let lastR = -1e9;
-          a.forEach((v, i) => { if (v === null || !Number.isFinite(v)) return; const t = fmtShown(v, k, plan); const w = tw(t, lab, 600); if (cx(i) - w / 2 < lastR + 4) return; lastR = cx(i) + w / 2; el('text', { x: cx(i), y: y(v) - 8, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': 600, class: 'kx-lab' }, svg, t); });
+          a.forEach((v, i) => { if (v === null || !Number.isFinite(v)) return; const t = fmtShown(v, k, plan); const w = tw(t, lab, lw); if (cx(i) - w / 2 < lastR + 4) return; lastR = cx(i) + w / 2; el('text', { x: cx(i), y: y(v) - 8, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': lw, fill: cfg.labelColor, class: 'kx-lab' }, svg, t); });
         }
       }
     }
@@ -779,6 +817,8 @@
       node.addEventListener('mouseleave', () => { if (g) g.setAttribute('display', 'none'); hideTooltip(); });
     }
   }
+  function lighten (hex, t) { const c = String(hex).replace('#', ''); if (c.length < 6) return hex; const ch = (k) => Math.round(parseInt(c.slice(k, k + 2), 16) + (255 - parseInt(c.slice(k, k + 2), 16)) * t).toString(16).padStart(2, '0'); return '#' + ch(0) + ch(2) + ch(4); }
+  function inkOn (hex) { const c = String(hex).replace('#', ''); if (c.length < 6) return '#0b0b0b'; const r = parseInt(c.slice(0, 2), 16); const g = parseInt(c.slice(2, 4), 16); const b = parseInt(c.slice(4, 6), 16); return (0.299 * r + 0.587 * g + 0.114 * b) < 150 ? '#ffffff' : '#0b0b0b'; }
   function roundRect (x, y, w, h, rt, rb) {
     h = Math.max(0, h); rt = Math.max(0, Math.min(rt, w / 2, h)); rb = Math.max(0, Math.min(rb, w / 2, h));
     return `M${x},${y + rt} Q${x},${y} ${x + rt},${y} L${x + w - rt},${y} Q${x + w},${y} ${x + w},${y + rt} L${x + w},${y + h - rb} Q${x + w},${y + h} ${x + w - rb},${y + h} L${x + rb},${y + h} Q${x},${y + h} ${x},${y + h - rb} Z`;
@@ -899,6 +939,7 @@
     const r = document.documentElement.style;
     r.setProperty('--surface', cfg.background === 'white' ? '#ffffff' : cfg.background === 'custom' ? (cfg.bgColor || '#ffffff') : 'transparent');
     r.setProperty('--font', font());
+    r.setProperty('--title-weight', cfg.titleWeight || '700'); r.setProperty('--title-color', cfg.titleColor || '#0b0b0b'); r.setProperty('--name-weight', cfg.nameWeight || '700'); r.setProperty('--name-color', cfg.nameColor || '#0b0b0b'); r.setProperty('--big-weight', cfg.bigWeight || '700'); r.setProperty('--big-color', cfg.bigColor || '#0b0b0b'); r.setProperty('--axis-color', cfg.axisColor || '#898781');
     r.setProperty('--title-size', (+cfg.titleSize || 15) + 'px'); r.setProperty('--name-size', (+cfg.nameSize || 17) + 'px'); r.setProperty('--big-size', (+cfg.bigSize || 28) + 'px');
     r.setProperty('--accent', cfg.accent || '#2a78d6'); r.setProperty('--up', cfg.upColor || '#1e8e4f'); r.setProperty('--down', cfg.downColor || '#d23f3f');
     r.setProperty('--pick', `color-mix(in srgb, ${cfg.accent || '#2a78d6'} 11%, white)`);
@@ -920,7 +961,7 @@
     let c2 = { kpis: [] };
     if (model && model.base) {
       kpiCache = null;
-      c2 = { native: model.native, isDate: model.isDate, kpis: model.base.map((b) => { const sp = splitName(b.raw); return { id: b.id, raw: b.raw, field: b.field, name: sp.name, group: sp.group, agg: guessAgg(b), down: guessDown(sp.name), pct: !!b.unit.pct }; }) };
+      c2 = { native: model.native, isDate: model.isDate, kpis: model.base.map((b) => { const sp = splitName(b.raw); return { id: b.id, raw: b.raw, field: b.field, name: sp.name, group: sp.group, auto: guessGroup(sp.name), agg: guessAgg(b), down: guessDown(sp.name), pct: !!b.unit.pct }; }) };
     }
     try { await tableau.extensions.ui.displayDialogAsync(url, JSON.stringify({ ctx: c2, defaults: DEFAULTS }), { width: 620, height: 760 }); } catch (e) { if (!(tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser)) console.error(e); }
     settingsChanged();
