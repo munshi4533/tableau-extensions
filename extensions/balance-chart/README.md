@@ -1,6 +1,6 @@
 # Balance Chart
 
-Balances over time as a **stacked area, bars, lines or 100%**. Balances don't add up over time, so **Week / Month / Quarter / Year show the balance on the last day** of each (the current period shows the latest day), not a sum.
+Balances over time as **area, bars or lines**, stacked or **100%**. Balances don't add up over time, so **Week / Month / Quarter / Year show the balance on the last day** of each (the current period shows the latest day), not a sum.
 
 Header: the **total** with its **Day / Week / Month / Year change**, and a light **accounts panel** with each account's balance, % share and a share bar. Click an account to hide / show it; the total, shares and changes recalculate.
 
@@ -25,6 +25,7 @@ Header: the **total** with its **Day / Week / Month / Year change**, and a light
 - Same loading as the other extensions: "Loading…" first, "Updating…" while filters apply, "No data for the current filters".
 
 ## Version history
+- **1.1.0**: **Stacked / 100%** is its own switch (like Time Chart), so 100% works with area, bars and lines; chart type buttons: Area / Bars / Lines. Format → Chart → Values and Buttons → Stacked / 100%.
 - **1.0.2**: Panel width (Format → Header: narrow / medium / wide / fill), medium by default so there is room between the total and the panel. Gridlines and value axis moved to Format → Chart → Grid and axes.
 - **1.0.1**: Fixed: the right-click menu (Format Extension…) closed straight away.
 - **1.0.0**: First version.

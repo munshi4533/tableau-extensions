@@ -4,12 +4,12 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.2" />
+  <meta name="ext-version" content="1.1.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Balance Chart (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.2" />
+  <link rel="stylesheet" href="./format.css?v=1.1.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="./format.js?v=1.0.2" defer></script>
+  <script src="./format.js?v=1.1.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -65,7 +65,8 @@
         <section>
           <h2>Start with</h2>
           <div class="fx-grid">
-            <label class="fx-field">Chart <select name="chartType"><option value="area">Stacked area</option><option value="bar">Stacked bars</option><option value="line">Lines</option><option value="pct">100% (share)</option></select></label>
+            <label class="fx-field">Chart <select name="chartType"><option value="area">Area</option><option value="bar">Bars</option><option value="line">Lines</option></select></label>
+            <label class="fx-field">Values <select name="mode"><option value="stack">Stacked balances</option><option value="pct">100% (share of the total)</option></select></label>
             <label class="fx-field">Date level <select name="grain"><option value="auto">As on the sheet</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option></select></label>
             <label class="fx-field">Week starts on <select name="weekStart"><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></label>
           </div>
@@ -111,7 +112,8 @@
           <label class="fx-check"><input type="checkbox" name="btnRange" /> Date range (calendar, Last N days, from – to)</label>
           <label class="fx-check"><input type="checkbox" name="btnGrain" /> Day / Week / Month / Quarter / Year</label>
           <div class="chips sp" id="grainList"></div>
-          <label class="fx-check"><input type="checkbox" name="btnType" /> Chart type (area, bars, lines, 100%)</label>
+          <label class="fx-check"><input type="checkbox" name="btnType" /> Chart type (area, bars, lines)</label>
+          <label class="fx-check"><input type="checkbox" name="btnMode" /> Stacked / 100%</label>
           <p class="fx-hint">A viewer's choices stay while they use the dashboard; the settings here are where everyone starts.</p>
         </section>
       </div>

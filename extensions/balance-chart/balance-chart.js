@@ -16,11 +16,12 @@
   const GRAIN_NAME = { day: 'Day', week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' };
   const DEFAULTS = {
     title: '', showTitle: true,
-    chartType: 'area', // area | bar | line | pct (100% stacked area)
+    chartType: 'area', // area | bar | line
+    mode: 'stack', // stack | pct (100%: each account's share of the total)
     grain: 'auto', weekStart: 0,
     range: 'all', rangeN: 30, rangeAnchor: 'data', rangeFrom: '', rangeTo: '',
     grains: ['day', 'week', 'month', 'quarter', 'year'],
-    btnRange: true, btnGrain: true, btnType: true,
+    btnRange: true, btnGrain: true, btnType: true, btnMode: true,
     toolbarPos: 'chart', // chart (a bar above the chart) | top (next to the title)
     // header
     showBig: true, bigFormat: 'mn', // mn (4,126 Mn) | bn (4.13 Bn) | short (auto K / Mn / Bn) | full
@@ -83,7 +84,7 @@
     ExtMenu.attach(() => { hideTooltip(); return [ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }]; });
     load();
   }
-  const VIEW_OF = { grain: 'grain', chartType: 'type', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range' };
+  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range' };
   function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
@@ -223,7 +224,8 @@
     if (offered.includes(want)) return want;
     return offered.find((g) => GRAINS.indexOf(g) >= GRAINS.indexOf(want)) || offered[offered.length - 1] || model.native;
   }
-  const vType = () => view.type || cfg.chartType;
+  const vType = () => { const t = view.type || cfg.chartType; return t === 'pct' ? 'area' : t; }
+  const vMode = () => (view.mode || ((view.type || cfg.chartType) === 'pct' ? 'pct' : cfg.mode)) === 'pct' && model && model.hasColor ? 'pct' : 'stack';
   const DAY = 864e5;
   function periodStart (t, g) {
     const d = new Date(t); const y = d.getUTCFullYear(); const m = d.getUTCMonth();
@@ -329,8 +331,11 @@
     const gs = grainsOffered();
     if (cfg.btnGrain && gs.length > 1) left += `<span class="bc-seg" data-ctl="grain">${gs.map((g) => `<button type="button" data-v="${g}" class="${g === currentGrain() ? 'on' : ''}" title="${GRAIN_NAME[g]}: the balance at the end of each ${g}">${GRAIN_NAME[g]}</button>`).join('')}</span>`;
     if (cfg.btnType) {
-      const types = [['area', 'Stacked area', I.area], ['bar', 'Stacked bars', I.bar], ['line', 'Lines', I.line], ['pct', '100%: share of the total', '100%']];
+      const types = [['area', 'Area', I.area], ['bar', 'Bars', I.bar], ['line', 'Lines', I.line]];
       right += `<span class="bc-seg" data-ctl="type">${types.map(([v, t, ic]) => `<button type="button" data-v="${v}" class="${v === vType() ? 'on' : ''}" title="${esc(t)}" aria-label="${esc(t)}">${ic}</button>`).join('')}</span>`;
+    }
+    if (cfg.btnMode && model.hasColor) {
+      right += `<span class="bc-seg" data-ctl="mode">${[['stack', 'Stacked', 'Balances stacked'], ['pct', '100%', 'Each account\'s share of the total']].map(([v, t, tip]) => `<button type="button" data-v="${v}" class="${v === vMode() ? 'on' : ''}" title="${esc(tip)}">${t}</button>`).join('')}</span>`;
     }
     if (cfg.toolbarPos === 'top') top.innerHTML = left + right;
     else if (left || right) bar.innerHTML = left + '<span class="sp"></span>' + right;
@@ -415,15 +420,16 @@
   }
   function draw (box, W, H) {
     const type = vType(); const vis = visible(); const n = P.length;
-    const pct = type === 'pct'; const stacked = type !== 'line';
+    const pct = vMode() === 'pct'; const stacked = type !== 'line';
     const ax = +cfg.axisSize || 11; const axW = cfg.axisWeight || '400'; const lab = +cfg.labelSize || 11; const lw = cfg.labelWeight || '600';
     let hi = 0; let lo = 0;
     P.forEach((p) => { if (stacked) hi = Math.max(hi, totalOf(p.vals)); else vis.forEach((m) => { hi = Math.max(hi, p.vals[m.j]); lo = Math.min(lo, p.vals[m.j]); }); });
-    if (pct) { lo = 0; hi = 1; }
-    const showTot = type === 'bar' && cfg.showTotals;
-    const ticks = pct ? (H < 200 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]) : niceTicks(lo, hi * (showTot ? 1.08 : 1.03), Math.max(2, Math.min(5, Math.floor(H / 55))));
+    if (pct && !stacked) { hi = 0; P.forEach((p) => { const t = totalOf(p.vals); vis.forEach((m) => { hi = Math.max(hi, t ? p.vals[m.j] / t : 0); }); }); }
+    if (pct && stacked) { lo = 0; hi = 1; }
+    const showTot = type === 'bar' && cfg.showTotals && !pct;
+    const ticks = pct && stacked ? (H < 200 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]) : niceTicks(lo, hi * (showTot ? 1.08 : 1.03), Math.max(2, Math.min(5, Math.floor(H / 55))));
     const tStep = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
-    const fmtY = (v) => (pct ? Math.round(v * 100) + '%' : axisNum(v, tStep));
+    const fmtY = (v) => (pct ? (v * 100).toFixed(tStep < 0.01 ? 1 : 0) + '%' : axisNum(v, tStep));
     const yMin = ticks[0]; const yMax = ticks[ticks.length - 1];
     const Lw = cfg.showYAxis ? Math.max(...ticks.map((t) => tw(fmtY(t), ax, axW))) + 10 : 4; const R = 6; const T = showTot ? lab + 10 : 6; const B = ax + 12;
     const iw = W - Lw - R; const ih = H - T - B;
@@ -450,12 +456,12 @@
       const rad = where === 'none' ? 0 : Math.max(0, Math.min(+cfg.cornerRadius >= 30 ? Infinity : (+cfg.cornerRadius || 0), bw / 2));
       const defs = el('defs', {}, svg); const uid = 'bc' + (++drawCount);
       P.forEach((p, i) => {
-        let acc = 0; const x0 = cx(i) - bw / 2; const tot = totalOf(p.vals);
+        let acc = 0; const x0 = cx(i) - bw / 2; const sum = totalOf(p.vals); const k = pct && sum ? 1 / sum : 1; const tot = sum * k;
         let g = svg;
         // the whole bar is cut to one rounded shape, so the rounding shows even when the top account is thin
         if (rad && tot > 0) { const cp = el('clipPath', { id: uid + 'c' + i }, defs); el('path', { d: roundRect(x0, y(tot), bw, y(0) - y(tot), rad, where === 'both' ? rad : 0) }, cp); g = el('g', { 'clip-path': `url(#${uid}c${i})` }, svg); }
         vis.forEach((m) => {
-          const v = p.vals[m.j] || 0; if (!v) return; const a = acc; acc += v;
+          const v = (p.vals[m.j] || 0) * k; if (!v) return; const a = acc; acc += v;
           const node = el('rect', { x: x0, y: y(acc), width: bw, height: Math.max(0.5, y(a) - y(acc)), fill: memColor(m, m.j), class: 'bc-mark' }, g);
           pick(node, p); hover(node, i);
         });
@@ -466,7 +472,7 @@
       vis.forEach((m, k) => {
         const color = memColor(m, m.j);
         if (type === 'line') {
-          const pts = P.map((p, i) => [cx(i), y(p.vals[m.j] || 0)]);
+          const pts = P.map((p, i) => [cx(i), y(pct ? share(p, p.vals[m.j] || 0) : (p.vals[m.j] || 0))]);
           el('path', { d: curve(pts, true), fill: 'none', stroke: darker(color, 0.82), 'stroke-width': +cfg.lineWidth || 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
           if (cfg.markers && n <= 90) pts.forEach((q) => el('circle', { cx: q[0], cy: q[1], r: 2.8, fill: darker(color, 0.82) }, svg));
           return;
@@ -525,6 +531,7 @@
     const r = vRange(); const next = { ...cfg };
     if (view.grain) next.grain = view.grain;
     if (view.type) next.chartType = view.type;
+    if (view.mode) next.mode = view.mode;
     if (view.range) { next.range = r.kind; if (r.kind === 'lastN') next.rangeN = r.n; if (r.kind === 'custom') { next.rangeFrom = isoDay(r.from); next.rangeTo = isoDay(r.to); } }
     try { cfg = next; tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch((e) => console.warn('Could not save the start view', e)); } catch (e) { console.warn('Could not save the start view', e); }
   }

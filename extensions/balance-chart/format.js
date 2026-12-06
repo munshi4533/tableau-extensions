@@ -21,6 +21,7 @@
     original = tableau.extensions.settings.get('config') || null;
     let saved = {}; try { saved = original ? JSON.parse(original) : {}; } catch (e) { saved = {}; }
     cfg = JSON.parse(JSON.stringify({ ...DEFAULTS, ...saved }));
+    if (cfg.chartType === 'pct') { cfg.chartType = 'area'; cfg.mode = 'pct'; } // 1.0.x: 100% was a chart type
     normalize();
     fillSimple(); drawAccounts(); drawChecks(); refresh();
     form.addEventListener('input', (e) => {
