@@ -368,7 +368,10 @@
         return `<span class="bc-chip" title="${j < 0 ? 'No data that far back' : esc(CHANGE[k][0]) + ' change: vs ' + esc(fmtDay(model.days[j].t)) + (cfg.compare === 'rolling' ? '' : ' (end of the previous ' + k + ')')}"><em>${CHANGE[k][0]}</em><b class="${c}">${g === null ? '–' : (Math.abs(g) < 5e-5 ? '' : g > 0 ? '▲ ' : '▼ ') + (Math.abs(g) * 100).toFixed(+cfg.changeDecimals || 0) + '%'}</b></span>`;
       }).join('');
       const sub = hoverI === null ? `Latest: ${fmtDay(model.days[p.end].t)}` : esc(p.full);
-      html += `<div class="bc-bigbox"><div class="bc-big">${esc(fmtBig(total))}<small>${sub}</small></div>${chips ? `<div class="bc-chips">${chips}</div>` : ''}</div>`;
+      // a reminder when accounts are left out of the total (clicked away in the panel)
+      const off = model.members.filter((m) => h.has(m.id)).map((m) => m.name);
+      const note = off.length && model.hasColor ? `<div class="bc-excl" title="The total, the changes and the shares leave these out">Excluding ${esc(listNames(off))}<button type="button" data-showall>Show all</button></div>` : '';
+      html += `<div class="bc-bigbox"><div class="bc-big">${esc(fmtBig(total))}<small>${sub}</small></div>${chips ? `<div class="bc-chips">${chips}</div>` : ''}${note}</div>`;
     }
     if (cfg.showPanel && model.hasColor) {
       html += `<div class="bc-panel${cfg.showShare ? '' : ' noshare'}${cfg.showShareBar ? '' : ' nobar'}">` + model.members.map((m, j) => {
@@ -380,7 +383,9 @@
     box.classList.toggle('hovering', hoverI !== null);
     box.classList.toggle('stack', cfg.panelPos === 'below' || (cfg.showBig && cfg.showPanel && document.body.clientWidth < 760));
   }
+  const listNames = (a) => (a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
   function onSummaryClick (e) {
+    if (e.target.closest('[data-showall]')) { e.stopPropagation(); view.hidden = []; saveView(); if (authoring()) { cfg = { ...cfg, hidden: [] }; try { tableau.extensions.settings.set('config', JSON.stringify(cfg)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } } render(); return; }
     const row = e.target.closest('.bc-acc'); if (!row) return;
     e.stopPropagation();
     const h = hiddenSet(); const id = row.dataset.m;
