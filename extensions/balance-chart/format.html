@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="ext-version" content="1.0.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Format Balance Chart</title>
+  <link rel="stylesheet" href="./format.css?v=1.0.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.0"></script>
+  <script src="./format.js?v=1.0.0" defer></script>
+</head>
+<body>
+  <form id="form" class="fx" autocomplete="off">
+    <header class="fx-top">
+      <h1>Format Balance Chart</h1>
+      <p>Changes preview live on the sheet.</p>
+      <nav class="fx-tabs" id="tabs">
+        <button type="button" data-tab="accounts" class="on">Accounts</button>
+        <button type="button" data-tab="header">Header</button>
+        <button type="button" data-tab="chart">Chart</button>
+        <button type="button" data-tab="buttons">Buttons</button>
+        <button type="button" data-tab="look">Look</button>
+      </nav>
+    </header>
+    <main class="fx-body">
+      <div class="fx-tab" data-pane="accounts">
+        <section>
+          <h2>Accounts</h2>
+          <p class="fx-hint">One per measure on the <b>Accounts</b> shelf (or per member of Color). Rename, recolor and reorder them: the first is the bottom of the stack and the top of the panel. Untick <b>Show</b> to hide an account at the start (viewers can click it in the panel to show it).</p>
+          <div id="accList"></div>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="header" hidden>
+        <section>
+          <h2>Total</h2>
+          <label class="fx-check"><input type="checkbox" name="showBig" /> Big total number</label>
+          <div class="fx-grid"><label class="fx-field">Total as <select name="bigFormat"><option value="mn">4,126 Mn</option><option value="bn">4.13 Bn</option><option value="short">Automatic (K / Mn / Bn)</option><option value="full">4,126,036,490</option></select></label></div>
+        </section>
+        <section>
+          <h2>Changes of the total</h2>
+          <label class="fx-check"><input type="checkbox" name="showChanges" /> Show the changes under the total</label>
+          <div class="chips sp" id="changeList"></div>
+          <div class="fx-grid">
+            <label class="fx-field">Compare with <select name="compare"><option value="period">The end of the previous day / week / month / year</option><option value="rolling">1 / 7 / 30 / 365 days before</option></select></label>
+            <label class="fx-field">Decimals <select name="changeDecimals"><option>0</option><option>1</option><option>2</option></select></label>
+          </div>
+          <p class="fx-hint">Worked out as of the last day in the date range. "End of the previous month" = month-to-date growth.</p>
+        </section>
+        <section>
+          <h2>Accounts panel</h2>
+          <label class="fx-check"><input type="checkbox" name="showPanel" /> The accounts panel (balance and share of each)</label>
+          <div class="fx-grid">
+            <label class="fx-field">Place <select name="panelPos"><option value="right">Right of the total</option><option value="below">Below the total</option></select></label>
+            <label class="fx-field">Balances as <select name="amountFormat"><option value="full">981,644,704</option><option value="mn">981.6 Mn</option><option value="short">981.6M (short)</option></select></label>
+            <label class="fx-color">Panel color <input type="color" name="panelColor" /></label>
+          </div>
+          <label class="fx-check"><input type="checkbox" name="showShare" /> % share</label>
+          <label class="fx-check"><input type="checkbox" name="showShareBar" /> Thin share bar under each account</label>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="chart" hidden>
+        <section>
+          <h2>Start with</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Chart <select name="chartType"><option value="area">Stacked area</option><option value="bar">Stacked bars</option><option value="line">Lines</option><option value="pct">100% (share)</option></select></label>
+            <label class="fx-field">Date level <select name="grain"><option value="auto">As on the sheet</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option></select></label>
+            <label class="fx-field">Week starts on <select name="weekStart"><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></label>
+          </div>
+          <p class="fx-hint">Week / month / quarter / year show the balance on the last day of each (the current one: the latest day).</p>
+        </section>
+        <section>
+          <h2>Date range</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Start with <select name="range"><option value="all">All dates</option><option value="last7">Last 7 days</option><option value="last30">Last 30 days</option><option value="last90">Last 90 days</option><option value="lastN">Last N days</option><option value="custom">From – to (fixed dates)</option><option value="mtd">Month to date</option><option value="lastMonth">Last month</option><option value="qtd">Quarter to date</option><option value="ytd">Year to date</option><option value="last12m">Last 12 months</option></select></label>
+            <label class="fx-field" id="rangeNField">N days <input type="number" name="rangeN" min="1" max="3660" step="1" /></label>
+            <label class="fx-field" id="rangeFromField">From <input type="date" name="rangeFrom" /></label>
+            <label class="fx-field" id="rangeToField">To <input type="date" name="rangeTo" /></label>
+            <label class="fx-field">Ranges end at <select name="rangeAnchor"><option value="data">The latest date in the data</option><option value="today">Today</option></select></label>
+          </div>
+          <p class="fx-hint">Tip: while editing the dashboard, the buttons you press on the chart (range, date level, chart, hidden accounts) are saved as the start view.</p>
+        </section>
+        <section>
+          <h2>Areas and lines</h2>
+          <label class="fx-check"><input type="checkbox" name="lineSmooth" /> Smooth lines and areas</label>
+          <label class="fx-check"><input type="checkbox" name="showLine" /> Line on the top edge of the stacked area</label>
+          <label class="fx-check"><input type="checkbox" name="markers" /> Dots on lines</label>
+          <div class="fx-grid"><label class="fx-field">Line width <select name="lineWidth"><option>1</option><option>1.5</option><option>2</option><option>2.5</option><option>3</option></select></label></div>
+        </section>
+        <section>
+          <h2>Bars</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Round <select name="roundWhere"><option value="top">The top of each bar</option><option value="both">Both ends of each bar</option><option value="none">Nothing (square)</option></select></label>
+            <label class="fx-field" id="radiusField">Corner radius: <b id="radiusVal"></b><input type="range" name="cornerRadius" min="0" max="30" step="1" /></label>
+            <label class="fx-field">Bar width (%) <select name="barWidth"><option>40</option><option>50</option><option>60</option><option>72</option><option>80</option><option>90</option></select></label>
+          </div>
+          <label class="fx-check"><input type="checkbox" name="showTotals" /> Total above each bar</label>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="buttons" hidden>
+        <section>
+          <h2>Buttons</h2>
+          <div class="fx-grid"><label class="fx-field">Place <select name="toolbarPos"><option value="chart">On a bar above the chart</option><option value="top">Next to the title</option></select></label></div>
+          <label class="fx-check"><input type="checkbox" name="btnRange" /> Date range (calendar, Last N days, from – to)</label>
+          <label class="fx-check"><input type="checkbox" name="btnGrain" /> Day / Week / Month / Quarter / Year</label>
+          <div class="chips sp" id="grainList"></div>
+          <label class="fx-check"><input type="checkbox" name="btnType" /> Chart type (area, bars, lines, 100%)</label>
+          <p class="fx-hint">A viewer's choices stay while they use the dashboard; the settings here are where everyone starts.</p>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="look" hidden>
+        <section>
+          <h2>Title</h2>
+          <label class="fx-check"><input type="checkbox" name="showTitle" /> Title</label>
+          <div class="fx-grid"><label class="fx-field">Title <input type="text" name="title" placeholder="Total Balance" /></label></div>
+        </section>
+        <section>
+          <h2>Text</h2>
+          <div class="fx-grid"><label class="fx-field">Font <select name="fontFamily"><option value="system">System (default)</option><option value="tableau">Tableau (Benton Sans)</option><option value="arial">Arial</option><option value="helvetica">Helvetica</option><option value="segoe">Segoe UI</option><option value="georgia">Georgia</option></select></label></div>
+          <div class="fx-text">
+            <span class="h"></span><span class="h">Size</span><span class="h">Weight</span><span class="h">Color</span>
+            <span class="n">Title</span><select name="titleSize"><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>18</option><option>20</option><option>22</option><option>24</option></select><select name="titleWeight"><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option></select><input type="color" name="titleColor" />
+            <span class="n">Total</span><select name="bigSize"><option>20</option><option>24</option><option>28</option><option>32</option><option>36</option><option>40</option><option>44</option><option>48</option><option>56</option></select><select name="bigWeight"><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option></select><input type="color" name="bigColor" />
+            <span class="n">Changes</span><select name="chipSize"><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>18</option></select><span></span><span></span>
+            <span class="n">Account names</span><select name="panelSize"><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option></select><select name="nameWeight"><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option></select><input type="color" name="nameColor" />
+            <span class="n">Balances</span><span></span><span></span><input type="color" name="amountColor" />
+            <span class="n">Bar totals</span><select name="labelSize"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select><select name="labelWeight"><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option></select><input type="color" name="labelColor" />
+            <span class="n">Axes</span><select name="axisSize"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select><select name="axisWeight"><option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option><option value="700">Bold</option></select><input type="color" name="axisColor" />
+          </div>
+        </section>
+        <section>
+          <h2>Colors and parts</h2>
+          <div class="fx-grid">
+            <label class="fx-color">Up <input type="color" name="upColor" /></label>
+            <label class="fx-color">Down <input type="color" name="downColor" /></label>
+          </div>
+          <label class="fx-check"><input type="checkbox" name="gridlines" /> Gridlines</label>
+          <label class="fx-check"><input type="checkbox" name="showYAxis" /> Value axis</label>
+          <p class="fx-hint">Account colors: Accounts tab.</p>
+        </section>
+        <section>
+          <h2>Background</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Background <select name="background"><option value="transparent">Transparent</option><option value="white">White</option><option value="custom">Custom color</option></select></label>
+            <label class="fx-color" id="bgColorField">Color <input type="color" name="bgColor" /></label>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="fx-foot">
+      <button type="button" id="reset" class="fx-btn ghost">Reset to defaults</button>
+      <span class="fx-spacer"></span>
+      <button type="button" id="cancel" class="fx-btn ghost">Cancel</button>
+      <button type="button" id="ok" class="fx-btn primary">OK</button>
+    </footer>
+  </form>
+</body>
+</html>

@@ -1,0 +1,47 @@
+{
+  "name": "Balance Chart",
+  "manifestName": "BalanceChart",
+  "version": "1.0.0",
+  "description": "Balances over time (stacked area, bars, lines or 100%). Week / Month / Quarter / Year show the balance at the END of the period, not a sum. Each account can be its own measure (drag them all onto Accounts) or one Balance measure split by Color. Header: the total with its Day / Week / Month / Year change, and a breakdown panel with each account's balance and % share; click an account to hide / show it.",
+  "entry": "index.html",
+  "icon": "icon.png",
+  "formatDialog": true,
+  "previewPages": [
+    "index.html",
+    "format.html"
+  ],
+  "encodings": [
+    {
+      "id": "date",
+      "name": "Date",
+      "roles": [
+        "discrete-dimension",
+        "continuous-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "letter-x",
+      "tooltip": "The balance date at DAY level (exact date or DAY(date)). Week / month / quarter / year then show the balance on the last day of each."
+    },
+    {
+      "id": "accounts",
+      "name": "Accounts",
+      "dataType": "numeric",
+      "roles": [
+        "continuous-measure"
+      ],
+      "maxCount": 15,
+      "icon": "metric",
+      "tooltip": "One measure per account, e.g. SUM(Current Account), SUM(Daily Savings Account), SUM(Corporate Balance). The first is the bottom of the stack. Or one Balance measure with the account type on Color."
+    },
+    {
+      "id": "color",
+      "name": "Color",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "color",
+      "tooltip": "Optional, for one Balance measure: the account type (one area / segment each)."
+    }
+  ]
+}
