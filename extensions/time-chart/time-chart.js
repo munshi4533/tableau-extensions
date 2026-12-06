@@ -71,7 +71,8 @@
     ExtMenu.attach(() => { hideTooltip(); return [ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }]; });
     // Tableau Server draws a blue focus border around the zone while the extension has the keyboard focus:
     // after a click on the chart or a button, hand the focus back to the dashboard (not while typing in a field)
-    document.addEventListener('pointerup', () => setTimeout(() => {
+    document.addEventListener('pointerup', (ev) => setTimeout(() => {
+      if (ev.button !== 0 || document.querySelector('.ext-menu')) return; // right-click: keep the Format Extension menu open
       const a = document.activeElement;
       if (a && a.matches && a.matches('input, select, textarea')) return;
       if (document.getElementById('rangePop')) return;

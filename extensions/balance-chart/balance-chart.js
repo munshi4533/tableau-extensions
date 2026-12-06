@@ -73,7 +73,8 @@
     $('toolbar').addEventListener('click', onControl); $('topControls').addEventListener('click', onControl);
     $('summary').addEventListener('click', onSummaryClick);
     // Tableau Server draws a blue focus border while the extension has the keyboard focus: hand it back after a click
-    document.addEventListener('pointerup', () => setTimeout(() => {
+    document.addEventListener('pointerup', (ev) => setTimeout(() => {
+      if (ev.button !== 0 || document.querySelector('.ext-menu')) return; // right-click: keep the Format Extension menu open
       const a = document.activeElement;
       if ((a && a.matches && a.matches('input, select, textarea')) || $('rangePop')) return;
       try { window.parent.focus(); } catch (e) { /* not allowed here */ }

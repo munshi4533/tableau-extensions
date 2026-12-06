@@ -25,4 +25,5 @@ Header: the **total** with its **Day / Week / Month / Year change**, and a light
 - Same loading as the other extensions: "Loading…" first, "Updating…" while filters apply, "No data for the current filters".
 
 ## Version history
+- **1.0.1**: Fixed: the right-click menu (Format Extension…) closed straight away.
 - **1.0.0**: First version.
