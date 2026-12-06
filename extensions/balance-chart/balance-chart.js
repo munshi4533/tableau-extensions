@@ -369,8 +369,9 @@
       }).join('');
       const sub = hoverI === null ? `Latest: ${fmtDay(model.days[p.end].t)}` : esc(p.full);
       // a reminder when accounts are left out of the total (clicked away in the panel)
-      const off = model.members.filter((m) => h.has(m.id)).map((m) => m.name);
-      const note = off.length && model.hasColor ? `<div class="bc-excl" title="The total, the changes and the shares leave these out">Excluding ${esc(listNames(off))}<button type="button" data-showall>Show all</button></div>` : '';
+      // short names ("Corporate Balance" → Corporate, "Daily Savings Account" → Daily Savings) so the note stays small
+      const off = model.members.filter((m) => h.has(m.id)).map((m) => m.name.replace(/\b(accounts?|balances?)\b/gi, '').replace(/\s+/g, ' ').trim() || m.name);
+      const note = off.length && model.hasColor ? `<div class="bc-excl" title="The total, the changes and the shares leave these out"><span>Excluding ${esc(listNames(off))}</span><button type="button" data-showall>Show all</button></div>` : '';
       html += `<div class="bc-bigbox"><div class="bc-big">${esc(fmtBig(total))}<small>${sub}</small></div>${chips ? `<div class="bc-chips">${chips}</div>` : ''}${note}</div>`;
     }
     if (cfg.showPanel && model.hasColor) {

@@ -1,7 +1,7 @@
 {
   "name": "Balance Chart",
   "manifestName": "BalanceChart",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Balances over time (stacked area, bars, lines or 100%). Week / Month / Quarter / Year show the balance at the END of the period, not a sum. Each account can be its own measure (drag them all onto Accounts) or one Balance measure split by Color. Header: the total with its Day / Week / Month / Year change, and a breakdown panel with each account's balance and % share; click an account to hide / show it.",
   "entry": "index.html",
   "icon": "icon.png",
