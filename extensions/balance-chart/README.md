@@ -25,5 +25,6 @@ Header: the **total** with its **Day / Week / Month / Year change**, and a light
 - Same loading as the other extensions: "Loading…" first, "Updating…" while filters apply, "No data for the current filters".
 
 ## Version history
+- **1.0.2**: Panel width (Format → Header: narrow / medium / wide / fill), medium by default so there is room between the total and the panel. Gridlines and value axis moved to Format → Chart → Grid and axes.
 - **1.0.1**: Fixed: the right-click menu (Format Extension…) closed straight away.
 - **1.0.0**: First version.

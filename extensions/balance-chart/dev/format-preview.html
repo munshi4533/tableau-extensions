@@ -4,12 +4,12 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.1" />
+  <meta name="ext-version" content="1.0.2" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Balance Chart (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.1" />
+  <link rel="stylesheet" href="./format.css?v=1.0.2" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="./format.js?v=1.0.1" defer></script>
+  <script src="./format.js?v=1.0.2" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -54,6 +54,7 @@
           <div class="fx-grid">
             <label class="fx-field">Place <select name="panelPos"><option value="right">Right of the total</option><option value="below">Below the total</option></select></label>
             <label class="fx-field">Balances as <select name="amountFormat"><option value="full">981,644,704</option><option value="mn">981.6 Mn</option><option value="short">981.6M (short)</option></select></label>
+            <label class="fx-field">Panel width <select name="panelWidth"><option value="340">Narrow</option><option value="420">Medium</option><option value="500">Wide</option><option value="620">Extra wide</option><option value="2000">Fill the space</option></select></label>
             <label class="fx-color">Panel color <input type="color" name="panelColor" /></label>
           </div>
           <label class="fx-check"><input type="checkbox" name="showShare" /> % share</label>
@@ -80,6 +81,11 @@
             <label class="fx-field">Ranges end at <select name="rangeAnchor"><option value="data">The latest date in the data</option><option value="today">Today</option></select></label>
           </div>
           <p class="fx-hint">Tip: while editing the dashboard, the buttons you press on the chart (range, date level, chart, hidden accounts) are saved as the start view.</p>
+        </section>
+        <section>
+          <h2>Grid and axes</h2>
+          <label class="fx-check"><input type="checkbox" name="gridlines" /> Gridlines</label>
+          <label class="fx-check"><input type="checkbox" name="showYAxis" /> Value axis (0B … 5B)</label>
         </section>
         <section>
           <h2>Areas and lines</h2>
@@ -135,9 +141,7 @@
             <label class="fx-color">Up <input type="color" name="upColor" /></label>
             <label class="fx-color">Down <input type="color" name="downColor" /></label>
           </div>
-          <label class="fx-check"><input type="checkbox" name="gridlines" /> Gridlines</label>
-          <label class="fx-check"><input type="checkbox" name="showYAxis" /> Value axis</label>
-          <p class="fx-hint">Account colors: Accounts tab.</p>
+          <p class="fx-hint">Account colors: Accounts tab. Gridlines and value axis: Chart tab.</p>
         </section>
         <section>
           <h2>Background</h2>

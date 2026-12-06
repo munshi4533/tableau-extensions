@@ -30,6 +30,7 @@
     showPanel: true, panelPos: 'right', // right | below
     amountFormat: 'full', // full | short | mn
     showShare: true, showShareBar: true, panelColor: '#f6f6f3',
+    panelWidth: 420, // px (the panel sits on the right, the space between it and the total stays free)
     // chart
     lineSmooth: true, lineWidth: 2, showLine: true, // a thin line on the top edge of the stacked area
     markers: false, // dots on lines
@@ -648,7 +649,7 @@
     r.setProperty('--font', font());
     r.setProperty('--title-size', px('titleSize', 15)); r.setProperty('--title-weight', cfg.titleWeight || '500'); r.setProperty('--title-color', cfg.titleColor || '#52514e');
     r.setProperty('--big-size', px('bigSize', 40)); r.setProperty('--big-weight', cfg.bigWeight || '400'); r.setProperty('--big-color', cfg.bigColor || '#0b0b0b');
-    r.setProperty('--chip-size', px('chipSize', 14)); r.setProperty('--panel-size', px('panelSize', 12)); r.setProperty('--panel', cfg.panelColor || '#f6f6f3');
+    r.setProperty('--chip-size', px('chipSize', 14)); r.setProperty('--panel-size', px('panelSize', 12)); r.setProperty('--panel', cfg.panelColor || '#f6f6f3'); r.setProperty('--panel-w', (+cfg.panelWidth || 420) + 'px');
     r.setProperty('--name-weight', cfg.nameWeight || '600'); r.setProperty('--name-color', cfg.nameColor || '#0b0b0b'); r.setProperty('--amount-color', cfg.amountColor || '#0b0b0b');
     r.setProperty('--axis-color', cfg.axisColor || '#898781');
     r.setProperty('--up', cfg.upColor || '#1e8e4f'); r.setProperty('--down', cfg.downColor || '#d23f3f');

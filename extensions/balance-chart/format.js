@@ -9,7 +9,7 @@
   const form = document.getElementById('form');
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NUM = new Set(['rangeN', 'cornerRadius', 'weekStart', 'barWidth', 'labelSize', 'axisSize', 'titleSize', 'bigSize', 'chipSize', 'panelSize', 'changeDecimals', 'lineWidth']);
+  const NUM = new Set(['rangeN', 'cornerRadius', 'weekStart', 'barWidth', 'labelSize', 'axisSize', 'titleSize', 'bigSize', 'chipSize', 'panelSize', 'changeDecimals', 'lineWidth', 'panelWidth']);
   const SKIP = new Set(['names', 'colors', 'order', 'hidden', 'grains', 'changes']);
   const GRAINS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year']];
   const verMeta = document.querySelector('meta[name="ext-version"]');
