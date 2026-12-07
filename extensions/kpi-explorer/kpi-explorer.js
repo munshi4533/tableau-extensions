@@ -31,7 +31,8 @@
     groupsOpen: 'all', // all | picked (only the group of the KPI picked)
     listWidth: 280,
     tileWidth: 190,
-    btnRange: true, btnGrain: true, btnType: true, btnShow: true, btnAgg: true,
+    btnRange: true, btnGrain: true, btnType: true, btnShow: true, btnAgg: true, btnBig: true,
+    bigValue: 'latest', // latest (the latest period) | range (the whole date range: total, average … by the KPI's roll-up)
     grains: ['day', 'week', 'month', 'quarter', 'year'],
     kpis: {}, // KPI id -> { name, group, agg, down, hidden, desc, prefix, suffix }
     order: [], // KPI ids in Format order (new KPIs follow)
@@ -78,7 +79,7 @@
     load();
   }
   // new settings: keep what the viewer picked, except a start setting the author just changed in Format
-  const VIEW_OF = { startKpi: 'pick', grain: 'grain', chartType: 'type', showAs: 'show', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range', layout: 'open' };
+  const VIEW_OF = { bigValue: 'big', startKpi: 'pick', grain: 'grain', chartType: 'type', showAs: 'show', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range', layout: 'open' };
   function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
@@ -369,6 +370,37 @@
     if (k.unit.pct) return a - b;
     return b ? (a - b) / Math.abs(b) : null;
   }
+  // the big number (and the list / tiles): the latest period, or the whole date range rolled up the KPI's way
+  const vBig = () => (model && model.isDate && (view.big || cfg.bigValue) === 'range' ? 'range' : 'latest');
+  const fmtD = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
+  function daysIn (from, to) { const out = []; model.dates.forEach((d, i) => { if (d.t !== null && d.t >= from && d.t <= to) out.push(i); }); return out.sort((a, b) => model.dates[a].t - model.dates[b].t); }
+  function totalOver (k, idx) {
+    if (!idx.length) return null;
+    if (!k.calc) return roll(idx.map((i) => k.src.vals[i]), aggOf(k));
+    const expr = String(k.calc.expr || ''); let bad = false;
+    const str = expr.replace(/\[([^\]]+)\]/g, (m, n) => { const r = byRef(n); const v = r ? totalOver(r, idx) : null; if (v === null || !Number.isFinite(v)) bad = true; return '(' + (Number.isFinite(v) ? v : 0) + ')'; });
+    if (bad || !expr.trim() || !/^[\d\s.eE+\-*/()]*$/.test(str)) return null;
+    try { const v = Function('"use strict";return (' + str + ')')(); return Number.isFinite(v) ? v : null; } catch (e) { return null; }
+  }
+  const BIG_WORD = { sum: 'Total', avg: 'Average', last: 'End of range', first: 'Start of range', min: 'Lowest', max: 'Highest', distinct: 'Total', calc: 'Whole range' };
+  function headline (k) {
+    if (vBig() === 'latest') { const L = latest(k); return { v: L.v, g: L.g, label: L.p ? L.p.label : '', vs: L.prevP ? 'vs ' + L.prevP.label : '' }; }
+    const ck = 'h\u0001' + k.id + '\u0001' + aggOf(k);
+    if (F.cache.has(ck)) return F.cache.get(ck);
+    const rb = rangeBounds() || { from: model.lo, to: model.hi };
+    const idx = daysIn(rb.from, rb.to);
+    let out = { v: null, g: null, label: '', vs: '' };
+    if (idx.length) {
+      const from = model.dates[idx[0]].t; const to = model.dates[idx[idx.length - 1]].t;
+      const v = totalOver(k, idx);
+      // compared with the same number of days just before (e.g. 1–7 Dec vs 24–30 Nov)
+      const len = Math.round((to - from) / DAY) + 1; const pFrom = from - len * DAY; const pTo = from - DAY;
+      const prev = pFrom >= model.lo ? totalOver(k, daysIn(pFrom, pTo)) : null;
+      out = { v, g: prev === null || Number.isNaN(v) ? null : growth(k, v, prev), label: from === to ? fmtD(from) : `${fmtD(from)} – ${fmtD(to)}`, vs: prev === null ? '' : `vs ${pFrom === pTo ? fmtD(pFrom) : fmtD(pFrom) + ' – ' + fmtD(pTo)}` };
+    }
+    F.cache.set(ck, out);
+    return out;
+  }
   function latest (k) {
     const v = values(k); let i = v.length - 1; while (i >= 0 && (v[i] === null)) i--;
     if (i < 0) return { v: null, p: null };
@@ -433,7 +465,7 @@
       html += items.map((k) => {
         const why = q && !k.name.toLowerCase().includes(q) && !k.group.toLowerCase().includes(q) ? (k.desc && k.desc.toLowerCase().includes(q) ? hl(k.desc) : hl(k.raw)) : '';
         let vals = '';
-        if (cfg.listValues) { const L = latest(k); vals = `<span class="v">${esc(L.v === null ? '–' : Number.isNaN(L.v) ? '–' : fmtShort(L.v, k.unit))}</span><span>${chipHtml(k, L.g)}</span>`; }
+        if (cfg.listValues) { const L = headline(k); vals = `<span class="v">${esc(L.v === null ? '–' : Number.isNaN(L.v) ? '–' : fmtShort(L.v, k.unit))}</span><span>${chipHtml(k, L.g)}</span>`; }
         return `<div class="kx-row${cfg.listValues ? '' : ' novals'}${pk && k.id === pk.id ? ' on' : ''}" data-k="${esc(k.id)}" title="${esc(k.name)}"><div class="nm">${hl(k.name)}${why ? `<small>${why}</small>` : ''}</div>${vals}</div>`;
       }).join('');
     });
@@ -489,9 +521,9 @@
       if (tab !== 'All' && tab !== g) return;
       const items = kpis().filter((k) => k.group === g && matches(k, q)); if (!items.length) return;
       html += `<div class="kx-sec"><h3>${hl(g)} <small>${items.length} KPI${items.length > 1 ? 's' : ''}</small></h3><div class="kx-tiles">` + items.map((k) => {
-        const Lt = latest(k); const vs = values(k);
+        const Lt = headline(k); const vs = values(k);
         const bad = vs.some((v) => Number.isNaN(v));
-        return `<div class="kx-tile" data-k="${esc(k.id)}" title="${esc(k.desc || k.name)}"><div class="n">${hl(k.name)}</div><div class="v"><b>${esc(Lt.v === null || Number.isNaN(Lt.v) ? '–' : fmtShort(Lt.v, k.unit))}</b>${chipHtml(k, Lt.g)}</div>${bad ? '<svg></svg>' : spark(k, vs)}<div class="s">${esc(k.calc ? 'Formula' : AGG_NAME[aggOf(k)] || '')}${Lt.p ? ' · ' + esc(Lt.p.label) : ''}</div></div>`;
+        return `<div class="kx-tile" data-k="${esc(k.id)}" title="${esc(k.desc || k.name)}"><div class="n">${hl(k.name)}</div><div class="v"><b>${esc(Lt.v === null || Number.isNaN(Lt.v) ? '–' : fmtShort(Lt.v, k.unit))}</b>${chipHtml(k, Lt.g)}</div>${bad ? '<svg></svg>' : spark(k, vs)}<div class="s">${esc(k.calc ? 'Formula' : AGG_NAME[aggOf(k)] || '')}${Lt.label ? ' · ' + esc(Lt.label) : ''}</div></div>`;
       }).join('') + '</div></div>';
     });
     secs.innerHTML = html || '<div class="kx-none">No KPI matches that search.</div>';
@@ -522,7 +554,7 @@
     if (!box) return;
     const k = picked(); if (!k) { box.innerHTML = ''; return; }
     const cmp = cfg.allowCompare && view.cmp ? kpis().find((x) => x.id === view.cmp && x.id !== k.id) : null;
-    const vs = values(k); const L = latest(k);
+    const vs = values(k); const L = latest(k); const Hd = headline(k);
     const bad = vs.some((v) => Number.isNaN(v));
     const seg = (name, cur, items) => `<span class="kx-seg" data-ctl="${name}">${items.map(([v, t, ic]) => `<button type="button" data-v="${v}" class="${v === cur ? 'on' : ''}" title="${esc(t)}">${ic || ''}${esc(t)}</button>`).join('')}</span>`;
     let ctl = '';
@@ -553,8 +585,9 @@
     box.innerHTML = `
       <div class="kx-crumb">${opts.back ? '<button type="button" class="kx-back" id="back">← All KPIs</button>' : ''}<span>${esc(k.group)}</span></div>
       <div class="kx-head">${nameHtml}
-        <div class="kx-big">${esc(L.v === null || Number.isNaN(L.v) ? '–' : fmtFull(L.v, k.unit))}</div>
-        <div>${chipHtml(k, L.g)} <span class="kx-meta">${L.p ? esc(L.p.label) + (L.prevP ? ' vs ' + esc(L.prevP.label) : '') : ''}</span></div>
+        <div class="kx-big">${esc(Hd.v === null || Number.isNaN(Hd.v) ? '–' : fmtFull(Hd.v, k.unit))}</div>
+        <div>${chipHtml(k, Hd.g)} <span class="kx-meta">${esc(Hd.label)}${Hd.vs ? ' ' + esc(Hd.vs) : ''}</span></div>
+        ${cfg.btnBig && model.isDate ? `<span class="kx-seg kx-bigseg" data-ctl="big" title="What the big number shows">${[['latest', 'Latest ' + (F.g ? GRAIN_NAME[F.g].toLowerCase() : '')], ['range', BIG_WORD[aggOf(k)] || 'Whole range']].map(([v, t]) => `<button type="button" data-v="${v}" class="${v === vBig() ? 'on' : ''}" title="${v === 'latest' ? 'The latest ' + esc(F.g || 'period') : esc((BIG_WORD[aggOf(k)] || 'Whole range') + ' of the date range (' + (k.calc ? 'formula' : AGG_NAME[aggOf(k)]) + ' of every ' + model.native + ')')}">${esc(t)}</button>`).join('')}</span>` : ''}
         <div class="kx-meta">Roll-up ${aggSel}</div></div>
       ${cfg.showDesc && k.desc ? `<div class="kx-desc">${esc(k.desc)}</div>` : ''}
       ${stats}
@@ -567,7 +600,7 @@
     // events
     box.querySelectorAll('[data-ctl]').forEach((sg) => sg.addEventListener('click', (e) => {
       const b = e.target.closest('[data-v]'); if (!b) return;
-      const map = { grain: 'grain', type: 'type', show: 'show' }; view[map[sg.dataset.ctl]] = b.dataset.v; saveView(); saveStartView();
+      const map = { grain: 'grain', type: 'type', show: 'show', big: 'big' }; view[map[sg.dataset.ctl]] = b.dataset.v; saveView(); saveStartView();
       if (sg.dataset.ctl === 'grain') { selected = null; sendSelection(); }
       render();
     }));
@@ -607,6 +640,7 @@
     if (view.grain) next.grain = view.grain;
     if (view.type) next.chartType = view.type;
     if (view.show) next.showAs = view.show;
+    if (view.big) next.bigValue = view.big;
     if (view.range) { next.range = r.kind; if (r.kind === 'lastN') next.rangeN = r.n; if (r.kind === 'custom') { next.rangeFrom = isoDay(r.from); next.rangeTo = isoDay(r.to); } }
     if (aggOfId && view.aggs && view.aggs[aggOfId]) next.kpis = { ...cfg.kpis, [aggOfId]: { ...(cfg.kpis[aggOfId] || {}), agg: view.aggs[aggOfId] } };
     try {

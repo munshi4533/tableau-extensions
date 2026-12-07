@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.2.0" />
+  <meta name="ext-version" content="1.3.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Explorer</title>
-  <link rel="stylesheet" href="./format.css?v=1.2.0" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.2.0"></script>
-  <script src="./format.js?v=1.2.0" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.3.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.3.0"></script>
+  <script src="./format.js?v=1.3.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -68,6 +68,8 @@
             <label class="fx-field">Week starts on <select name="weekStart"><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></label>
           </div>
           <p class="fx-hint" id="dateHint"></p>
+          <div class="fx-grid"><label class="fx-field">Big number shows <select name="bigValue"><option value="latest">The latest period (day / week / month …)</option><option value="range">The whole date range (total, average … by the roll-up)</option></select></label></div>
+          <p class="fx-hint">"Whole range" with Month to date = the total from the 1st until today (Sum), the average (Average) or the latest balance (Last); compared with the same number of days before. The list and the tiles follow it.</p>
           <label class="fx-check"><input type="checkbox" name="skipPartial" /> Leave out a period that is not complete yet <small>(e.g. this month after 2 days)</small></label>
           <label class="fx-check"><input type="checkbox" name="showLabels" /> Values on the bars / points</label>
           <label class="fx-check"><input type="checkbox" name="showStats" /> Quick stats (average, best, change over the range)</label>
@@ -107,6 +109,7 @@
           <div class="chips sp" id="grainList"></div>
           <label class="fx-check"><input type="checkbox" name="btnType" /> Bar / Line / Area</label>
           <label class="fx-check"><input type="checkbox" name="btnShow" /> Value / Growth % / % vs first</label>
+          <label class="fx-check"><input type="checkbox" name="btnBig" /> Latest / Total switch next to the big number</label>
           <label class="fx-check"><input type="checkbox" name="btnAgg" /> Roll-up (Sum / Average / Last …) for the KPI shown</label>
           <p class="fx-hint">A viewer's choices stay while they use the dashboard; the settings here are where everyone starts.</p>
         </section>

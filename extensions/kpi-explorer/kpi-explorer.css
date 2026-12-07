@@ -137,3 +137,6 @@ body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; di
 .kx-pop-sec.cal .kx-pop-go { grid-column: 1 / -1; justify-self: end; }
 .kx-pop-go { font: inherit; margin-left: auto; border: 1px solid #2a78d6; background: #2a78d6; color: #fff; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 .kx-pop-note { margin-top: 8px; font-size: 10.5px; color: var(--ink-3); }
+
+.kx-bigseg { align-self: center; }
+.kx-bigseg button { font-size: 10.5px; padding: 2px 8px; }
