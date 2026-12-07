@@ -4,7 +4,7 @@ How a campaign performed, with one setting: the **campaign start date**.
 
 - **After** = from the start to the latest date in the data.
 - **Before** = all the data before the start (default), or the same number of days as After, or the last 30 / 90 / 180 / 365 days; set in Format and changeable on the chart next to the campaign date. Averages are per day / week / month, so long and short windows compare fairly.
-- Numbers: **Before** and **After** average per day / week / month, the **Change**, and **Now vs just before** (the last 14 days against the 14 days just before the start: how far the customers have come back, useful when they were declining before the campaign).
+- Numbers: **Before** and **After** average per day (with the totals), the **Change**, and **Now vs just before** (the last 14 days against the 14 days just before the start: how far the customers have come back, useful when they were declining before the campaign).
 - Chart: **bars or line**, by **day / week / month**; grey before, blue after, the orange campaign line, the before and after average lines. Values on the key points (first, highest, lowest, last). Lighter bars = a period not complete yet, or split by the start.
 
 ## Set up
@@ -17,5 +17,6 @@ How a campaign performed, with one setting: the **campaign start date**.
 Distinct counts (`COUNTD(Customer ID)`) can't be added into weeks or months: they are shown by day only.
 
 ## Version history
+- **1.1.1**: Fixed: the after average in Week / Month view was a projection (a few days × 30). Now the numbers are averages per day (with the totals), and the average lines in Week / Month are the average of the complete weeks / months on each side. Today (not complete yet) is left out of the averages (Format → Campaign).
 - **1.1.0**: Before = all the data before the start by default (was: the same number of days as After); choose same length or the last 30 / 90 / 180 / 365 days in Format or on the chart.
 - **1.0.0**: First version.

@@ -1,7 +1,7 @@
 {
   "name": "Campaign Impact",
   "manifestName": "CampaignImpact",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "How a campaign performed: one setting, the campaign start date. After = from the start to the latest date, Before = all the data before it (or the same length, or the last 30 / 90 / 180 / 365 days). Bars or line by day, week or month, before and after averages, the change, and now (last 14 days) vs just before the start.",
   "entry": "index.html",
   "icon": "icon.png",

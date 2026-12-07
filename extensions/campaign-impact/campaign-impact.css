@@ -21,7 +21,8 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
 .ci-camp small { color: var(--ink-3); }
 .ci-camp input, .ci-camp select { font: inherit; font-size: 11.5px; border: 0; background: #fff; border-radius: 6px; padding: 1px 4px; color: var(--ink-1); }
 
-.ci-kpis { display: grid; grid-template-columns: repeat(var(--kpi-n, 4), minmax(0, 1fr)); flex: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ci-kpis { display: flex; flex-wrap: wrap; flex: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ci-kpis > div { flex: 1 1 200px; }
 .ci-kpis:empty { display: none; }
 .ci-kpis > div { padding: 8px 16px; border-left: 1px solid var(--line); min-width: 0; }
 .ci-kpis > div:first-child { border-left: 0; padding-left: 0; }
@@ -29,7 +30,6 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
 .ci-kpis b { display: block; font-size: var(--big-size); font-weight: var(--big-weight); letter-spacing: -.015em; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ci-kpis small { display: block; font-size: 10.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ci-kpis .up { color: var(--up); } .ci-kpis .down { color: var(--down); }
-.ci-kpis.two { --kpi-n: 2; } .ci-kpis.two > div:nth-child(3) { border-left: 0; padding-left: 0; }
 
 .ci-legend { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 11px; color: var(--ink-2); flex: none; }
 .ci-legend:empty { display: none; }

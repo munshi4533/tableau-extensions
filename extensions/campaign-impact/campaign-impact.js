@@ -21,6 +21,7 @@
     startParam: '', // or: the name of a Tableau date parameter that holds the start
     beforeMode: 'all', // all (all the data before the start) | same (as many days as After) | 30 | 90 | 180 | 365 (days)
     btnBefore: true,
+    skipToday: true, // today's date is not complete yet: leave it out of the averages
     nowDays: 14, showChange: true, showNow: true, showLegend: true,
     chartType: 'bar', grain: 'week', weekStart: 0, grains: ['day', 'week', 'month'],
     btnGrain: true, btnType: true, btnMeasure: true,
@@ -208,9 +209,12 @@
 
   // ---------------------------------------------------------------- the numbers
   function sumBetween (j, from, to) { let s = 0; model.days.forEach((d) => { if (d.t >= from && d.t <= to) s += d.v[j]; }); return s; }
+  function todayUTC () { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+  // the last complete day: today (still loading) is left out of the averages
+  const lastFull = () => (cfg.skipToday && model.hi >= todayUTC() && model.native === 'day' ? model.hi - DAY : model.hi);
   function compute (m, S) {
-    const j = model.measures.indexOf(m); const hi = model.hi; const lo = model.lo;
-    const out = { S };
+    const j = model.measures.indexOf(m); const hi = lastFull(); const lo = model.lo;
+    const out = { S, todayOut: hi < model.hi };
     if (S > hi) { out.notYet = true; return out; }
     const afterDays = Math.round((hi - S) / DAY) + 1;
     const mode = String(view.before || cfg.beforeMode || 'all');
@@ -238,7 +242,7 @@
     list.forEach((p) => {
       const e = periodEnd(p.t, g);
       p.zone = e < C.S ? 'before' : p.t >= C.S ? 'after' : 'mixed';
-      p.partial = e > model.hi || p.t < from || p.zone === 'mixed';
+      p.partial = e > lastFull() || p.t < from || p.zone === 'mixed';
       p.label = g === 'month' ? `${MON[new Date(p.t).getUTCMonth()]} ${String(new Date(p.t).getUTCFullYear()).slice(2)}` : fmtD(p.t);
       p.full = g === 'month' ? p.label : g === 'week' ? 'Week of ' + fmtDY(p.t) : fmtDY(p.t);
     });
@@ -263,15 +267,17 @@
     chrome(m, S);
     if (S === null) return showEmpty(cfg.startParam ? `The parameter <b>${esc(cfg.startParam)}</b> has no date.` : '<b>Set the campaign start date</b><br><span style="color:var(--ink-3)">Format Extension → Campaign (or pick a Tableau date parameter).</span>');
     const C = compute(m, S);
-    if (C.notYet) return showEmpty(`The campaign starts on <b>${esc(fmtDY(S))}</b>, after the latest date in the data (${esc(fmtDY(model.hi))}).`);
+    if (C.notYet) return showEmpty(S <= model.hi ? `The campaign started today (<b>${esc(fmtDY(S))}</b>): there is no complete day after it yet.` : `The campaign starts on <b>${esc(fmtDY(S))}</b>, after the latest date in the data (${esc(fmtDY(model.hi))}).`);
     const g = currentGrain(m);
     CUR = { m, g, C };
     drawKpis(m, g, C);
     P = periods(m, g, C);
     const notes = [];
+    if (C.todayOut) notes.push(`${fmtD(model.hi)} (today) is not complete yet: left out of the averages.`);
     if (!C.before) notes.push('No data before the campaign start: nothing to compare with.');
     else if (C.before.short) notes.push(`Before covers only ${C.before.days} days (the data starts ${fmtDY(model.lo)}); it is compared per day, so the numbers stay fair.`);
     if (m.distinct && GRAINS.indexOf(model.native) === 0) notes.push(`${mName(m)} is a distinct count: shown by day only (it can't be added into weeks or months).`);
+    if (g !== 'day' && !P.some((p) => p.zone === 'after' && !p.partial)) notes.push(`No complete ${g} after the start yet: the after average line shows once one is complete (see Day).`);
     $('note').textContent = notes.join(' ');
     // legend (before the chart measures its height)
     if (cfg.showLegend) {
@@ -323,14 +329,14 @@
   const signedPct = (g) => (g === null || !Number.isFinite(g) ? '–' : `${g >= 0 ? '▲' : '▼'} ${Math.abs(g * 100).toFixed(1)}%`);
   const cls = (g) => (g === null || !Number.isFinite(g) ? '' : g >= 0 ? 'up' : 'down');
   function drawKpis (m, g, C) {
-    const k = PER[g]; const per = g; const u = m.unit;
+    const u = m.unit;
     const cells = [];
-    cells.push(`<div><span>Before · average per ${per}</span><b>${C.before ? esc(fmtNum(C.before.perDay * k, u)) : '–'}</b><small>${C.before ? `${esc(fmtD(C.before.from))} – ${esc(fmtD(C.before.to))} (${C.before.days} days)` : 'no data before the start'}</small></div>`);
-    cells.push(`<div><span>After · average per ${per}</span><b>${esc(fmtNum(C.after.perDay * k, u))}</b><small>${esc(fmtD(C.after.from))} – ${esc(fmtD(C.after.to))} (${C.after.days} days)</small></div>`);
+    // averages per day: real numbers at any Day / Week / Month (a "per month" from a few days would be a projection)
+    cells.push(`<div><span>Before · average per day</span><b>${C.before ? esc(fmtNum(C.before.perDay, u)) : '–'}</b><small>${C.before ? `${esc(fmtD(C.before.from))} – ${esc(fmtD(C.before.to))} · ${C.before.days} days · total ${esc(fmtNum(C.before.total, u))}` : 'no data before the start'}</small></div>`);
+    cells.push(`<div><span>After · average per day</span><b>${esc(fmtNum(C.after.perDay, u))}</b><small>${esc(fmtD(C.after.from))} – ${esc(fmtD(C.after.to))} · ${C.after.days} day${C.after.days === 1 ? '' : 's'} · total ${esc(fmtNum(C.after.total, u))}</small></div>`);
     if (cfg.showChange) cells.push(`<div><span>Change</span><b class="${cls(C.change)}">${signedPct(C.change)}</b><small>after vs before</small></div>`);
     if (cfg.showNow) cells.push(`<div><span>Now vs just before</span><b class="${cls(C.nowChange)}">${signedPct(C.nowChange)}</b><small>last ${C.nowN} days vs the ${C.nowN} days before the start</small></div>`);
     const box = $('kpis'); box.innerHTML = cells.join('');
-    box.style.setProperty('--kpi-n', document.body.clientWidth < 520 ? 2 : cells.length);
   }
 
   // ---------------------------------------------------------------- the chart
@@ -350,8 +356,10 @@
   function lighten (hex, t) { const c = String(hex).replace('#', ''); if (c.length < 6) return hex; const ch = (k) => Math.round(parseInt(c.slice(k, k + 2), 16) + (255 - parseInt(c.slice(k, k + 2), 16)) * t).toString(16).padStart(2, '0'); return '#' + ch(0) + ch(2) + ch(4); }
   function draw (box, W, H, m, g, C) {
     const u = m.unit; const ax = +cfg.axisSize || 11; const n = P.length; const type = vType();
-    const k = PER[g]; const bAvg = C.before ? C.before.perDay * k : null; const aAvg = C.after.perDay * k;
-    const hiV = Math.max(...P.map((p) => p.v), bAvg || 0, aAvg) * 1.1;
+    const fullAvg = (zone) => { const v = P.filter((p) => p.zone === zone && !p.partial).map((p) => p.v); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    const bAvg = g === 'day' ? (C.before ? C.before.perDay : null) : fullAvg('before');
+    const aAvg = g === 'day' ? C.after.perDay : fullAvg('after');
+    const hiV = Math.max(...P.map((p) => p.v), bAvg || 0, aAvg || 0) * 1.1;
     const ticks = niceTicks(0, hiV, Math.max(2, Math.min(5, Math.floor(H / 55))));
     const tStep = ticks[1] - ticks[0]; const yMax = ticks[ticks.length - 1];
     const fmtY = (v) => axisNum(v, tStep, u);
@@ -396,9 +404,9 @@
     const xCamp = ciP < 0 ? W - R : L + step * ciP + step * Math.min(1, Math.max(0, (C.S - P[ciP].t) / ((periodEnd(P[ciP].t, g) - P[ciP].t) + DAY)));
     if (cfg.showAvgLines) {
       if (bAvg !== null) { el('line', { x1: L, x2: xCamp, y1: y(bAvg), y2: y(bAvg), stroke: '#565a63', 'stroke-dasharray': '5 4', 'pointer-events': 'none' }, svg); const t = 'before avg ' + compactNum(bAvg, u); if (xCamp - L > tw(t, 11) + 8) el('text', { x: L + 4, y: y(bAvg) - 6, 'font-size': 11, fill: '#565a63', 'pointer-events': 'none' }, svg, t); }
-      el('line', { x1: xCamp, x2: W - R, y1: y(aAvg), y2: y(aAvg), stroke: cfg.upColor, 'stroke-width': 2, 'pointer-events': 'none' }, svg);
+      if (aAvg !== null) el('line', { x1: xCamp, x2: W - R, y1: y(aAvg), y2: y(aAvg), stroke: cfg.upColor, 'stroke-width': 2, 'pointer-events': 'none' }, svg);
       const t2 = 'after avg ' + compactNum(aAvg, u) + (C.change !== null ? ' · ' + signedPct(C.change) : '');
-      if (W - R - xCamp > tw(t2, 11, 700) + 8) el('text', { x: W - R - 4, y: y(aAvg) - 7, 'text-anchor': 'end', 'font-size': 11, 'font-weight': 700, fill: cfg.upColor, 'pointer-events': 'none' }, svg, t2);
+      if (aAvg !== null && W - R - xCamp > tw(t2, 11, 700) + 8) el('text', { x: W - R - 4, y: y(aAvg) - 7, 'text-anchor': 'end', 'font-size': 11, 'font-weight': 700, fill: cfg.upColor, 'pointer-events': 'none' }, svg, t2);
     }
     el('line', { x1: xCamp, x2: xCamp, y1: T - 6, y2: T + ih, stroke: cfg.campColor, 'stroke-width': 2, 'pointer-events': 'none' }, svg);
     const ct = 'Campaign ' + fmtD(C.S); const cw = tw(ct, 11, 700);
@@ -421,7 +429,7 @@
     return d;
   }
   function showTip (e, i, m, bAvg) {
-    const p = P[i]; const g = bAvg ? p.v / bAvg - 1 : null;
+    const p = P[i]; const g = bAvg ? p.v / bAvg - 1 : null; // bAvg: the before line of this view
     let html = `<div class="ci-tt-head">${esc(p.full)}</div><div class="ci-tt-row"><span>${esc(mName(m))}</span><b>${esc(fmtNum(p.v, m.unit))}</b></div>`;
     if (g !== null && !p.partial) html += `<div class="ci-tt-row"><span>vs before average</span><b>${signedPct(g)}</b></div>`;
     html += `<div class="ci-tt-row"><span>${p.zone === 'mixed' ? 'Before and after the start' : p.zone === 'after' ? 'After the start' : 'Before the start'}</span><b>${p.partial && p.zone !== 'mixed' ? 'not complete' : ''}</b></div>`;
