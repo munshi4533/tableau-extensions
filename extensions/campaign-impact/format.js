@@ -62,7 +62,7 @@
     }
   }
   function refresh () {
-    $('radiusVal').textContent = (+cfg.cornerRadius >= 30 ? 'fully round' : (+cfg.cornerRadius || 0) + ' px');
+    BarStyle.syncFormat(cfg);
     $('bgColorField').hidden = cfg.background !== 'custom';
     $('campaignStart').disabled = !!cfg.startParam;
   }

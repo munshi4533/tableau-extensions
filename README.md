@@ -39,6 +39,7 @@ tableau-extensions/                 ← repo root = GitHub Pages site root
 │           └── *-preview.html        browser previews                         (generated)
 ├── shared/
 │   ├── lib/                        d3 + Tableau Extensions API (shared by all extensions)
+│   ├── bar-style.js                standard bar rounding (top / both / none + radius)
 │   └── dev/mock-tableau.js         fake Tableau API used by the previews
 ├── templates/viz-extension/        starter used for new extensions
 └── tools/
@@ -74,6 +75,17 @@ This copies `templates/viz-extension` (a working bar-list example) into `extensi
 1. Define the shelves in `extensions/kpi-card/extension.json` (max **4**; Tableau adds Tooltip and Detail itself; `build.py` checks this).
 2. Write the chart in `main.js`; add sample data in `dev/scenarios.js`.
 3. `python3 tools/build.py` → test with the preview and `manifests/localhost/KpiCard.trex`.
+
+## Standard options (every extension that draws bars)
+
+Every new extension starts with these, so all charts look and behave the same:
+
+- **Bar rounding**: `shared/bar-style.js`, with three settings in the extension's DEFAULTS:
+  `roundWhere` (`top` | `both` | `none`), `cornerRadius` (0 to 30 px, 30 = fully round) and `barWidth` (%).
+  Draw bars with `BarStyle.path(x, y, w, h, cfg, { negative, horizontal })`.
+  In Format → Bars, add the "Round" select and the "Corner radius" slider (`BarStyle.FORMAT_FIELDS` has the HTML) and call `BarStyle.syncFormat(cfg)` after each change.
+
+The template in `templates/viz-extension` already loads `bar-style.js`.
 
 ## Publish on GitHub Pages
 

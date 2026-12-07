@@ -27,7 +27,8 @@
     btnGrain: true, btnType: true, btnMeasure: true,
     startMeasure: '', names: {},
     beforeColor: '#a9b0bd', afterColor: '#3156d3', campColor: '#e0782f', upColor: '#14804a', downColor: '#c8372d',
-    cornerRadius: 5, barWidth: 66, lineSmooth: true, labelMode: 'key', gridlines: true, showYAxis: true, showAvgLines: true,
+    // bar rounding: the shared standard (shared/bar-style.js)
+    roundWhere: 'top', cornerRadius: 5, barWidth: 66, lineSmooth: true, labelMode: 'key', gridlines: true, showYAxis: true, showAvgLines: true,
     fontFamily: 'system', titleSize: 15, bigSize: 30, bigWeight: '300', axisSize: 11,
     background: 'transparent', bgColor: '#ffffff'
   };
@@ -379,10 +380,9 @@
     const lab = (i, yy) => { if (keyIdx && !keyIdx.has(i)) return; const t = compactNum(P[i].v, u); if (tw(t, 11, 600) > step * (type === 'line' ? 2.2 : 1.05)) return; el('text', { x: cx(i), y: yy - 6, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: '#101114', class: 'ci-lab', 'pointer-events': 'none' }, svg, t); };
     if (type === 'bar') {
       const bw = Math.max(1, step * Math.min(0.92, Math.max(0.2, (+cfg.barWidth || 66) / 100)));
-      const rad = Math.min(+cfg.cornerRadius >= 30 ? Infinity : (+cfg.cornerRadius || 0), bw / 2);
       P.forEach((p, i) => {
-        const x0 = cx(i) - bw / 2; const top = y(p.v); const h = Math.max(0.5, y(0) - top); const r = Math.min(rad, h);
-        const node = el('path', { d: `M${x0},${y(0)} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x0 + bw - r} Q${x0 + bw},${top} ${x0 + bw},${top + r} V${y(0)} Z`, fill: colOf(p), class: 'ci-mark' }, svg);
+        const x0 = cx(i) - bw / 2; const top = y(Math.max(0, p.v)); const h = Math.max(0.5, y(Math.min(0, p.v)) - top);
+        const node = el('path', { d: BarStyle.path(x0, top, bw, h, cfg, { negative: p.v < 0 }), fill: colOf(p), class: 'ci-mark' }, svg);
         pick(node, p); hover(node, i);
         lab(i, top);
       });

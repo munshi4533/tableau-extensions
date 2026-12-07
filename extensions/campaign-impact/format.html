@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.1.1" />
+  <meta name="ext-version" content="1.2.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Campaign Impact</title>
-  <link rel="stylesheet" href="./format.css?v=1.1.1" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.1.1"></script>
-  <script src="./format.js?v=1.1.1" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.2.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.2.0"></script>
+  <script src="../../shared/bar-style.js?v=1.2.0"></script>
+  <script src="./format.js?v=1.2.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -66,7 +67,8 @@
         <section>
           <h2>Bars and lines</h2>
           <div class="fx-grid">
-            <label class="fx-field">Corner radius: <b id="radiusVal"></b><input type="range" name="cornerRadius" min="0" max="30" step="1" /></label>
+            <label class="fx-field">Round <select name="roundWhere"><option value="top">The top of each bar</option><option value="both">Both ends of each bar</option><option value="none">Nothing (square)</option></select></label>
+            <label class="fx-field" id="radiusField">Corner radius: <b id="radiusVal"></b><input type="range" name="cornerRadius" min="0" max="30" step="1" /></label>
             <label class="fx-field">Bar width (%) <select name="barWidth"><option>40</option><option>50</option><option>60</option><option>66</option><option>72</option><option>80</option><option>90</option></select></label>
             <label class="fx-field">Values <select name="labelMode"><option value="key">Key points (first, highest, lowest, last)</option><option value="all">Every bar / point</option><option value="none">None</option></select></label>
           </div>

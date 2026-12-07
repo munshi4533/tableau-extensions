@@ -2,6 +2,8 @@
  * 1. Reads the fields on your custom shelves (extension.json "encodings")
  * 2. Reads the sheet's summary data
  * 3. Draws a simple bar list with d3. Replace render() with your own chart.
+ * Standard options every extension keeps (see the repo README → Standard options):
+ *   bars: BarStyle (roundWhere top/both/none, cornerRadius, barWidth) in DEFAULTS and in Format → Bars.
  */
 /* global d3, tableau */
 'use strict';
@@ -10,6 +12,8 @@
   let worksheet;
   let rows = [];
   let enc = {};
+  // standard bar options for every extension (shared/bar-style.js): rounding top / both / none + corner radius
+  const cfg = Object.assign({}, BarStyle.DEFAULTS);
 
   async function init () {
     await tableau.extensions.initializeAsync();
@@ -64,7 +68,7 @@
     const svg = d3.select(chart).append('svg').attr('width', W).attr('height', H);
     const g = svg.selectAll('g').data(data).join('g').attr('transform', (d) => `translate(0,${y(d.label)})`);
     g.append('text').attr('class', 'bar-label').attr('x', labelW - 8).attr('y', y.bandwidth() / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text((d) => d.label);
-    g.append('rect').attr('x', labelW).attr('height', y.bandwidth()).attr('width', (d) => Math.max(1, x(d.value))).attr('rx', 3).attr('fill', '#2a78d6');
+    g.append('path').attr('d', (d) => BarStyle.path(labelW, 0, Math.max(1, x(d.value)), y.bandwidth(), cfg, { horizontal: true })).attr('fill', '#2a78d6');
     g.append('text').attr('class', 'bar-value').attr('x', (d) => labelW + x(d.value) + 6).attr('y', y.bandwidth() / 2).attr('dy', '0.32em').text((d) => d.text);
   }
 
