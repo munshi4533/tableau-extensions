@@ -19,7 +19,8 @@
     eyebrow: 'Campaign', title: '', showTitle: true,
     campaignStart: '', // yyyy-mm-dd
     startParam: '', // or: the name of a Tableau date parameter that holds the start
-    beforeMode: 'all', // all (all the data before the start) | same (as many days as After) | 30 | 90 | 180 | 365 (days)
+    beforeMode: 'all', // all (all the data before the start) | same (as many days as After) | 30 | 90 | 180 | 270 | 365 (days)
+    splitAtStart: true, // Week / Month: the week or month the campaign starts in is split into a before bar and an after bar
     btnBefore: true,
     skipToday: true, // today's date is not complete yet: leave it out of the averages
     nowDays: 14, showChange: true, showNow: true, showLegend: true,
@@ -234,18 +235,31 @@
   function periods (m, g, C) {
     const j = model.measures.indexOf(m);
     const from = C.before ? C.before.from : C.S; const map = new Map();
+    const split = cfg.splitAtStart && g !== 'day' && periodStart(C.S, g) < C.S;
     model.days.forEach((d, i) => {
       if (d.t < periodStart(from, g)) return;
-      const k = periodStart(d.t, g); if (!map.has(k)) map.set(k, { t: k, v: 0, idx: [] });
+      let k = periodStart(d.t, g);
+      // the period the campaign starts in: its days from the start on become their own (after) bar
+      if (split && k < C.S && d.t >= C.S) k = C.S;
+      if (!map.has(k)) map.set(k, { t: k, v: 0, idx: [] });
       const p = map.get(k); p.v += d.v[j]; p.idx.push(i);
     });
     const list = [...map.values()].sort((a, b) => a.t - b.t);
     list.forEach((p) => {
-      const e = periodEnd(p.t, g);
+      const cut = split && periodStart(p.t, g) === periodStart(C.S, g); // one of the two halves of the split period
+      const e = cut && p.t < C.S ? C.S - DAY : periodEnd(p.t, g);
+      p.e = e; p.split = cut;
       p.zone = e < C.S ? 'before' : p.t >= C.S ? 'after' : 'mixed';
-      p.partial = e > lastFull() || p.t < from || p.zone === 'mixed';
-      p.label = g === 'month' ? `${MON[new Date(p.t).getUTCMonth()]} ${String(new Date(p.t).getUTCFullYear()).slice(2)}` : fmtD(p.t);
-      p.full = g === 'month' ? p.label : g === 'week' ? 'Week of ' + fmtDY(p.t) : fmtDY(p.t);
+      p.partial = e > lastFull() || p.t < from || p.zone === 'mixed' || cut;
+      const lastDay = Math.min(e, model.hi);
+      if (cut) {
+        // e.g. "1–2 Dec" (before the start) and "3–7 Dec" (from the start)
+        p.label = p.t === lastDay ? fmtD(p.t) : `${new Date(p.t).getUTCDate()}–${fmtD(lastDay)}`;
+        p.full = `${fmtDY(p.t)} – ${fmtDY(lastDay)} (${g === 'month' ? MON[new Date(p.t).getUTCMonth()] : 'week of ' + fmtD(periodStart(p.t, g))}, ${p.t < C.S ? 'before' : 'from'} the start)`;
+      } else {
+        p.label = g === 'month' ? `${MON[new Date(p.t).getUTCMonth()]} ${String(new Date(p.t).getUTCFullYear()).slice(2)}` : fmtD(p.t);
+        p.full = g === 'month' ? p.label : g === 'week' ? 'Week of ' + fmtDY(p.t) : fmtDY(p.t);
+      }
     });
     return list;
   }
@@ -304,7 +318,7 @@
     if (S !== null && S !== undefined) {
       const edit = authoring() && !cfg.startParam;
       const bm = String(view.before || cfg.beforeMode || 'all');
-      const opts = [['all', 'all data before'], ['same', 'same length as after'], ['30', 'last 30 days'], ['90', 'last 90 days'], ['180', 'last 6 months'], ['365', 'last 12 months']];
+      const opts = [['all', 'all data before'], ['same', 'same length as after'], ['30', 'last 30 days'], ['90', 'last 90 days'], ['180', 'last 6 months'], ['270', 'last 9 months'], ['365', 'last 12 months']];
       html += `<span class="ci-camp" title="${cfg.startParam ? 'From the parameter ' + esc(cfg.startParam) : 'Set in Format Extension'}"><i></i>Campaign ${edit ? `<input type="date" id="campIn" value="${isoDay(S)}">` : esc(fmtDY(S))}${cfg.btnBefore ? `<small>vs</small><select id="beforeSel" title="Before = ">${opts.map(([v, t]) => `<option value="${v}" ${v === bm ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}</span>`;
     }
     if (cfg.btnMeasure && model.measures.length > 1) html += `<span class="ci-seg" data-ctl="measure">${model.measures.map((x) => `<button type="button" data-v="${esc(x.id)}" class="${x === m ? 'on' : ''}">${esc(mName(x))}</button>`).join('')}</span>`;
@@ -400,8 +414,8 @@
       P.forEach((p, i) => { lab(i, pts[i][1] - 4); const hit = el('rect', { x: cx(i) - step / 2, y: T, width: step, height: ih, fill: 'transparent', class: 'ci-hit' }, svg); pick(hit, p); hover(hit, i); });
     }
     // the campaign line, at its day within the period
-    const ciP = P.findIndex((p) => periodEnd(p.t, g) >= C.S);
-    const xCamp = ciP < 0 ? W - R : L + step * ciP + step * Math.min(1, Math.max(0, (C.S - P[ciP].t) / ((periodEnd(P[ciP].t, g) - P[ciP].t) + DAY)));
+    const ciP = P.findIndex((p) => p.e >= C.S);
+    const xCamp = ciP < 0 ? W - R : L + step * ciP + step * Math.min(1, Math.max(0, (C.S - P[ciP].t) / ((P[ciP].e - P[ciP].t) + DAY)));
     if (cfg.showAvgLines) {
       if (bAvg !== null) { el('line', { x1: L, x2: xCamp, y1: y(bAvg), y2: y(bAvg), stroke: '#565a63', 'stroke-dasharray': '5 4', 'pointer-events': 'none' }, svg); const t = 'before avg ' + compactNum(bAvg, u); if (xCamp - L > tw(t, 11) + 8) el('text', { x: L + 4, y: y(bAvg) - 6, 'font-size': 11, fill: '#565a63', 'pointer-events': 'none' }, svg, t); }
       if (aAvg !== null) el('line', { x1: xCamp, x2: W - R, y1: y(aAvg), y2: y(aAvg), stroke: cfg.upColor, 'stroke-width': 2, 'pointer-events': 'none' }, svg);
@@ -432,7 +446,7 @@
     const p = P[i]; const g = bAvg ? p.v / bAvg - 1 : null; // bAvg: the before line of this view
     let html = `<div class="ci-tt-head">${esc(p.full)}</div><div class="ci-tt-row"><span>${esc(mName(m))}</span><b>${esc(fmtNum(p.v, m.unit))}</b></div>`;
     if (g !== null && !p.partial) html += `<div class="ci-tt-row"><span>vs before average</span><b>${signedPct(g)}</b></div>`;
-    html += `<div class="ci-tt-row"><span>${p.zone === 'mixed' ? 'Before and after the start' : p.zone === 'after' ? 'After the start' : 'Before the start'}</span><b>${p.partial && p.zone !== 'mixed' ? 'not complete' : ''}</b></div>`;
+    html += `<div class="ci-tt-row"><span>${p.zone === 'mixed' ? 'Before and after the start' : p.zone === 'after' ? 'After the start' : 'Before the start'}</span><b>${p.split ? 'part of the ' + (CUR.g === 'month' ? 'month' : 'week') : p.partial && p.zone !== 'mixed' ? 'not complete' : ''}</b></div>`;
     const tt = $('tooltip'); tt.innerHTML = html; tt.hidden = false;
     const r = tt.getBoundingClientRect(); let x = e.clientX + 14; let yy = e.clientY + 14;
     if (x + r.width > innerWidth - 4) x = e.clientX - r.width - 14;

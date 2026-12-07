@@ -17,6 +17,7 @@ How a campaign performed, with one setting: the **campaign start date**.
 Distinct counts (`COUNTD(Customer ID)`) can't be added into weeks or months: they are shown by day only.
 
 ## Version history
+- **1.3.0**: "Last 9 months" for Before. In Week / Month view the week or month the campaign starts in is split into two bars (e.g. 1–2 Dec before, 3–7 Dec after), so the campaign line sits between them (Format → Chart, on by default). Short bars rounded at both ends keep a clean shape.
 - **1.2.0**: Bar rounding like the other extensions: round the top of each bar, both ends, or nothing (square), plus the corner radius (Format → Chart → Bars and lines).
 - **1.1.1**: Fixed: the after average in Week / Month view was a projection (a few days × 30). Now the numbers are averages per day (with the totals), and the average lines in Week / Month are the average of the complete weeks / months on each side. Today (not complete yet) is left out of the averages (Format → Campaign).
 - **1.1.0**: Before = all the data before the start by default (was: the same number of days as After); choose same length or the last 30 / 90 / 180 / 365 days in Format or on the chart.

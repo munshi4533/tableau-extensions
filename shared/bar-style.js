@@ -20,6 +20,8 @@
     w = Math.max(0, w); h = Math.max(0, h);
     const lim = horizontal ? Math.min(h / 2, w) : Math.min(w / 2, h);
     a = Math.max(0, Math.min(a, lim)); b = Math.max(0, Math.min(b, lim));
+    // a short bar rounded at both ends: the two ends share its length
+    const len = horizontal ? w : h; if (a + b > len) { const k = len / (a + b); a *= k; b *= k; }
     if (horizontal) { // a = right end, b = left end
       return `M${x + b},${y} H${x + w - a} Q${x + w},${y} ${x + w},${y + a} V${y + h - a} Q${x + w},${y + h} ${x + w - a},${y + h} H${x + b} Q${x},${y + h} ${x},${y + h - b} V${y + b} Q${x},${y} ${x + b},${y} Z`;
     }

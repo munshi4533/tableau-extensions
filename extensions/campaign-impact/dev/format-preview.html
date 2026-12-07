@@ -4,13 +4,13 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.2.0" />
+  <meta name="ext-version" content="1.3.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Campaign Impact (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.2.0" />
+  <link rel="stylesheet" href="./format.css?v=1.3.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="../../shared/bar-style.js?v=1.2.0"></script>
-  <script src="./format.js?v=1.2.0" defer></script>
+  <script src="../../shared/bar-style.js?v=1.3.0"></script>
+  <script src="./format.js?v=1.3.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -32,7 +32,7 @@
             <label class="fx-field">Or take it from a parameter <select name="startParam" id="startParam"></select></label>
           </div>
           <p class="fx-hint" id="dataHint"></p>
-          <div class="fx-grid"><label class="fx-field">Before = <select name="beforeMode"><option value="all">All the data before the start</option><option value="same">The same number of days as After</option><option value="30">The last 30 days before</option><option value="90">The last 90 days before</option><option value="180">The last 6 months before</option><option value="365">The last 12 months before</option></select></label></div>
+          <div class="fx-grid"><label class="fx-field">Before = <select name="beforeMode"><option value="all">All the data before the start</option><option value="same">The same number of days as After</option><option value="30">The last 30 days before</option><option value="90">The last 90 days before</option><option value="180">The last 6 months before</option><option value="270">The last 9 months before</option><option value="365">The last 12 months before</option></select></label></div>
           <label class="fx-check"><input type="checkbox" name="btnBefore" /> Viewers can change it on the chart (next to the campaign date)</label>
           <p class="fx-hint"><b>After</b> = from the start to the latest date. Averages are per day / week / month, so a long Before and a short After still compare fairly. Tip: while editing the dashboard you can also change the date right on the chart.</p>
         </section>
@@ -76,6 +76,7 @@
           </div>
           <label class="fx-check"><input type="checkbox" name="lineSmooth" /> Smooth line</label>
           <label class="fx-check"><input type="checkbox" name="showAvgLines" /> Before and after average lines</label>
+          <label class="fx-check"><input type="checkbox" name="splitAtStart" /> Week / Month: split the week or month the campaign starts in (before bar + after bar)</label>
           <label class="fx-check"><input type="checkbox" name="gridlines" /> Gridlines</label>
           <label class="fx-check"><input type="checkbox" name="showYAxis" /> Value axis</label>
           <label class="fx-check"><input type="checkbox" name="showLegend" /> Legend</label>
