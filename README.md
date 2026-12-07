@@ -14,6 +14,7 @@ One GitHub repository, many Tableau **Viz Extensions** (Tableau 2024.2+ on Deskt
 | Time Chart | `extensions/time-chart/` | `manifests/TimeChart.trex` |
 | KPI Explorer | `extensions/kpi-explorer/` | `manifests/KPIExplorer.trex` |
 | Balance Chart | `extensions/balance-chart/` | `manifests/BalanceChart.trex` |
+| Campaign Impact | `extensions/campaign-impact/` | `manifests/CampaignImpact.trex` |
 
 (The live list is on the landing page: `https://<github-user>.github.io/tableau-extensions/`.)
 

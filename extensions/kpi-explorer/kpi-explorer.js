@@ -27,6 +27,8 @@
     range: 'last12m', rangeN: 30, rangeAnchor: 'data', rangeFrom: '', rangeTo: '',
     skipPartial: true, // leave out a period that is not complete yet (first / last)
     showStats: true, showLabels: true, allowCompare: true, showDesc: true,
+    look: 'premium', // premium (light hero number, soft buttons, stats strip, gradient chart, dark tooltip) | classic
+    labelMode: 'key', // key (first, peak, last) | all
     listValues: true, // value + growth next to each KPI in the list
     groupsOpen: 'all', // all | picked (only the group of the KPI picked)
     listWidth: 280,
@@ -576,7 +578,7 @@
       const gName = F.g ? GRAIN_NAME[F.g].toLowerCase() : 'period';
       stats = `<div class="kx-stats"><div class="kx-stat"><span>Average per ${esc(gName)}</span><b>${esc(fmtShort(avg, k.unit))}</b></div>
         <div class="kx-stat"><span>${k.down ? 'Best (lowest)' : 'Best (highest)'}</span><b>${esc(fmtShort(vs[bi], k.unit))}</b><small>${esc(F.list[bi].label)}</small></div>
-        <div class="kx-stat"><span>Change over the range</span><b>${chg === null ? '–' : esc(k.unit.pct ? signed(chg * 100, 2) + ' pt' : signed(chg * 100, 1) + '%')}</b><small>since ${esc(F.list[fi].label)}</small></div></div>`;
+        <div class="kx-stat"><span>Change over the range</span><b>${chg === null ? '–' : esc(k.unit.pct ? signed(chg * 100, 2) + ' pt' : signed(chg * 100, 1) + '%')}</b><small>since ${esc(F.list[fi].label)}</small></div><div class="kx-stat roll"><span>Roll-up</span><b>${esc(k.calc ? 'Formula' : AGG_NAME[aggOf(k)])}</b></div></div>`;
     }
     const aggSel = k.calc ? '<span class="kx-meta">Formula</span>' : cfg.btnAgg
       ? `<select class="kx-agg" id="agg" title="How this KPI adds up over a ${esc(F.g ? GRAIN_NAME[F.g].toLowerCase() : 'period')}">${AGGS.filter(([v]) => v !== 'distinct' || k.aggDefault === 'distinct' || aggOf(k) === 'distinct').map(([v, t]) => `<option value="${v}" ${aggOf(k) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`
@@ -808,6 +810,7 @@
         if (cfg.barColorMode === 'last') return i === lastI ? col : lighten(col, 0.6);
         return col;
       };
+      const barKeys = keyIdx(a);
       a.forEach((v, i) => {
         if (v === null || !Number.isFinite(v)) return;
         const x = cx(i) - bw / 2; const top = y(Math.max(0, v)); const bot = y(Math.min(0, v)); const h = Math.max(0.5, bot - top);
@@ -815,7 +818,7 @@
         const fill = barColor(v, i);
         const node = el('path', { d: v >= 0 ? roundRect(x, top, bw, h, end, base) : roundRect(x, top, bw, h, base, end), fill, class: 'kx-mark' }, svg);
         pick(node, P[i]); hover(node, i);
-        if (plan === null || plan === undefined) return;
+        if (plan === null || plan === undefined || (barKeys && !barKeys.has(i))) return;
         const t = fmtShown(v, k, plan); const w = tw(t, lab, lw);
         if (inside && w <= bw - 4 && h >= lab + 8) {
           const ink = cfg.labelColorMode === 'custom' ? cfg.labelColor : inkOn(fill.startsWith('#') ? fill : '#ffffff');
@@ -826,13 +829,18 @@
       const pts = a.map((v, i) => (v === null || !Number.isFinite(v) ? null : [cx(i), y(v)])).filter(Boolean);
       const path = (list) => (cfg.lineSmooth ? smooth(list) : 'M' + list.map((q) => q.join(',')).join(' L'));
       if (pts.length) {
-        if (type === 'area') el('path', { d: path(pts) + ` L${pts[pts.length - 1][0]},${y(Math.max(yMin, 0))} L${pts[0][0]},${y(Math.max(yMin, 0))} Z`, fill: col, opacity: 0.18 }, svg);
+        const prem = cfg.look !== 'classic';
+        let fillUnder = null;
+        if (prem) { const gid = 'kxg' + (++drawCount); const lg = el('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, el('defs', {}, svg)); el('stop', { offset: 0, 'stop-color': col, 'stop-opacity': type === 'area' ? 0.32 : 0.2 }, lg); el('stop', { offset: 1, 'stop-color': col, 'stop-opacity': 0 }, lg); fillUnder = `url(#${gid})`; }
+        if (type === 'area' || prem) el('path', { d: path(pts) + ` L${pts[pts.length - 1][0]},${y(Math.max(yMin, 0))} L${pts[0][0]},${y(Math.max(yMin, 0))} Z`, fill: fillUnder || col, opacity: fillUnder ? 1 : 0.18 }, svg);
         el('path', { d: path(pts), fill: 'none', stroke: col, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
-        if (cfg.markers && n <= 60) a.forEach((v, i) => { if (v !== null && Number.isFinite(v)) el('circle', { cx: cx(i), cy: y(v), r: 3.2, fill: '#fff', stroke: neg(v) ? cfg.downColor : col, 'stroke-width': 2, class: 'kx-mark kx-dot' }, svg); });
+        if (cfg.markers && n <= 60 && !prem) a.forEach((v, i) => { if (v !== null && Number.isFinite(v)) el('circle', { cx: cx(i), cy: y(v), r: 3.2, fill: '#fff', stroke: neg(v) ? cfg.downColor : col, 'stroke-width': 2, class: 'kx-mark kx-dot' }, svg); });
+        if (prem) { const lp = pts[pts.length - 1]; el('circle', { cx: lp[0], cy: lp[1], r: 9, fill: col, opacity: 0.15 }, svg); el('circle', { cx: lp[0], cy: lp[1], r: 4.5, fill: '#fff', stroke: col, 'stroke-width': 2.4 }, svg); }
         const plan = labelPlan(a, k, () => step * 1.6);
         if (plan !== null && plan !== undefined) {
           let lastR = -1e9;
-          a.forEach((v, i) => { if (v === null || !Number.isFinite(v)) return; const t = fmtShown(v, k, plan); const w = tw(t, lab, lw); if (cx(i) - w / 2 < lastR + 4) return; lastR = cx(i) + w / 2; el('text', { x: cx(i), y: y(v) - 8, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': lw, fill: cfg.labelColor, class: 'kx-lab' }, svg, t); });
+          const keyI = keyIdx(a);
+          a.forEach((v, i) => { if (v === null || !Number.isFinite(v) || (keyI && !keyI.has(i))) return; const t = fmtShown(v, k, plan); const w = tw(t, lab, lw); if (cx(i) - w / 2 < lastR + 4) return; lastR = cx(i) + w / 2; el('text', { x: cx(i), y: y(v) - 8, 'text-anchor': 'middle', 'font-size': lab, 'font-weight': lw, fill: cfg.labelColor, class: 'kx-lab' }, svg, t); });
         }
       }
     }
@@ -856,6 +864,13 @@
   }
   function lighten (hex, t) { const c = String(hex).replace('#', ''); if (c.length < 6) return hex; const ch = (k) => Math.round(parseInt(c.slice(k, k + 2), 16) + (255 - parseInt(c.slice(k, k + 2), 16)) * t).toString(16).padStart(2, '0'); return '#' + ch(0) + ch(2) + ch(4); }
   function inkOn (hex) { const c = String(hex).replace('#', ''); if (c.length < 6) return '#0b0b0b'; const r = parseInt(c.slice(0, 2), 16); const g = parseInt(c.slice(2, 4), 16); const b = parseInt(c.slice(4, 6), 16); return (0.299 * r + 0.587 * g + 0.114 * b) < 150 ? '#ffffff' : '#0b0b0b'; }
+  // labels on the key points only (first, highest, lowest, last), so the chart stays calm
+  function keyIdx (arr) {
+    if (cfg.labelMode === 'all') return null;
+    const ok = arr.map((v, i) => [v, i]).filter(([v]) => v !== null && Number.isFinite(v)); if (!ok.length) return new Set();
+    let hi = ok[0]; let lo = ok[0]; ok.forEach((q) => { if (q[0] > hi[0]) hi = q; if (q[0] < lo[0]) lo = q; });
+    return new Set([ok[0][1], ok[ok.length - 1][1], hi[1], lo[1]]);
+  }
   function roundRect (x, y, w, h, rt, rb) {
     h = Math.max(0, h); rt = Math.max(0, Math.min(rt, w / 2, h)); rb = Math.max(0, Math.min(rb, w / 2, h));
     return `M${x},${y + rt} Q${x},${y} ${x + rt},${y} L${x + w - rt},${y} Q${x + w},${y} ${x + w},${y + rt} L${x + w},${y + h - rb} Q${x + w},${y + h} ${x + w - rb},${y + h} L${x + rb},${y + h} Q${x},${y + h} ${x},${y + h - rb} Z`;
@@ -980,6 +995,16 @@
     r.setProperty('--title-size', (+cfg.titleSize || 15) + 'px'); r.setProperty('--name-size', (+cfg.nameSize || 17) + 'px'); r.setProperty('--big-size', (+cfg.bigSize || 28) + 'px');
     r.setProperty('--accent', cfg.accent || '#2a78d6'); r.setProperty('--up', cfg.upColor || '#1e8e4f'); r.setProperty('--down', cfg.downColor || '#d23f3f');
     r.setProperty('--pick', `color-mix(in srgb, ${cfg.accent || '#2a78d6'} 11%, white)`);
+    // premium look: the untouched defaults become the lighter hero style (your own sizes / weights / colors stay)
+    const prem = cfg.look !== 'classic';
+    document.body.classList.toggle('premium', prem);
+    if (prem) {
+      if (+cfg.bigSize === 28) r.setProperty('--big-size', '44px');
+      if ((cfg.bigWeight || '700') === '700') r.setProperty('--big-weight', '300');
+      if (+cfg.nameSize === 17) r.setProperty('--name-size', '15px');
+      if ((cfg.nameWeight || '700') === '700') r.setProperty('--name-weight', '600');
+      if ((cfg.nameColor || '#0b0b0b') === '#0b0b0b') r.setProperty('--name-color', '#565a63');
+    }
   }
   function hideTooltip () { const t = $('tooltip'); if (t) t.hidden = true; }
   function showEmpty (html) { const e = $('empty'); e.innerHTML = `<div>${html}</div>`; e.hidden = false; }

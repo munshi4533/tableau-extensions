@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="../" />
+  <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
+  <meta charset="utf-8" />
+  <meta name="ext-version" content="1.0.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Format Campaign Impact (preview)</title>
+  <link rel="stylesheet" href="./format.css?v=1.0.0" />
+  <script>window.tableau = window.parent.__mockDialogTableau;</script>
+  <script src="./format.js?v=1.0.0" defer></script>
+</head>
+<body>
+  <form id="form" class="fx" autocomplete="off">
+    <header class="fx-top">
+      <h1>Format Campaign Impact</h1>
+      <p>Changes preview live on the sheet.</p>
+      <nav class="fx-tabs" id="tabs">
+        <button type="button" data-tab="campaign" class="on">Campaign</button>
+        <button type="button" data-tab="chart">Chart</button>
+        <button type="button" data-tab="look">Look</button>
+      </nav>
+    </header>
+    <main class="fx-body">
+      <div class="fx-tab" data-pane="campaign">
+        <section>
+          <h2>Campaign start</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Start date <input type="date" name="campaignStart" id="campaignStart" /></label>
+            <label class="fx-field">Or take it from a parameter <select name="startParam" id="startParam"></select></label>
+          </div>
+          <p class="fx-hint" id="dataHint"></p>
+          <p class="fx-hint"><b>After</b> = from the start to the latest date. <b>Before</b> = the same number of days just before the start. Tip: while editing the dashboard you can also change the date right on the chart.</p>
+        </section>
+        <section>
+          <h2>Numbers</h2>
+          <label class="fx-check"><input type="checkbox" name="showChange" /> Change (after vs before)</label>
+          <label class="fx-check"><input type="checkbox" name="showNow" /> Now vs just before</label>
+          <div class="fx-grid"><label class="fx-field">"Now" = the last <select name="nowDays"><option value="7">7 days</option><option value="14">14 days</option><option value="21">21 days</option><option value="30">30 days</option></select></label></div>
+          <p class="fx-hint">Now vs just before: the last N days against the N days just before the start (how far they have come back).</p>
+        </section>
+        <section>
+          <h2>Measures</h2>
+          <p class="fx-hint">Rename them; the first shown is the one picked below. Several measures: a switch on the chart.</p>
+          <div id="measureList"></div>
+          <div class="fx-grid"><label class="fx-field">Start with <select name="startMeasure" id="startMeasure"></select></label></div>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="chart" hidden>
+        <section>
+          <h2>Start with</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Chart <select name="chartType"><option value="bar">Bars</option><option value="line">Line</option></select></label>
+            <label class="fx-field">By <select name="grain"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></label>
+            <label class="fx-field">Week starts on <select name="weekStart"><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></label>
+          </div>
+        </section>
+        <section>
+          <h2>Buttons on the chart</h2>
+          <label class="fx-check"><input type="checkbox" name="btnGrain" /> Day / Week / Month</label>
+          <label class="fx-check"><input type="checkbox" name="btnType" /> Bars / Line</label>
+          <label class="fx-check"><input type="checkbox" name="btnMeasure" /> Measure switch (with several measures)</label>
+        </section>
+        <section>
+          <h2>Bars and lines</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Corner radius: <b id="radiusVal"></b><input type="range" name="cornerRadius" min="0" max="30" step="1" /></label>
+            <label class="fx-field">Bar width (%) <select name="barWidth"><option>40</option><option>50</option><option>60</option><option>66</option><option>72</option><option>80</option><option>90</option></select></label>
+            <label class="fx-field">Values <select name="labelMode"><option value="key">Key points (first, highest, lowest, last)</option><option value="all">Every bar / point</option><option value="none">None</option></select></label>
+          </div>
+          <label class="fx-check"><input type="checkbox" name="lineSmooth" /> Smooth line</label>
+          <label class="fx-check"><input type="checkbox" name="showAvgLines" /> Before and after average lines</label>
+          <label class="fx-check"><input type="checkbox" name="gridlines" /> Gridlines</label>
+          <label class="fx-check"><input type="checkbox" name="showYAxis" /> Value axis</label>
+          <label class="fx-check"><input type="checkbox" name="showLegend" /> Legend</label>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="look" hidden>
+        <section>
+          <h2>Title</h2>
+          <label class="fx-check"><input type="checkbox" name="showTitle" /> Title</label>
+          <div class="fx-grid">
+            <label class="fx-field">Small text above <input type="text" name="eyebrow" placeholder="Campaign" /></label>
+            <label class="fx-field">Title <input type="text" name="title" placeholder="The measure name" /></label>
+          </div>
+        </section>
+        <section>
+          <h2>Colors</h2>
+          <div class="fx-grid">
+            <label class="fx-color">Before <input type="color" name="beforeColor" /></label>
+            <label class="fx-color">After <input type="color" name="afterColor" /></label>
+            <label class="fx-color">Campaign line <input type="color" name="campColor" /></label>
+            <label class="fx-color">Up / after average <input type="color" name="upColor" /></label>
+            <label class="fx-color">Down <input type="color" name="downColor" /></label>
+          </div>
+        </section>
+        <section>
+          <h2>Text</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Font <select name="fontFamily"><option value="system">System (default)</option><option value="tableau">Tableau (Benton Sans)</option><option value="arial">Arial</option><option value="helvetica">Helvetica</option><option value="segoe">Segoe UI</option><option value="georgia">Georgia</option></select></label>
+            <label class="fx-field">Title size <select name="titleSize"><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>18</option><option>20</option></select></label>
+            <label class="fx-field">Numbers size <select name="bigSize"><option>20</option><option>24</option><option>28</option><option>30</option><option>34</option><option>40</option></select></label>
+            <label class="fx-field">Numbers weight <select name="bigWeight"><option value="400">Regular</option><option value="300">Light</option><option value="600">Semibold</option><option value="700">Bold</option></select></label>
+            <label class="fx-field">Axes size <select name="axisSize"><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option></select></label>
+          </div>
+        </section>
+        <section>
+          <h2>Background</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Background <select name="background"><option value="transparent">Transparent</option><option value="white">White</option><option value="custom">Custom color</option></select></label>
+            <label class="fx-color" id="bgColorField">Color <input type="color" name="bgColor" /></label>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="fx-foot">
+      <button type="button" id="reset" class="fx-btn ghost">Reset to defaults</button>
+      <span class="fx-spacer"></span>
+      <button type="button" id="cancel" class="fx-btn ghost">Cancel</button>
+      <button type="button" id="ok" class="fx-btn primary">OK</button>
+    </footer>
+  </form>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "Campaign Impact",
+  "manifestName": "CampaignImpact",
+  "version": "1.0.0",
+  "description": "How a campaign performed: one setting, the campaign start date. After = from the start to the latest date, Before = the same number of days just before it. Bars or line by day, week or month, before and after averages, the change, and now (last 14 days) vs just before the start.",
+  "entry": "index.html",
+  "icon": "icon.png",
+  "formatDialog": true,
+  "previewPages": ["index.html", "format.html"],
+  "encodings": [
+    {
+      "id": "date", "name": "Date",
+      "roles": ["discrete-dimension", "continuous-dimension"],
+      "maxCount": 1, "icon": "letter-x",
+      "tooltip": "The date at DAY level (exact date or DAY(date)), e.g. DAY(Transfer Date)."
+    },
+    {
+      "id": "measures", "name": "Measures",
+      "dataType": "numeric", "roles": ["continuous-measure"],
+      "maxCount": 10, "icon": "metric",
+      "tooltip": "What to measure, e.g. SUM(Transfer Amount), COUNTD(Transfer ID). Several measures: a switch on the chart picks one. Use sums and counts (they add up into weeks and months)."
+    }
+  ]
+}
