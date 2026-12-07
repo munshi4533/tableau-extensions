@@ -72,7 +72,7 @@
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.kx-pop, [data-range-btn]')) closeRange();
       if (!e.target.closest('.kx-side, .kx-picker')) closePicker();
-      if (selected && !e.target.closest('[data-pick], .kx-controls, .kx-pop, .kx-side, .kx-head')) { selected = null; sendSelection(); paintSelection(); }
+      if (selected && !e.target.closest('[data-pick], .kx-controls, .kx-pop, .kx-side, .kx-top')) { selected = null; sendSelection(); paintSelection(); }
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeRange(); closePicker(); } });
     ExtMenu.attach(() => { hideTooltip(); return [ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }]; });
@@ -583,15 +583,18 @@
       : `<span class="kx-meta">${esc(AGG_NAME[aggOf(k)])}</span>`;
     const nameHtml = opts.narrow ? `<button type="button" class="kx-picker" id="picker" title="Pick a KPI"><span>${esc(k.name)}</span>${I.caret}</button>` : `<h2 class="kx-name" title="${esc(k.name)}">${esc(k.name)}</h2>`;
     box.innerHTML = `
-      <div class="kx-crumb">${opts.back ? '<button type="button" class="kx-back" id="back">← All KPIs</button>' : ''}<span>${esc(k.group)}</span></div>
-      <div class="kx-head">${nameHtml}
-        <div class="kx-big">${esc(Hd.v === null || Number.isNaN(Hd.v) ? '–' : fmtFull(Hd.v, k.unit))}</div>
-        <div>${chipHtml(k, Hd.g)} <span class="kx-meta">${esc(Hd.label)}${Hd.vs ? ' ' + esc(Hd.vs) : ''}</span></div>
-        ${cfg.btnBig && model.isDate ? `<span class="kx-seg kx-bigseg" data-ctl="big" title="What the big number shows">${[['latest', 'Latest ' + (F.g ? GRAIN_NAME[F.g].toLowerCase() : '')], ['range', BIG_WORD[aggOf(k)] || 'Whole range']].map(([v, t]) => `<button type="button" data-v="${v}" class="${v === vBig() ? 'on' : ''}" title="${v === 'latest' ? 'The latest ' + esc(F.g || 'period') : esc((BIG_WORD[aggOf(k)] || 'Whole range') + ' of the date range (' + (k.calc ? 'formula' : AGG_NAME[aggOf(k)]) + ' of every ' + model.native + ')')}">${esc(t)}</button>`).join('')}</span>` : ''}
-        <div class="kx-meta">Roll-up ${aggSel}</div></div>
+      <div class="kx-top">
+        <div class="kx-headbox">
+          <div class="kx-crumb">${opts.back ? '<button type="button" class="kx-back" id="back">← All KPIs</button>' : ''}<span>${esc(k.group)}</span></div>
+          ${nameHtml}
+          <div class="kx-bigrow"><div class="kx-big">${esc(Hd.v === null || Number.isNaN(Hd.v) ? '–' : fmtFull(Hd.v, k.unit))}</div>
+            ${cfg.btnBig && model.isDate ? `<span class="kx-seg kx-bigseg" data-ctl="big" title="What the big number shows">${[['latest', 'Latest ' + (F.g ? GRAIN_NAME[F.g].toLowerCase() : '')], ['range', BIG_WORD[aggOf(k)] || 'Whole range']].map(([v, t]) => `<button type="button" data-v="${v}" class="${v === vBig() ? 'on' : ''}" title="${v === 'latest' ? 'The latest ' + esc(F.g || 'period') : esc((BIG_WORD[aggOf(k)] || 'Whole range') + ' of the date range (' + (k.calc ? 'formula' : AGG_NAME[aggOf(k)]) + ' of every ' + model.native + ')')}">${esc(t)}</button>`).join('')}</span>` : ''}</div>
+          <div class="kx-sub">${chipHtml(k, Hd.g)} <span class="kx-meta">${esc(Hd.label)}${Hd.vs ? ' ' + esc(Hd.vs) : ''}</span><span class="kx-meta">· Roll-up ${aggSel}</span></div>
+        </div>
+        <div class="kx-controls kx-right">${ctl}</div>
+      </div>
       ${cfg.showDesc && k.desc ? `<div class="kx-desc">${esc(k.desc)}</div>` : ''}
       ${stats}
-      <div class="kx-controls">${ctl}</div>
       ${cmp ? `<div class="kx-legend"><span><i style="background:${esc(cfg.accent)}"></i>${esc(k.name)}</span><span><i style="background:${esc(cfg.compareColor)}"></i>${esc(cmp.name)}${vShow() === 'value' ? ' (right axis)' : ''}</span></div>` : ''}
       <div class="kx-chart" id="chart"></div>
       <div class="kx-note" id="note"></div>`;

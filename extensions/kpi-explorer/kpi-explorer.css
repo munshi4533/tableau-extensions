@@ -138,5 +138,8 @@ body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; di
 .kx-pop-go { font: inherit; margin-left: auto; border: 1px solid #2a78d6; background: #2a78d6; color: #fff; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
 .kx-pop-note { margin-top: 8px; font-size: 10.5px; color: var(--ink-3); }
 
-.kx-bigseg { align-self: center; }
-.kx-bigseg button { font-size: 10.5px; padding: 2px 8px; }
+.kx-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 18px; flex-wrap: wrap; }
+.kx-headbox { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 0 1 auto; }
+.kx-bigrow { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.kx-sub { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
+.kx-right { justify-content: flex-end; flex: 1 1 340px; max-width: 660px; margin-left: auto; align-content: flex-start; }
