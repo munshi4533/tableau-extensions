@@ -19,7 +19,7 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
 .ci-camp { display: inline-flex; align-items: center; gap: 7px; background: var(--soft); border-radius: 10px; padding: 5px 10px; font-size: 11.5px; white-space: nowrap; }
 .ci-camp i { width: 8px; height: 8px; border-radius: 2px; background: var(--camp); }
 .ci-camp small { color: var(--ink-3); }
-.ci-camp input { font: inherit; font-size: 11.5px; border: 0; background: #fff; border-radius: 6px; padding: 1px 4px; }
+.ci-camp input, .ci-camp select { font: inherit; font-size: 11.5px; border: 0; background: #fff; border-radius: 6px; padding: 1px 4px; color: var(--ink-1); }
 
 .ci-kpis { display: grid; grid-template-columns: repeat(var(--kpi-n, 4), minmax(0, 1fr)); flex: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .ci-kpis:empty { display: none; }

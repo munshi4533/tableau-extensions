@@ -19,6 +19,8 @@
     eyebrow: 'Campaign', title: '', showTitle: true,
     campaignStart: '', // yyyy-mm-dd
     startParam: '', // or: the name of a Tableau date parameter that holds the start
+    beforeMode: 'all', // all (all the data before the start) | same (as many days as After) | 30 | 90 | 180 | 365 (days)
+    btnBefore: true,
     nowDays: 14, showChange: true, showNow: true, showLegend: true,
     chartType: 'bar', grain: 'week', weekStart: 0, grains: ['day', 'week', 'month'],
     btnGrain: true, btnType: true, btnMeasure: true,
@@ -69,7 +71,7 @@
       if (p && p.currentValue) paramStart = parseDate(p.currentValue);
     } catch (e) { /* none */ }
   }
-  const VIEW_OF = { grain: 'grain', chartType: 'type', startMeasure: 'measure' };
+  const VIEW_OF = { grain: 'grain', chartType: 'type', startMeasure: 'measure', beforeMode: 'before' };
   async function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
@@ -211,9 +213,11 @@
     const out = { S };
     if (S > hi) { out.notYet = true; return out; }
     const afterDays = Math.round((hi - S) / DAY) + 1;
-    const bFrom = Math.max(lo, S - afterDays * DAY); const bDays = Math.round((S - bFrom) / DAY);
+    const mode = String(view.before || cfg.beforeMode || 'all');
+    const want = mode === 'same' ? afterDays : mode === 'all' ? Infinity : +mode || afterDays;
+    const bFrom = Math.max(lo, want === Infinity ? lo : S - want * DAY); const bDays = Math.round((S - bFrom) / DAY);
     out.after = { from: S, to: hi, days: afterDays, perDay: sumBetween(j, S, hi) / afterDays, total: sumBetween(j, S, hi) };
-    out.before = bDays > 0 ? { from: bFrom, to: S - DAY, days: bDays, perDay: sumBetween(j, bFrom, S - DAY) / bDays, total: sumBetween(j, bFrom, S - DAY), short: bDays < afterDays } : null;
+    out.before = bDays > 0 ? { from: bFrom, to: S - DAY, days: bDays, perDay: sumBetween(j, bFrom, S - DAY) / bDays, total: sumBetween(j, bFrom, S - DAY), short: want !== Infinity && bDays < want } : null;
     out.change = out.before && out.before.perDay ? out.after.perDay / out.before.perDay - 1 : null;
     const n = Math.max(1, Math.min(+cfg.nowDays || 14, afterDays, bDays || afterDays));
     out.nowN = n;
@@ -292,7 +296,9 @@
     let html = '';
     if (S !== null && S !== undefined) {
       const edit = authoring() && !cfg.startParam;
-      html += `<span class="ci-camp" title="${cfg.startParam ? 'From the parameter ' + esc(cfg.startParam) : 'Set in Format Extension'}"><i></i>Campaign ${edit ? `<input type="date" id="campIn" value="${isoDay(S)}">` : esc(fmtDY(S))}</span>`;
+      const bm = String(view.before || cfg.beforeMode || 'all');
+      const opts = [['all', 'all data before'], ['same', 'same length as after'], ['30', 'last 30 days'], ['90', 'last 90 days'], ['180', 'last 6 months'], ['365', 'last 12 months']];
+      html += `<span class="ci-camp" title="${cfg.startParam ? 'From the parameter ' + esc(cfg.startParam) : 'Set in Format Extension'}"><i></i>Campaign ${edit ? `<input type="date" id="campIn" value="${isoDay(S)}">` : esc(fmtDY(S))}${cfg.btnBefore ? `<small>vs</small><select id="beforeSel" title="Before = ">${opts.map(([v, t]) => `<option value="${v}" ${v === bm ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}</span>`;
     }
     if (cfg.btnMeasure && model.measures.length > 1) html += `<span class="ci-seg" data-ctl="measure">${model.measures.map((x) => `<button type="button" data-v="${esc(x.id)}" class="${x === m ? 'on' : ''}">${esc(mName(x))}</button>`).join('')}</span>`;
     const gs = grainsOffered(m);
@@ -307,6 +313,7 @@
       try { tableau.extensions.settings.set('config', JSON.stringify(cfg)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ }
       render(); return;
     }
+    if (e.type === 'change' && e.target.id === 'beforeSel') { view.before = e.target.value; saveView(); saveStartView(); render(); return; }
     if (e.type !== 'click') return;
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
     view[g.dataset.ctl] = b.dataset.v; saveView(); saveStartView();
@@ -487,6 +494,7 @@
     if (view.grain) next.grain = view.grain;
     if (view.type) next.chartType = view.type;
     if (view.measure) next.startMeasure = view.measure;
+    if (view.before) next.beforeMode = view.before;
     try { cfg = next; tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
   }
   function applyStyle () {
