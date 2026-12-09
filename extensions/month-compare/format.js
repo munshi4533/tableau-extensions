@@ -25,6 +25,7 @@
     $('kpiName').placeholder = ctx.kpiRaw || 'The KPI on the sheet';
     $('kpiHint').textContent = ctx.kpiRaw ? `On the sheet: ${ctx.kpiRaw}. The data runs from ${ctx.lo} to ${ctx.hi}.` : 'Drag a measure onto KPI first.';
     $('cumHint').hidden = !ctx.distinctSum;
+    $('showAs').options[0].textContent = ctx.kpiRaw ? `Auto (now: ${ctx.pctAuto ? 'percent' : 'number'})` : 'Auto';
     // the months, named from the latest date
     if (ctx.hi) {
       const d = new Date(ctx.hi + 'T00:00:00Z'); cur = d.getUTCFullYear() * 12 + d.getUTCMonth();

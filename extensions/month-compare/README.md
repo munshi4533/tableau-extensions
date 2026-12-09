@@ -12,6 +12,8 @@ This month, day by day, against **last month** and the **last 3 months average**
    - Transactions per Customer = `SUM(no_of_transactions)` ÷ `COUNTD(customer_id)`
 4. Keep at least the last 5 months on the sheet (for the 3-month average).
 
+**% KPIs** (e.g. Success rate): values as 42.5% and changes in **percentage points** (+2.5 pp). Format → KPI → Show as: Auto / Number / Percent. Best: `SUM(successful_transfers)` on KPI ÷ `SUM(attempted_transfers)` on Divide by (Auto picks Percent when the KPI is never above the divisor); then averages and the running total divide the totals. A % field on its own works too: shown per day, averaged across months, no running total.
+
 No MTD / Last Month / Last 3 Months calculated fields are needed.
 
 ## The lines
@@ -35,6 +37,7 @@ No MTD / Last Month / Last 3 Months calculated fields are needed.
 - **Look**: title, colors, fonts and sizes, background.
 
 ## Version history
+- **1.3.0**: % KPIs: Show as Auto / Number / Percent (Format → KPI); values as 42.5%, changes in percentage points (pp) in the tooltip, numbers and title arrow; axis fitted to the values.
 - **1.2.0**: Icon before the title (Format → Look): a trend icon in the MTD color, or an up / down arrow (green / red) showing whether MTD is ahead of or behind the same days of last month, or none.
 - **1.1.0**: Compare with the last 3 / 6 / 9 months or custom months (dropdown on the chart), last month left out by default; MTD / Last month labels with the year in the legend and tooltip; light tooltip (or dark / custom color).
 - **1.0.0**: First version.

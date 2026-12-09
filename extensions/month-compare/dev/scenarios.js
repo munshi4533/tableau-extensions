@@ -17,7 +17,8 @@
       const cust = 1500 * peak * trend * (0.85 + r() * 0.3) * part;
       const row = { cust: Math.round(cust), txn: Math.round(cust * (1.25 + r() * 0.15)) };
       row.amt = row.txn * (1900 + r() * 500);
-      const cell = (f) => { const v = f(row); return M.dv(v, v, Math.round(v).toLocaleString('en-US')); };
+      row.ok = Math.round(row.txn * (0.9 + 0.04 * Math.sin(t / DAY / 9) + r() * 0.03)); // successful of the attempted
+      const cell = (f) => { const v = f(row); return M.dv(v, v, f.pct ? (v * 100).toFixed(1) + '%' : Math.round(v).toLocaleString('en-US')); };
       data.push([M.dv(M.iso(d), d, M.fmtDay(d)), cell(kpi[1])].concat(div ? [cell(div[1])] : []));
     }
     const encodings = [{ id: 'date', field: M.field(columns[0]) }, { id: 'kpi', field: M.field(columns[1]) }];
@@ -27,6 +28,11 @@
   const AMT = ['SUM(total_source_amount)', (x) => x.amt];
   const TXN = ['SUM(no_of_transactions)', (x) => x.txn];
   const CUS = ['CNTD(customer_id)', (x) => x.cust];
+  const OK = ['SUM(successful_transfers)', (x) => x.ok];
+  const ATT = ['SUM(attempted_transfers)', (x) => x.txn];
+  const RATE = ['AGG(Success Rate %)', Object.assign((x) => x.ok / x.txn, { pct: true })];
+  MockTableau.scenario('successRate', (M) => daily(M, OK, ATT)); // the best way: numerator ÷ denominator
+  MockTableau.scenario('successPct', (M) => daily(M, RATE)); // a % field on its own
   MockTableau.scenario('amount', (M) => daily(M, AMT));
   MockTableau.scenario('transactions', (M) => daily(M, TXN));
   MockTableau.scenario('customers', (M) => daily(M, CUS));

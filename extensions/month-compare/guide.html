@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-  <meta name="ext-version" content="1.2.0" />
+  <meta name="ext-version" content="1.3.0" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Month Compare – How to use</title>
 <style>
@@ -146,6 +146,7 @@
       <tr><td><b>No of Transactions</b></td><td><span class="chip">SUM(no_of_transactions)</span></td><td><span class="chip none">–</span></td><td>Yes</td></tr>
       <tr><td><b>Transacting Customers</b></td><td><span class="chip">COUNTD(customer_id)</span></td><td><span class="chip none">–</span></td><td>Per day only<small>Unique counts don't add up over days.</small></td></tr>
       <tr><td><b>Avg Transaction Amount</b></td><td><span class="chip">SUM(total_source_amount)</span></td><td><span class="chip">SUM(no_of_transactions)</span></td><td>Yes<small>Days 1 to N: total amount ÷ total transactions.</small></td></tr>
+      <tr><td><b>Success Rate %</b></td><td><span class="chip">SUM(successful_transfers)</span></td><td><span class="chip">SUM(attempted_transfers)</span></td><td>Yes<small>Shown as %, changes in pp (Format → KPI → Show as).</small></td></tr>
       <tr><td><b>Transactions per Customer</b></td><td><span class="chip">SUM(no_of_transactions)</span></td><td><span class="chip">COUNTD(customer_id)</span></td><td>Per day only<small>Divides by a unique count.</small></td></tr>
     </table>
     <h3>How a ratio is worked out</h3>
@@ -192,6 +193,7 @@
   <section id="faq">
     <h2><span class="n">6</span>Questions</h2>
     <details open><summary>Why is Running total greyed out for customers?</summary><p>The sheet sends one unique-customer count per day. A customer who sent money on two days is in both days, so adding the days would count them twice. Per day the numbers are exact. The same goes for Transactions per Customer, which divides by that count.</p></details>
+    <details><summary>How does a % KPI (e.g. Success rate) work?</summary><p>Values show as 94.7% and every change is in <b>percentage points</b>: 88.1% vs 94.7% = −6.6 pp (not "−7%"). Choose it in Format → KPI → Show as: <i>Auto</i> picks Percent when the field is formatted as % or the KPI is never above the Divide by measure; <i>Number</i> / <i>Percent</i> force it. Best setup: successful on KPI, attempted on Divide by, so the average and the running total divide the totals (a busy day counts more than a quiet one). A % field on its own works too, shown per day and averaged across months, without a running total.</p></details>
     <details><summary>Why is today drawn as a light dotted line?</summary><p>Today's data is still coming in, so it would look like a big drop. It is drawn lighter and left out of the comparisons. You can turn this off in Format → KPI.</p></details>
     <details><summary>The average line is missing or uses fewer months.</summary><p>Its months are not on the sheet, usually because a date filter cuts them off. Widen the date filter (see "Keep enough months" above). The note under the chart lists the missing months.</p></details>
     <details><summary>What is "this month" exactly?</summary><p>The month of the latest date in the data on the sheet, like <code>{MAX([transfer_dt])}</code>. If filters stop the data at 30 Nov, then November is MTD and October is last month.</p></details>

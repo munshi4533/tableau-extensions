@@ -18,6 +18,7 @@
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const DEFAULTS = {
     eyebrow: '', title: '', showTitle: true, showSubtitle: true, kpiName: '',
+    showAs: 'auto', // auto | number | percent (a % KPI: values as 42.5%, changes in percentage points)
     titleIcon: 'trend', // before the title: trend (a chart icon) | pace (arrow: MTD ahead / behind last month) | none
     cmp: '3', // the average: '3' | '6' | '9' (last N months) | 'custom' (cmpFrom – cmpTo)
     cmpFrom: '', cmpTo: '', // yyyy-mm, for custom
@@ -180,12 +181,14 @@
     const ts = days.map((d) => d.t);
     if (ts.length > 1 && ts.every((t) => new Date(t).getUTCDate() === 1)) return { empty: true, notDay: true };
     const ratio = !!bK;
+    // a ratio whose KPI is never above the divisor (e.g. successful ÷ attempted transfers) is a rate: shown as %
+    const rate = ratio && days.some((d) => d.b > 0) && days.every((d) => d.a >= 0 && d.a <= d.b + 1e-9);
     const uA = detectUnit(sampleA && sampleA.text); const uB = detectUnit(sampleB && sampleB.text);
     const unit = ratio ? { prefix: uB.prefix ? '' : uA.prefix, pct: false, ratio: true } : uA;
     const months = new Map(); // month key → Map(day of month → day)
     days.forEach((d) => { const k = ym(d.t); if (!months.has(k)) months.set(k, new Map()); months.get(k).set(new Date(d.t).getUTCDate(), d); });
     return {
-      days, months, ratio, unit,
+      days, months, ratio, unit, pctAuto: ratio ? rate : !!uA.pct,
       kpiRaw: rawName(kK) + (ratio ? ' ÷ ' + rawName(bK) : ''),
       // unique counts don't add up over days (a running total of them would count a customer once per day)
       distinctSum: ratio ? isDistinct(bF.name) : isDistinct(kF.name),
@@ -216,7 +219,12 @@
     return { id: String(n), ks: lastN(cur, n), label: `${n}-month avg` };
   }
   const kpiName = () => cfg.kpiName || (model && model.kpiRaw) || '';
-  const vMode = () => (model && model.distinctSum ? 'daily' : (view.mode || cfg.mode));
+  // a % KPI: values as 42.5%, changes in percentage points (pp)
+  const isPct = () => cfg.showAs === 'percent' || (cfg.showAs !== 'number' && !!(model && model.pctAuto));
+  const U = () => ({ ...model.unit, pct: isPct() });
+  const pctField = () => !model.ratio && isPct(); // a % on its own (no Divide by): averaged over days, never added up
+  const noCum = () => !!(model && (model.distinctSum || pctField()));
+  const vMode = () => (noCum() ? 'daily' : (view.mode || cfg.mode));
   function todayUTC () { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
 
   // ---------------------------------------------------------------- the months and their values
@@ -278,7 +286,7 @@
     const miss = F.L3.filter((k) => !model.months.has(k));
     if (cfg.showL3 && miss.length) notes.push(miss.length === F.L3.length ? `No data for ${span(F.L3)} on the sheet: no average to show.` : `No data for ${miss.map(mY).join(', ')} on the sheet: the average uses the other ${F.L3have.length} month${F.L3have.length === 1 ? '' : 's'}.`);
     if (cfg.showLm && !F.lmHave) notes.push(`No data for ${mY(F.cur - 1)} (last month) on the sheet.`);
-    if (model.distinctSum && (view.mode || cfg.mode) === 'cum') notes.push('Unique counts are shown per day (they don\'t add up into a running total).');
+    if (noCum() && (view.mode || cfg.mode) === 'cum') notes.push(model.distinctSum ? 'Unique counts are shown per day (they don\'t add up into a running total).' : 'A % is shown per day (percentages don\'t add up). For a running rate, put the numerator on KPI and the denominator on Divide by.');
     $('note').textContent = notes.join(' ');
     if (cfg.showLegend) {
       $('legend').innerHTML = S.map((s) => `<span>${swatch(s)}${esc(s.name)}</span>`).join('');
@@ -299,8 +307,8 @@
     let html = '';
     if (cfg.btnCmp && cfg.showL3 && CUR) html += pickHtml(CUR.F);
     if (cfg.btnMode) {
-      const off = model.distinctSum;
-      const tip = 'Unique counts do not add up day by day (a customer would be counted once per day), so there is no running total for this KPI.';
+      const off = noCum();
+      const tip = model.distinctSum ? 'Unique counts do not add up day by day (a customer would be counted once per day), so there is no running total for this KPI.' : 'Percentages do not add up day by day. For a running rate, put the numerator on KPI and the denominator on Divide by.';
       html += `<span class="mc-seg" data-ctl="mode">${[['daily', 'Daily'], ['cum', 'Running total']].map(([v, t]) => `<button type="button" data-v="${v}" class="${v === vMode() ? 'on' : ''}" ${off && v === 'cum' ? `disabled title="${esc(tip)}"` : ''}>${t}</button>`).join('')}</span>`;
     }
     $('controls').innerHTML = html;
@@ -318,7 +326,7 @@
       // MTD vs the same days of last month
       const F = CUR.F; const n = F.nFull;
       const a = n && F.lmHave ? cumVal(F, [F.cur], n) : null; const b = n && F.lmHave ? cumVal(F, [F.cur - 1], n) : null; const g = pct(a, b);
-      if (g !== null) { kind = g >= 0 ? 'up' : 'down'; color = g >= 0 ? cfg.upColor : cfg.downColor; tip = `MTD (1–${n} ${mY(F.cur)}) is ${g >= 0 ? 'ahead of' : 'behind'} the same days of ${mY(F.cur - 1)} by ${Math.abs(g * 100).toFixed(1)}%`; }
+      if (g !== null) { kind = g >= 0 ? 'up' : 'down'; color = g >= 0 ? cfg.upColor : cfg.downColor; tip = `MTD (1–${n} ${mY(F.cur)}) is ${g >= 0 ? 'ahead of' : 'behind'} the same days of ${mY(F.cur - 1)} by ${chgText(g)}`; }
     }
     return `<i class="mc-icon" style="--ic:${esc(color)}" ${tip ? `title="${esc(tip)}"` : ''}>${ICON[kind]}</i>`;
   }
@@ -347,14 +355,16 @@
     view[g.dataset.ctl] = b.dataset.v; saveView(); saveStartView();
     render();
   }
-  const pct = (a, b) => (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b) || !b ? null : a / b - 1);
-  const chip = (g) => (g === null ? '' : `<span class="mc-chip ${g >= 0 ? 'up' : 'down'}">${g >= 0 ? '▲' : '▼'} ${Math.abs(g * 100).toFixed(1)}%</span>`);
+  // the change between two values: relative % for numbers, percentage points (a − b) for a % KPI
+  const pct = (a, b) => { if (a === null || b === null || a === undefined || b === undefined || !Number.isFinite(a) || !Number.isFinite(b)) return null; if (isPct()) return a - b; return b ? a / b - 1 : null; };
+  const chgText = (g, signed) => { const n = Math.abs(g * 100); const s = signed ? (g > 0.00049 ? '+' : g < -0.00049 ? '−' : '') : ''; return isPct() ? `${s}${n.toFixed(1)} pp` : `${s}${n.toFixed(n < 10 ? 1 : 0)}%`; };
+  const chip = (g) => (g === null ? '' : `<span class="mc-chip ${g >= 0 ? 'up' : 'down'}">${g >= 0 ? '▲' : '▼'} ${chgText(g)}</span>`);
   function drawStats (F, cum) {
     if (!cfg.showStats) return;
-    const u = model.unit; const n = F.nFull;
+    const u = U(); const n = F.nFull;
     if (!n) { $('stats').innerHTML = `<div><span>MTD</span><b>–</b><small>no complete day in ${mY(F.cur)} yet</small></div>`; return; }
     // the same days compared: 1–n of this month, of last month and of the 3 months
-    const perDay = model.kpiDistinct; // unique counts: average per day
+    const perDay = model.kpiDistinct || pctField(); // unique counts and a % on its own: average per day
     const val = (ks, d) => { const v = cumVal(F, ks, d); return v === null ? null : perDay ? v / d : v; };
     const vM = val([F.cur], n); const vL = F.lmHave ? val([F.cur - 1], n) : null; const v3 = F.L3have.length ? val(F.L3have, n) : null;
     const what = perDay ? 'average per day' : model.ratio ? `days 1–${n}` : 'month to date';
@@ -381,13 +391,13 @@
     const out = []; for (let v = a; v <= b + step / 2; v += step) out.push(+v.toFixed(10)); return out;
   }
   function draw (box, W, H, F, S, cum) {
-    const u = model.unit; const ax = +cfg.axisSize || 11;
+    const u = U(); const ax = +cfg.axisSize || 11;
     // the values of each line, day 1..31
     S.forEach((s) => { s.v = []; for (let d = 1; d <= 31; d++) s.v.push(d > s.last ? null : valAt(F, s.ks, d, cum)); });
     const all = S.flatMap((s) => s.v).filter((v) => v !== null && Number.isFinite(v));
     if (!all.length) return showEmpty('No values to show.');
     let lo = Math.min(...all); let hi = Math.max(...all);
-    const zero = cfg.yStart === 'zero' || (cfg.yStart !== 'fit' && !model.ratio);
+    const zero = cfg.yStart === 'zero' || (cfg.yStart !== 'fit' && !model.ratio && !isPct());
     if (zero) lo = Math.min(0, lo); else { const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.1 || 1; lo -= pad; }
     hi += (hi - lo) * 0.08 || 1;
     const ticks = niceTicks(lo, hi, Math.max(2, Math.min(5, Math.floor(H / 60))));
@@ -459,11 +469,11 @@
     return d;
   }
   function showTip (e, d, F, S, cum) {
-    const u = model.unit; const mtd = S[0];
+    const u = U(); const mtd = S[0];
     const fullTo = F.todayOut ? F.domHi - 1 : F.domHi;
     const v0 = d <= fullTo ? mtd.v[d - 1] : null; // compare only complete days
     const dn = (k) => (d > dim(k) ? `${mY(k)} (no day ${d})` : `${d} ${mY(k)}`);
-    const vs = (v) => { const g = pct(v0, v); return g === null ? '' : `<em class="${g >= 0 ? 'up' : 'down'}">${Math.round(g * 100) > 0 ? '+' : ''}${Math.round(g * 100) || 0}%</em>`; };
+    const vs = (v) => { const g = pct(v0, v); return g === null ? '' : `<em class="${g >= 0 ? 'up' : 'down'}">${esc(chgText(g, true))}</em>`; };
     let html = `<div class="mc-tt-head">Day ${d}${cum ? ' · running total to day ' + d : ''}</div>`;
     S.forEach((s, i) => {
       const v = s.v[d - 1];
@@ -484,7 +494,7 @@
       }
     });
     if (d === F.domHi && F.todayOut) html += '<div class="mc-tt-sep"></div><div class="mc-tt-foot">Today: not complete yet</div>';
-    else if (v0 !== null && S.length > 1) html += '<div class="mc-tt-sep"></div><div class="mc-tt-foot">% = MTD vs that line</div>';
+    else if (v0 !== null && S.length > 1) html += `<div class="mc-tt-sep"></div><div class="mc-tt-foot">${isPct() ? 'pp = percentage points, MTD minus that line' : '% = MTD vs that line'}</div>`;
     const tt = $('tooltip'); tt.innerHTML = html; tt.hidden = false;
     tt.className = 'mc-tooltip ' + tipClass();
     const r = tt.getBoundingClientRect(); let xx = e.clientX + 16; let yy = e.clientY + 14;
@@ -536,7 +546,7 @@
   }
   const fmtNum = (v, u) => compactNum(v, u);
   function axisNum (v, step, u) {
-    u = u || {}; if (u.pct) return (v * 100).toFixed(0) + '%';
+    u = u || {}; if (u.pct) return (v * 100).toFixed(step * 100 >= 1 ? 0 : 1) + '%';
     const n = Math.abs(v); const s = v < 0 ? '−' : '';
     const p = (div, suf) => { const st = step / div; return s + nf(st >= 1 ? 0 : st >= 0.1 ? 1 : 2).format(n / div) + suf; };
     if (n >= 1e9 || step >= 1e9) return p(1e9, 'B'); if (n >= 1e6 || step >= 1e6) return p(1e6, 'M'); if (n >= 1e4 || step >= 1e3) return p(1e3, 'K');
@@ -579,7 +589,7 @@
   }
   async function openFormatDialog () {
     const url = new URL('format.html' + window.location.search, window.location.href).href;
-    const c2 = model && !model.empty && !model.error ? { kpiRaw: model.kpiRaw, ratio: model.ratio, distinctSum: model.distinctSum, cur: mName(ym(model.hi)), hi: isoDay(model.hi), lo: isoDay(model.lo) } : {};
+    const c2 = model && !model.empty && !model.error ? { kpiRaw: model.kpiRaw, ratio: model.ratio, distinctSum: model.distinctSum, pctAuto: model.pctAuto, cur: mName(ym(model.hi)), hi: isoDay(model.hi), lo: isoDay(model.lo) } : {};
     try { await tableau.extensions.ui.displayDialogAsync(url, JSON.stringify({ ctx: c2, defaults: DEFAULTS }), { width: 540, height: 720 }); } catch (e) { if (!(tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser)) console.error(e); }
     settingsChanged();
   }

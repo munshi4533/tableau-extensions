@@ -4,12 +4,12 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.2.0" />
+  <meta name="ext-version" content="1.3.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Month Compare (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.2.0" />
+  <link rel="stylesheet" href="./format.css?v=1.3.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="./format.js?v=1.2.0" defer></script>
+  <script src="./format.js?v=1.3.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -29,7 +29,9 @@
           <div class="fx-grid">
             <label class="fx-field">Name <input type="text" name="kpiName" id="kpiName" /></label>
           </div>
+          <div class="fx-grid"><label class="fx-field">Show as <select name="showAs" id="showAs"><option value="auto">Auto</option><option value="number">Number</option><option value="percent">Percent (changes in pp)</option></select></label></div>
           <p class="fx-hint" id="kpiHint"></p>
+          <p class="fx-hint">A % KPI (e.g. Success rate) shows values as 42.5% and changes in <b>percentage points</b> (42.5% vs 40.0% = +2.5 pp). Best: numerator on KPI and denominator on Divide by, e.g. SUM(successful_transfers) ÷ SUM(attempted_transfers): averages and the running total then divide the totals.</p>
           <p class="fx-hint">For a ratio, put the divisor on <b>Divide by</b> on the Marks card: e.g. Avg Transaction Amount = SUM(total_source_amount) ÷ SUM(no_of_transactions); Transactions per Customer = SUM(no_of_transactions) ÷ COUNTD(customer_id).</p>
         </section>
         <section>
