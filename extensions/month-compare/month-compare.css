@@ -11,6 +11,9 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
 .mc-eyebrow:empty, .mc-title:empty { display: none; }
 .mc-title { font-size: var(--title-size); font-weight: 600; color: var(--ink-1); margin-top: 1px; }
 .mc-title small { font-weight: 400; color: var(--ink-3); font-size: .85em; }
+.mc-title { display: flex; align-items: center; gap: 8px; }
+.mc-icon { flex: none; display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 8px; color: var(--ic); background: color-mix(in srgb, var(--ic) 12%, transparent); }
+.mc-icon svg { width: 62%; height: 62%; }
 .mc-controls { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; margin-left: auto; }
 .mc-seg { display: inline-flex; background: var(--soft); border-radius: 10px; padding: 3px; }
 .mc-seg button { font: inherit; font-size: 11.5px; border: 0; background: none; color: var(--ink-2); padding: 4px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }

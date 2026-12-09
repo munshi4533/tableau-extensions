@@ -18,6 +18,7 @@
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const DEFAULTS = {
     eyebrow: '', title: '', showTitle: true, showSubtitle: true, kpiName: '',
+    titleIcon: 'trend', // before the title: trend (a chart icon) | pace (arrow: MTD ahead / behind last month) | none
     cmp: '3', // the average: '3' | '6' | '9' (last N months) | 'custom' (cmpFrom – cmpTo)
     cmpFrom: '', cmpTo: '', // yyyy-mm, for custom
     skipLm: true, // leave last month out of the average (it has its own line)
@@ -293,7 +294,7 @@
   function chrome () {
     const name = kpiName();
     const sub = model && !model.empty && !model.error && cfg.showSubtitle ? ` <small>· ${vMode() === 'cum' ? 'running total' : 'per day'}</small>` : '';
-    $('title').innerHTML = cfg.showTitle && (cfg.title || name) ? esc(cfg.title || name) + sub : '';
+    $('title').innerHTML = cfg.showTitle && (cfg.title || name) ? titleIcon() + `<span>${esc(cfg.title || name)}${sub}</span>` : '';
     if (!model || model.empty || model.error) { $('controls').innerHTML = ''; return; }
     let html = '';
     if (cfg.btnCmp && cfg.showL3 && CUR) html += pickHtml(CUR.F);
@@ -303,6 +304,23 @@
       html += `<span class="mc-seg" data-ctl="mode">${[['daily', 'Daily'], ['cum', 'Running total']].map(([v, t]) => `<button type="button" data-v="${v}" class="${v === vMode() ? 'on' : ''}" ${off && v === 'cum' ? `disabled title="${esc(tip)}"` : ''}>${t}</button>`).join('')}</span>`;
     }
     $('controls').innerHTML = html;
+  }
+  // the icon before the title
+  const ICON = {
+    trend: '<svg viewBox="0 0 16 16"><path d="M2.5 11.5 L6 7.5 L8.8 9.6 L13.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.3 4.5 H13.5 V7.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    up: '<svg viewBox="0 0 16 16"><path d="M3 11 L7 7 L9.5 9.2 L13 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 5.5 H13 V8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    down: '<svg viewBox="0 0 16 16"><path d="M3 5 L7 9 L9.5 6.8 L13 10.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 10.5 H13 V7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  function titleIcon () {
+    if (cfg.titleIcon === 'none') return '';
+    let kind = 'trend'; let color = cfg.mtdColor; let tip = '';
+    if (cfg.titleIcon === 'pace' && CUR && model && !model.empty && !model.error) {
+      // MTD vs the same days of last month
+      const F = CUR.F; const n = F.nFull;
+      const a = n && F.lmHave ? cumVal(F, [F.cur], n) : null; const b = n && F.lmHave ? cumVal(F, [F.cur - 1], n) : null; const g = pct(a, b);
+      if (g !== null) { kind = g >= 0 ? 'up' : 'down'; color = g >= 0 ? cfg.upColor : cfg.downColor; tip = `MTD (1–${n} ${mY(F.cur)}) is ${g >= 0 ? 'ahead of' : 'behind'} the same days of ${mY(F.cur - 1)} by ${Math.abs(g * 100).toFixed(1)}%`; }
+    }
+    return `<i class="mc-icon" style="--ic:${esc(color)}" ${tip ? `title="${esc(tip)}"` : ''}>${ICON[kind]}</i>`;
   }
   // the small "Compare with" dropdown
   const CHEV = '<svg viewBox="0 0 10 10"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';

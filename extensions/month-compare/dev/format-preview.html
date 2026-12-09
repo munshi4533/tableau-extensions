@@ -4,12 +4,12 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.1.0" />
+  <meta name="ext-version" content="1.2.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Month Compare (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.1.0" />
+  <link rel="stylesheet" href="./format.css?v=1.2.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="./format.js?v=1.1.0" defer></script>
+  <script src="./format.js?v=1.2.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -87,6 +87,7 @@
         <section>
           <h2>Title</h2>
           <label class="fx-check"><input type="checkbox" name="showTitle" /> Title</label>
+          <div class="fx-grid"><label class="fx-field">Icon before the title <select name="titleIcon"><option value="trend">Trend icon (MTD line color)</option><option value="pace">Up / down arrow: MTD ahead or behind last month (same days)</option><option value="none">None</option></select></label></div>
           <label class="fx-check"><input type="checkbox" name="showSubtitle" /> "· per day" / "· running total" after the title</label>
           <div class="fx-grid">
             <label class="fx-field">Small text above <input type="text" name="eyebrow" placeholder="(none)" /></label>

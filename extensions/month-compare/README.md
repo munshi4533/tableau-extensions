@@ -35,5 +35,6 @@ No MTD / Last Month / Last 3 Months calculated fields are needed.
 - **Look**: title, colors, fonts and sizes, background.
 
 ## Version history
+- **1.2.0**: Icon before the title (Format → Look): a trend icon in the MTD color, or an up / down arrow (green / red) showing whether MTD is ahead of or behind the same days of last month, or none.
 - **1.1.0**: Compare with the last 3 / 6 / 9 months or custom months (dropdown on the chart), last month left out by default; MTD / Last month labels with the year in the legend and tooltip; light tooltip (or dark / custom color).
 - **1.0.0**: First version.
