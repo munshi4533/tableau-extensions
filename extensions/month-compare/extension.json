@@ -1,0 +1,30 @@
+{
+  "name": "Month Compare",
+  "manifestName": "MonthCompare",
+  "version": "1.0.0",
+  "description": "This month day by day against last month and the last 3 months average (each day of the month). One KPI per chart: drag the Date and the KPI; for a ratio (e.g. Avg Transaction Amount) add the divisor on Divide by. Daily or running total, today left out until complete, tooltip with each of the 3 months by name.",
+  "entry": "index.html",
+  "icon": "icon.png",
+  "formatDialog": true,
+  "previewPages": ["index.html", "format.html"],
+  "encodings": [
+    {
+      "id": "date", "name": "Date",
+      "roles": ["discrete-dimension", "continuous-dimension"],
+      "maxCount": 1, "icon": "letter-x",
+      "tooltip": "The date at DAY level (exact date or DAY(date)), e.g. DAY(transfer_dt). Keep at least the last 5 months on the sheet."
+    },
+    {
+      "id": "kpi", "name": "KPI",
+      "dataType": "numeric", "roles": ["continuous-measure"],
+      "maxCount": 1, "icon": "metric",
+      "tooltip": "The KPI, e.g. SUM(total_source_amount), SUM(no_of_transactions), COUNTD(customer_id)."
+    },
+    {
+      "id": "divideBy", "name": "Divide by",
+      "dataType": "numeric", "roles": ["continuous-measure"],
+      "maxCount": 1, "icon": "letter-y",
+      "tooltip": "Optional, for a ratio: KPI ÷ this. E.g. Avg Transaction Amount = SUM(total_source_amount) ÷ SUM(no_of_transactions); Transactions per Customer = SUM(no_of_transactions) ÷ COUNTD(customer_id)."
+    }
+  ]
+}

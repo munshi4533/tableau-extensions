@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="ext-version" content="1.0.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Format Month Compare</title>
+  <link rel="stylesheet" href="./format.css?v=1.0.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.0"></script>
+  <script src="./format.js?v=1.0.0" defer></script>
+</head>
+<body>
+  <form id="form" class="fx" autocomplete="off">
+    <header class="fx-top">
+      <h1>Format Month Compare</h1>
+      <p>Changes preview live on the sheet.</p>
+      <nav class="fx-tabs" id="tabs">
+        <button type="button" data-tab="kpi" class="on">KPI</button>
+        <button type="button" data-tab="lines">Lines</button>
+        <button type="button" data-tab="look">Look</button>
+      </nav>
+    </header>
+    <main class="fx-body">
+      <div class="fx-tab" data-pane="kpi">
+        <section>
+          <h2>KPI</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Name <input type="text" name="kpiName" id="kpiName" /></label>
+          </div>
+          <p class="fx-hint" id="kpiHint"></p>
+          <p class="fx-hint">For a ratio, put the divisor on <b>Divide by</b> on the Marks card: e.g. Avg Transaction Amount = SUM(total_source_amount) ÷ SUM(no_of_transactions); Transactions per Customer = SUM(no_of_transactions) ÷ COUNTD(customer_id).</p>
+        </section>
+        <section>
+          <h2>Last 3 months</h2>
+          <div class="fx-grid"><label class="fx-field">The 3-month average = <select name="l3Mode" id="l3Mode"><option value="skip">The 3 months before last month</option><option value="prev">The 3 months before this month</option></select></label></div>
+          <p class="fx-hint" id="l3Hint"></p>
+        </section>
+        <section>
+          <h2>Daily / Running total</h2>
+          <div class="fx-grid"><label class="fx-field">Start with <select name="mode"><option value="daily">Daily</option><option value="cum">Running total</option></select></label></div>
+          <label class="fx-check"><input type="checkbox" name="btnMode" /> Daily / Running total buttons on the chart</label>
+          <p class="fx-hint" id="cumHint" hidden>This KPI is (or divides by) a unique count: it is always shown per day, because unique counts don't add up into a running total.</p>
+        </section>
+        <section>
+          <h2>Numbers and tooltip</h2>
+          <label class="fx-check"><input type="checkbox" name="skipToday" /> Today is not complete yet: draw it lighter and leave it out of the numbers</label>
+          <label class="fx-check"><input type="checkbox" name="showStats" /> Numbers above the chart <small>(this month vs the same days of last month and of the 3 months)</small></label>
+          <label class="fx-check"><input type="checkbox" name="tipMonths" /> Tooltip: each of the 3 months by name, under the average</label>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="lines" hidden>
+        <section>
+          <h2>The three lines</h2>
+          <div class="fx-lines">
+            <span class="h"></span><span class="h">Show</span><span class="h">Color</span><span class="h">Line</span><span class="h">Width</span>
+            <span class="n">This month</span><span class="c">always</span><input type="color" name="mtdColor" />
+            <select name="mtdStyle" class="sty"></select><select name="mtdWidth" class="wid"></select>
+            <span class="n">Last month</span><input type="checkbox" name="showLm" /><input type="color" name="lmColor" />
+            <select name="lmStyle" class="sty"></select><select name="lmWidth" class="wid"></select>
+            <span class="n">3-month avg</span><input type="checkbox" name="showL3" /><input type="color" name="l3Color" />
+            <select name="l3Style" class="sty"></select><select name="l3Width" class="wid"></select>
+          </div>
+        </section>
+        <section>
+          <h2>Shape</h2>
+          <label class="fx-check"><input type="checkbox" name="lineSmooth" /> Smooth lines</label>
+          <label class="fx-check"><input type="checkbox" name="mtdArea" /> Soft shade under this month</label>
+          <div class="fx-grid">
+            <label class="fx-field">Dots <select name="markers"><option value="last">The latest day of this month</option><option value="all">Every day</option><option value="none">None</option></select></label>
+          </div>
+          <label class="fx-check"><input type="checkbox" name="labelLast" /> Value of the latest day</label>
+        </section>
+        <section>
+          <h2>Axes and legend</h2>
+          <label class="fx-check"><input type="checkbox" name="gridlines" /> Gridlines</label>
+          <label class="fx-check"><input type="checkbox" name="showYAxis" /> Value axis</label>
+          <div class="fx-grid"><label class="fx-field">Value axis starts <select name="yStart"><option value="auto">At 0 (fitted for a ratio)</option><option value="zero">Always at 0</option><option value="fit">Fitted to the values</option></select></label></div>
+          <label class="fx-check"><input type="checkbox" name="showLegend" /> Legend</label>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="look" hidden>
+        <section>
+          <h2>Title</h2>
+          <label class="fx-check"><input type="checkbox" name="showTitle" /> Title</label>
+          <label class="fx-check"><input type="checkbox" name="showSubtitle" /> "· per day" / "· running total" after the title</label>
+          <div class="fx-grid">
+            <label class="fx-field">Small text above <input type="text" name="eyebrow" placeholder="(none)" /></label>
+            <label class="fx-field">Title <input type="text" name="title" placeholder="The KPI name" /></label>
+          </div>
+        </section>
+        <section>
+          <h2>Colors</h2>
+          <div class="fx-grid">
+            <label class="fx-color">Up (ahead) <input type="color" name="upColor" /></label>
+            <label class="fx-color">Down (behind) <input type="color" name="downColor" /></label>
+          </div>
+          <p class="fx-hint">Line colors: Lines tab.</p>
+        </section>
+        <section>
+          <h2>Text</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Font <select name="fontFamily"><option value="system">System (default)</option><option value="tableau">Tableau (Benton Sans)</option><option value="arial">Arial</option><option value="helvetica">Helvetica</option><option value="segoe">Segoe UI</option><option value="georgia">Georgia</option></select></label>
+            <label class="fx-field">Title size <select name="titleSize"><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>18</option><option>20</option></select></label>
+            <label class="fx-field">Numbers size <select name="bigSize"><option>20</option><option>24</option><option>28</option><option>32</option><option>36</option></select></label>
+            <label class="fx-field">Numbers weight <select name="bigWeight"><option value="400">Regular</option><option value="300">Light</option><option value="600">Semibold</option><option value="700">Bold</option></select></label>
+            <label class="fx-field">Axes size <select name="axisSize"><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option></select></label>
+            <label class="fx-field">Legend size <select name="legendSize"><option>10</option><option>11</option><option>12</option><option>13</option></select></label>
+          </div>
+        </section>
+        <section>
+          <h2>Background</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Background <select name="background"><option value="transparent">Transparent</option><option value="white">White</option><option value="custom">Custom color</option></select></label>
+            <label class="fx-color" id="bgColorField">Color <input type="color" name="bgColor" /></label>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="fx-foot">
+      <button type="button" id="reset" class="fx-btn ghost">Reset to defaults</button>
+      <span class="fx-spacer"></span>
+      <button type="button" id="cancel" class="fx-btn ghost">Cancel</button>
+      <button type="button" id="ok" class="fx-btn primary">OK</button>
+    </footer>
+  </form>
+</body>
+</html>

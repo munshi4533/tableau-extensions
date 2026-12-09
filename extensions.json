@@ -54,6 +54,15 @@
     "preview": "extensions/kpi-explorer/dev/preview.html"
   },
   {
+    "id": "month-compare",
+    "name": "Month Compare",
+    "version": "1.0.0",
+    "description": "This month day by day against last month and the last 3 months average (each day of the month). One KPI per chart: drag the Date and the KPI; for a ratio (e.g. Avg Transaction Amount) add the divisor on Divide by. Daily or running total, today left out until complete, tooltip with each of the 3 months by name.",
+    "manifestName": "MonthCompare",
+    "trex": "manifests/MonthCompare.trex",
+    "preview": "extensions/month-compare/dev/preview.html"
+  },
+  {
     "id": "multi-trend",
     "name": "Multi Measure Trend",
     "version": "1.0.5",

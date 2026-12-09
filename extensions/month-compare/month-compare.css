@@ -1,0 +1,67 @@
+/* Month Compare – Tableau Viz Extension */
+:root { --font: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --surface: transparent; --ink-1: #101114; --ink-2: #565a63; --ink-3: #8c9099; --line: #eceef2; --soft: #f2f3f5;
+  --up: #14804a; --down: #c8372d; --title-size: 15px; --big-size: 28px; --big-weight: 300; --legend-size: 11px; --axis-color: #8c9099; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background: var(--surface); color: var(--ink-1); font-family: var(--font); font-size: 12px; }
+.mc-root { position: fixed; inset: 0; display: flex; flex-direction: column; padding: 10px 12px 4px; gap: 6px; }
+.mc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 14px; flex-wrap: wrap; flex: none; }
+.mc-top:has(.mc-heading:empty):has(.mc-controls:empty) { display: none; }
+.mc-heading { min-width: 0; }
+.mc-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.mc-eyebrow:empty, .mc-title:empty { display: none; }
+.mc-title { font-size: var(--title-size); font-weight: 600; color: var(--ink-1); margin-top: 1px; }
+.mc-title small { font-weight: 400; color: var(--ink-3); font-size: .85em; }
+.mc-controls { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; margin-left: auto; }
+.mc-seg { display: inline-flex; background: var(--soft); border-radius: 10px; padding: 3px; }
+.mc-seg button { font: inherit; font-size: 11.5px; border: 0; background: none; color: var(--ink-2); padding: 4px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.mc-seg button:hover:not(:disabled) { color: var(--ink-1); }
+.mc-seg button.on { background: #fff; color: var(--ink-1); font-weight: 600; box-shadow: 0 1px 3px rgba(16,17,20,.12); }
+.mc-seg button:disabled { opacity: .4; cursor: not-allowed; }
+
+.mc-stats { display: flex; flex-wrap: wrap; flex: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.mc-stats:empty { display: none; }
+.mc-stats > div { flex: 1 1 170px; padding: 8px 16px; border-left: 1px solid var(--line); min-width: 0; }
+.mc-stats > div:first-child { border-left: 0; padding-left: 0; }
+.mc-stats > div > span { display: block; font-size: 10.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-stats b { display: block; font-size: var(--big-size); font-weight: var(--big-weight); letter-spacing: -.015em; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mc-stats small { display: block; font-size: 10.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-chip { display: inline-block; font-weight: 600; padding: 0 6px; border-radius: 20px; margin-right: 4px; }
+.mc-chip.up { color: var(--up); background: color-mix(in srgb, var(--up) 12%, transparent); }
+.mc-chip.down { color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
+
+.mc-legend { display: flex; gap: 4px 16px; flex-wrap: wrap; font-size: var(--legend-size); color: var(--ink-2); flex: none; }
+.mc-legend:empty { display: none; }
+.mc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mc-legend svg { width: 20px; height: 8px; flex: none; }
+.mc-chart { position: relative; flex: 1 1 auto; min-height: 0; }
+.mc-svg { display: block; overflow: visible; }
+.mc-svg text { font-family: var(--font); font-variant-numeric: tabular-nums; }
+.mc-grid { stroke: #f0f1f4; }
+.mc-axis { fill: var(--axis-color); }
+.mc-hit { cursor: pointer; }
+.mc-band { fill: rgba(49,86,211,.07); pointer-events: none; }
+.mc-note { font-size: 10.5px; color: var(--ink-3); flex: none; }
+.mc-note:empty { display: none; }
+
+.mc-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--ink-2); padding: 20px; line-height: 1.5; }
+.mc-empty[hidden] { display: none; }
+.mc-tooltip { position: fixed; z-index: 50; pointer-events: none; background: #101114; color: #fff; border-radius: 9px; box-shadow: 0 8px 24px rgba(0,0,0,.22); padding: 8px 11px; min-width: 200px; font-size: 11.5px; }
+.mc-tooltip[hidden] { display: none; }
+.mc-tt-head { font-weight: 700; margin-bottom: 4px; }
+.mc-tt-row { display: flex; justify-content: space-between; gap: 14px; color: #d6d8de; }
+.mc-tt-row span { display: inline-flex; align-items: center; }
+.mc-tt-row i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.mc-tt-row b { color: #fff; font-variant-numeric: tabular-nums; }
+.mc-tt-row em { font-style: normal; font-weight: 600; margin-left: 5px; }
+.mc-tt-row em.up { color: #6fd39b; } .mc-tt-row em.down { color: #ff8a80; }
+.mc-tt-sub { display: flex; justify-content: space-between; gap: 14px; padding-left: 14px; color: #a9adb7; font-size: 11px; font-variant-numeric: tabular-nums; }
+.mc-tt-sep { border-top: 1px solid #2c3038; margin: 5px 0; }
+.mc-tt-foot { color: #9ea2ab; font-size: 10.5px; }
+
+body.is-updating #chart, body.is-updating #stats { opacity: .5; transition: opacity .2s; }
+.ext-updating { position: fixed; top: 6px; right: 8px; z-index: 30; display: none; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: #fff; border: 1px solid rgba(11,11,11,.12); box-shadow: 0 2px 8px rgba(0,0,0,.08); font-size: 11px; color: #52514e; }
+body.is-updating .ext-updating { display: inline-flex; }
+.ext-updating i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #d9d8d2; border-top-color: #2a78d6; animation: ext-spin .8s linear infinite; }
+@keyframes ext-spin { to { transform: rotate(360deg); } }
+body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; display: grid; place-items: center; font: 12px -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #898781; background: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.035) 50%, transparent 100%) 0 0 / 200% 100%; animation: ext-shimmer 1.4s linear infinite; pointer-events: none; }
+@keyframes ext-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
