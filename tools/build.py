@@ -174,6 +174,11 @@ def build_previews(m):
         (dev / name).write_text(out)
 
 
+def guide_link(m):
+    # extensions/<id>/guide.html: a "How to use" page for the team
+    return f'<a class="btn" href="extensions/{esc(m["id"])}/guide.html">How to use</a>\n          ' if (EXT_DIR / m['id'] / 'guide.html').exists() else ''
+
+
 def landing(exts, repo):
     base = f"https://{repo['githubUser']}.github.io/{repo['repoName']}"
     cards = []
@@ -186,7 +191,7 @@ def landing(exts, repo):
         <p>{esc(m.get('description', ''))}</p>
         <div class="links">
           <a class="btn" href="manifests/{esc(m['manifestName'])}.trex" download>Download .trex</a>
-          <a href="extensions/{esc(m['id'])}/dev/preview.html">Live preview (sample data)</a>
+          {guide_link(m)}<a href="extensions/{esc(m['id'])}/dev/preview.html">Live preview (sample data)</a>
         </div>
       </div>
     </article>''')

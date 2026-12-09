@@ -1,5 +1,7 @@
 # Month Compare
 
+**How to use (for the team):** [guide.html](guide.html), on the site: `https://munshi4533.github.io/tableau-extensions/extensions/month-compare/guide.html`
+
 This month, day by day, against **last month** and the **last 3 months average**: one KPI per chart.
 
 ## Setup
