@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.0" />
+  <meta name="ext-version" content="1.1.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Month Compare</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.0" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.0"></script>
-  <script src="./format.js?v=1.0.0" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.1.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.1.0"></script>
+  <script src="./format.js?v=1.1.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -31,9 +31,12 @@
           <p class="fx-hint">For a ratio, put the divisor on <b>Divide by</b> on the Marks card: e.g. Avg Transaction Amount = SUM(total_source_amount) ÷ SUM(no_of_transactions); Transactions per Customer = SUM(no_of_transactions) ÷ COUNTD(customer_id).</p>
         </section>
         <section>
-          <h2>Last 3 months</h2>
-          <div class="fx-grid"><label class="fx-field">The 3-month average = <select name="l3Mode" id="l3Mode"><option value="skip">The 3 months before last month</option><option value="prev">The 3 months before this month</option></select></label></div>
-          <p class="fx-hint" id="l3Hint"></p>
+          <h2>Compare with (the average line)</h2>
+          <div class="fx-grid"><label class="fx-field">Average of <select name="cmp" id="cmp"><option value="3">The last 3 months</option><option value="6">The last 6 months</option><option value="9">The last 9 months</option><option value="custom">Custom months</option></select></label></div>
+          <div class="fx-grid" id="customFields"><label class="fx-field">From <input type="month" name="cmpFrom" /></label><label class="fx-field">To <input type="month" name="cmpTo" /></label></div>
+          <label class="fx-check"><input type="checkbox" name="skipLm" /> Leave last month out of the 3 / 6 / 9 months <small>(it has its own line)</small></label>
+          <label class="fx-check"><input type="checkbox" name="btnCmp" /> "Compare with" dropdown on the chart <small>(viewers can change it)</small></label>
+          <p class="fx-hint" id="cmpHint"></p>
         </section>
         <section>
           <h2>Daily / Running total</h2>
@@ -45,7 +48,7 @@
           <h2>Numbers and tooltip</h2>
           <label class="fx-check"><input type="checkbox" name="skipToday" /> Today is not complete yet: draw it lighter and leave it out of the numbers</label>
           <label class="fx-check"><input type="checkbox" name="showStats" /> Numbers above the chart <small>(this month vs the same days of last month and of the 3 months)</small></label>
-          <label class="fx-check"><input type="checkbox" name="tipMonths" /> Tooltip: each of the 3 months by name, under the average</label>
+          <label class="fx-check"><input type="checkbox" name="tipMonths" /> Tooltip: the months of the average by name (up to 6; more: the highest and lowest)</label>
         </section>
       </div>
       <div class="fx-tab" data-pane="lines" hidden>
@@ -95,6 +98,13 @@
             <label class="fx-color">Down (behind) <input type="color" name="downColor" /></label>
           </div>
           <p class="fx-hint">Line colors: Lines tab.</p>
+        </section>
+        <section>
+          <h2>Tooltip</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Tooltip <select name="tipStyle"><option value="light">Light (white)</option><option value="dark">Dark</option><option value="custom">Custom color</option></select></label>
+            <label class="fx-color" id="tipBgField">Color <input type="color" name="tipBg" /></label>
+          </div>
         </section>
         <section>
           <h2>Text</h2>

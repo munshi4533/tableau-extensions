@@ -2,8 +2,9 @@
  * One KPI, day by day through the month (1–31), three lines:
  *   This month  = the month of the latest date in the data (like {MAX([date])}), up to that date
  *   Last month  = the month before
- *   3-month avg = for each day of the month, the average of 3 earlier months
- *                 (Format: the 3 months before last month, e.g. Aug–Oct, or the 3 before this month, e.g. Sep–Nov)
+ *   Average     = for each day of the month, the average of earlier months: the last 3 / 6 / 9 months
+ *                 (last month left out by default: it has its own line) or custom months. A small
+ *                 "Compare with" dropdown on the chart lets viewers change it.
  * Ratio KPIs: put the divisor on "Divide by" (KPI ÷ it). Ratios of several months divide the totals,
  * like SUM(a) / SUM(b) in Tableau.
  * Daily or running total. Today (not complete yet) is drawn lighter and left out of the numbers.
@@ -17,11 +18,15 @@
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const DEFAULTS = {
     eyebrow: '', title: '', showTitle: true, showSubtitle: true, kpiName: '',
-    l3Mode: 'skip', // skip: the 3 months before last month (e.g. Aug, Sep, Oct) | prev: the 3 months before this month (Sep, Oct, Nov)
+    cmp: '3', // the average: '3' | '6' | '9' (last N months) | 'custom' (cmpFrom – cmpTo)
+    cmpFrom: '', cmpTo: '', // yyyy-mm, for custom
+    skipLm: true, // leave last month out of the average (it has its own line)
+    btnCmp: true, // the "Compare with" dropdown on the chart
     mode: 'daily', btnMode: true, // daily | cum (running total)
     skipToday: true, // today's date is not complete yet: drawn lighter, left out of the numbers
     showStats: false, // the numbers above the chart
     showLegend: true, tipMonths: true,
+    tipStyle: 'light', tipBg: '#ffffff', // tooltip: light | dark | custom (tipBg)
     showLm: true, showL3: true,
     mtdColor: '#3156d3', mtdStyle: 'solid', mtdWidth: 3,
     lmColor: '#a23b72', lmStyle: 'solid', lmWidth: 2,
@@ -52,6 +57,7 @@
     const ro = new ResizeObserver(debounce(() => { if (model && (document.body.clientWidth !== drawn.w || document.body.clientHeight !== drawn.h)) render(); }, 60));
     ro.observe(document.body);
     $('controls').addEventListener('click', onControl);
+    document.addEventListener('click', (e) => { const pm = $('pickMenu'); if (pm && !pm.hidden && !e.target.closest('.mc-pick')) pm.hidden = true; });
     document.addEventListener('click', (e) => { if (selected && !e.target.closest('.mc-hit, .mc-controls')) { selected = null; selDay = null; sendSelection(); render(); } });
     // Tableau Server draws a blue focus border while the extension has the keyboard focus: hand it back after a click
     document.addEventListener('pointerup', (ev) => setTimeout(() => {
@@ -62,7 +68,7 @@
     ExtMenu.attach(() => { hideTooltip(); return [ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }]; });
     load();
   }
-  const VIEW_OF = { mode: 'mode' };
+  const VIEW_OF = { mode: 'mode', cmp: 'cmp', cmpFrom: 'from', cmpTo: 'to' };
   function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
@@ -189,6 +195,25 @@
   const ym = (t) => { const d = new Date(t); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
   const mName = (k) => MON[((k % 12) + 12) % 12];
   const dim = (k) => new Date(Date.UTC(Math.floor(k / 12), (k % 12) + 1, 0)).getUTCDate(); // days in the month
+  const mY = (k) => `${mName(k)}-${String(Math.floor(k / 12)).slice(2)}`; // Nov-26
+  const span = (ks) => (!ks.length ? '' : ks.length === 1 ? mY(ks[0]) : `${mY(ks[0])} – ${mY(ks[ks.length - 1])}`);
+  const parseYm = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})/); return m ? +m[1] * 12 + (+m[2] - 1) : null; };
+  const ymIso = (k) => `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`;
+  // the months of the average
+  function lastN (cur, n) { const end = cfg.skipLm ? cur - 2 : cur - 1; const out = []; for (let k = end - n + 1; k <= end; k++) out.push(k); return out; }
+  function cmpSpec (cur) {
+    const c = String(view.cmp || cfg.cmp || '3');
+    if (c === 'custom') {
+      let a = view.cmp ? view.from : parseYm(cfg.cmpFrom); let b = view.cmp ? view.to : parseYm(cfg.cmpTo);
+      if (a !== null && a !== undefined && b !== null && b !== undefined) {
+        if (a > b) [a, b] = [b, a]; b = Math.min(b, cur - 1);
+        const ks = []; for (let k = a; k <= b; k++) ks.push(k);
+        if (ks.length) return { id: 'custom', ks, label: ks.length === 1 ? 'Custom month' : `Custom ${ks.length}-month avg` };
+      }
+    }
+    const n = [3, 6, 9].includes(+c) ? +c : 3;
+    return { id: String(n), ks: lastN(cur, n), label: `${n}-month avg` };
+  }
   const kpiName = () => cfg.kpiName || (model && model.kpiRaw) || '';
   const vMode = () => (model && model.distinctSum ? 'daily' : (view.mode || cfg.mode));
   function todayUTC () { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
@@ -198,8 +223,8 @@
     const hi = model.hi; const cur = ym(hi); const domHi = new Date(hi).getUTCDate();
     const lastFullT = cfg.skipToday && hi >= todayUTC() ? hi - DAY : hi;
     const nFull = ym(lastFullT) === cur ? new Date(lastFullT).getUTCDate() : 0; // complete days this month
-    const L3 = cfg.l3Mode === 'prev' ? [cur - 3, cur - 2, cur - 1] : [cur - 4, cur - 3, cur - 2];
-    return { cur, domHi, nFull, todayOut: lastFullT < hi, L3, L3have: L3.filter((k) => model.months.has(k)), lmHave: model.months.has(cur - 1) };
+    const spec = cmpSpec(cur); const L3 = spec.ks;
+    return { cur, domHi, nFull, todayOut: lastFullT < hi, spec, L3, L3have: L3.filter((k) => model.months.has(k)), lmHave: model.months.has(cur - 1) };
   }
   // one day of the month, over a set of months: plain = the average of the months; ratio = their totals divided
   function dayVal (F, ks, d) {
@@ -220,9 +245,9 @@
   }
   const valAt = (F, ks, d, cum) => (cum ? cumVal(F, ks, d) : dayVal(F, ks, d));
   function seriesList (F) {
-    const out = [{ id: 'mtd', ks: [F.cur], name: `This month (${mName(F.cur)})`, short: mName(F.cur), color: cfg.mtdColor, style: cfg.mtdStyle, width: +cfg.mtdWidth || 3, last: F.domHi }];
-    if (cfg.showLm && F.lmHave) out.push({ id: 'lm', ks: [F.cur - 1], name: `Last month (${mName(F.cur - 1)})`, short: mName(F.cur - 1), color: cfg.lmColor, style: cfg.lmStyle, width: +cfg.lmWidth || 2, last: dim(F.cur - 1) });
-    if (cfg.showL3 && F.L3have.length) out.push({ id: 'l3', ks: F.L3have, name: `Last 3 months avg (${F.L3have.map(mName).join(', ')})`, short: '3-month avg', color: cfg.l3Color, style: cfg.l3Style, width: +cfg.l3Width || 2, last: 31 });
+    const out = [{ id: 'mtd', ks: [F.cur], name: `MTD (${mY(F.cur)})`, short: 'MTD', color: cfg.mtdColor, style: cfg.mtdStyle, width: +cfg.mtdWidth || 3, last: F.domHi }];
+    if (cfg.showLm && F.lmHave) out.push({ id: 'lm', ks: [F.cur - 1], name: `Last month (${mY(F.cur - 1)})`, short: 'Last month', color: cfg.lmColor, style: cfg.lmStyle, width: +cfg.lmWidth || 2, last: dim(F.cur - 1) });
+    if (cfg.showL3 && F.L3have.length) out.push({ id: 'l3', ks: F.L3have, name: `${F.spec.label} (${span(F.L3)})`, short: F.spec.label, color: cfg.l3Color, style: cfg.l3Style, width: +cfg.l3Width || 2, last: 31 });
     return out;
   }
 
@@ -248,10 +273,10 @@
     chrome();
     drawStats(F, cum);
     const notes = [];
-    if (F.todayOut) notes.push(`${new Date(model.hi).getUTCDate()} ${mName(F.cur)} (today) is not complete yet: drawn lighter${cfg.showStats ? ' and left out of the numbers' : ''}.`);
+    if (F.todayOut) notes.push(`${new Date(model.hi).getUTCDate()} ${mY(F.cur)} (today) is not complete yet: drawn lighter${cfg.showStats ? ' and left out of the numbers' : ''}.`);
     const miss = F.L3.filter((k) => !model.months.has(k));
-    if (cfg.showL3 && miss.length) notes.push(miss.length === 3 ? `No data for ${F.L3.map(mName).join(', ')} on the sheet: keep at least the last 5 months for the 3-month average.` : `No data for ${miss.map(mName).join(', ')} on the sheet: the 3-month average uses ${F.L3have.map(mName).join(', ')}.`);
-    if (cfg.showLm && !F.lmHave) notes.push(`No data for ${mName(F.cur - 1)} (last month) on the sheet.`);
+    if (cfg.showL3 && miss.length) notes.push(miss.length === F.L3.length ? `No data for ${span(F.L3)} on the sheet: no average to show.` : `No data for ${miss.map(mY).join(', ')} on the sheet: the average uses the other ${F.L3have.length} month${F.L3have.length === 1 ? '' : 's'}.`);
+    if (cfg.showLm && !F.lmHave) notes.push(`No data for ${mY(F.cur - 1)} (last month) on the sheet.`);
     if (model.distinctSum && (view.mode || cfg.mode) === 'cum') notes.push('Unique counts are shown per day (they don\'t add up into a running total).');
     $('note').textContent = notes.join(' ');
     if (cfg.showLegend) {
@@ -269,12 +294,37 @@
     const name = kpiName();
     const sub = model && !model.empty && !model.error && cfg.showSubtitle ? ` <small>· ${vMode() === 'cum' ? 'running total' : 'per day'}</small>` : '';
     $('title').innerHTML = cfg.showTitle && (cfg.title || name) ? esc(cfg.title || name) + sub : '';
-    if (!model || model.empty || model.error || !cfg.btnMode) { $('controls').innerHTML = ''; return; }
-    const off = model.distinctSum;
-    const tip = 'Unique counts do not add up day by day (a customer would be counted once per day), so there is no running total for this KPI.';
-    $('controls').innerHTML = `<span class="mc-seg" data-ctl="mode">${[['daily', 'Daily'], ['cum', 'Running total']].map(([v, t]) => `<button type="button" data-v="${v}" class="${v === vMode() ? 'on' : ''}" ${off && v === 'cum' ? `disabled title="${esc(tip)}"` : ''}>${t}</button>`).join('')}</span>`;
+    if (!model || model.empty || model.error) { $('controls').innerHTML = ''; return; }
+    let html = '';
+    if (cfg.btnCmp && cfg.showL3 && CUR) html += pickHtml(CUR.F);
+    if (cfg.btnMode) {
+      const off = model.distinctSum;
+      const tip = 'Unique counts do not add up day by day (a customer would be counted once per day), so there is no running total for this KPI.';
+      html += `<span class="mc-seg" data-ctl="mode">${[['daily', 'Daily'], ['cum', 'Running total']].map(([v, t]) => `<button type="button" data-v="${v}" class="${v === vMode() ? 'on' : ''}" ${off && v === 'cum' ? `disabled title="${esc(tip)}"` : ''}>${t}</button>`).join('')}</span>`;
+    }
+    $('controls').innerHTML = html;
+  }
+  // the small "Compare with" dropdown
+  const CHEV = '<svg viewBox="0 0 10 10"><path d="M2 3.5 L5 6.5 L8 3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+  function pickHtml (F) {
+    const sp = F.spec; const dash = DASH[cfg.l3Style] ? 'dashed' : 'solid';
+    const opt = (n) => { const ks = lastN(F.cur, n); const miss = ks.filter((k) => !model.months.has(k)).length; return `<button type="button" class="mc-opt ${sp.id === String(n) ? 'on' : ''}" data-cmp="${n}">Last ${n} months avg <span>${esc(span(ks))}${miss ? ` · ${miss} missing` : ''}</span></button>`; };
+    const first = Math.min(...model.months.keys()); const months = []; for (let k = first; k <= F.cur - 1; k++) months.push(k);
+    const a = sp.id === 'custom' ? sp.ks[0] : Math.max(first, F.cur - 4); const b = sp.id === 'custom' ? sp.ks[sp.ks.length - 1] : Math.max(first, F.cur - 2);
+    const sel = (id, v) => `<select id="${id}">${months.map((k) => `<option value="${k}" ${k === v ? 'selected' : ''}>${mY(k)}</option>`).join('')}</select>`;
+    return `<span class="mc-pick"><button type="button" class="mc-pick-btn" id="pickBtn"><i style="border-top:2px ${dash} ${esc(cfg.l3Color)}"></i><small>vs</small> <b>${esc(sp.label)}</b> <small>${esc(span(F.L3))}</small>${CHEV}</button>
+      <span class="mc-menu" id="pickMenu" hidden><span class="mc-menu-h">Compare with</span>${[3, 6, 9].map(opt).join('')}
+      <span class="mc-custom"><span>Custom</span>${sel('cFrom', a)}<span>to</span>${sel('cTo', b)}<button type="button" id="cGo">Show</button></span>
+      <span class="mc-menu-f">${cfg.skipLm ? `${esc(mY(F.cur - 1))} (last month) is left out of the 3 / 6 / 9 months: it has its own line` : `The 3 / 6 / 9 months include ${esc(mY(F.cur - 1))} (last month)`}</span></span></span>`;
   }
   function onControl (e) {
+    if (e.target.closest('#pickBtn')) { const m = $('pickMenu'); m.hidden = !m.hidden; hideTooltip(); return; }
+    if (e.target.closest('.mc-menu')) {
+      const o = e.target.closest('[data-cmp]');
+      if (o) { view.cmp = o.dataset.cmp; delete view.from; delete view.to; saveView(); saveStartView(); render(); return; }
+      if (e.target.id === 'cGo') { view.cmp = 'custom'; view.from = +$('cFrom').value; view.to = +$('cTo').value; if (view.from > view.to) [view.from, view.to] = [view.to, view.from]; saveView(); saveStartView(); render(); }
+      return;
+    }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g || b.disabled) return;
     view[g.dataset.ctl] = b.dataset.v; saveView(); saveStartView();
     render();
@@ -284,17 +334,17 @@
   function drawStats (F, cum) {
     if (!cfg.showStats) return;
     const u = model.unit; const n = F.nFull;
-    if (!n) { $('stats').innerHTML = `<div><span>This month</span><b>–</b><small>no complete day in ${mName(F.cur)} yet</small></div>`; return; }
+    if (!n) { $('stats').innerHTML = `<div><span>MTD</span><b>–</b><small>no complete day in ${mY(F.cur)} yet</small></div>`; return; }
     // the same days compared: 1–n of this month, of last month and of the 3 months
     const perDay = model.kpiDistinct; // unique counts: average per day
     const val = (ks, d) => { const v = cumVal(F, ks, d); return v === null ? null : perDay ? v / d : v; };
     const vM = val([F.cur], n); const vL = F.lmHave ? val([F.cur - 1], n) : null; const v3 = F.L3have.length ? val(F.L3have, n) : null;
     const what = perDay ? 'average per day' : model.ratio ? `days 1–${n}` : 'month to date';
     const cells = [];
-    cells.push(`<div><span>This month · 1–${n} ${mName(F.cur)}</span><b>${esc(fmtNum(vM, u))}</b><small>${what}</small></div>`);
-    if (F.lmHave) { const g = pct(vM, vL); cells.push(`<div><span>Last month · 1–${n} ${mName(F.cur - 1)}</span><b>${esc(fmtNum(vL, u))}</b><small>${chip(g)}${g === null ? '' : g >= 0 ? 'this month is ahead' : 'this month is behind'}</small></div>`); }
-    if (F.L3have.length) cells.push(`<div><span>3-month avg · days 1–${n}</span><b>${esc(fmtNum(v3, u))}</b><small>${chip(pct(vM, v3))}${F.L3have.map(mName).join(', ')}</small></div>`);
-    if (F.lmHave) { const full = dim(F.cur - 1); cells.push(`<div><span>Last month · whole ${mName(F.cur - 1)}</span><b>${esc(fmtNum(val([F.cur - 1], full), u))}</b><small>${perDay ? 'average per day' : model.ratio ? 'the whole month' : 'total'}</small></div>`); }
+    cells.push(`<div><span>MTD · 1–${n} ${mY(F.cur)}</span><b>${esc(fmtNum(vM, u))}</b><small>${what}</small></div>`);
+    if (F.lmHave) { const g = pct(vM, vL); cells.push(`<div><span>Last month · 1–${n} ${mY(F.cur - 1)}</span><b>${esc(fmtNum(vL, u))}</b><small>${chip(g)}${g === null ? '' : g >= 0 ? 'this month is ahead' : 'this month is behind'}</small></div>`); }
+    if (F.L3have.length) cells.push(`<div><span>${esc(F.spec.label)} · days 1–${n}</span><b>${esc(fmtNum(v3, u))}</b><small>${chip(pct(vM, v3))}${esc(span(F.L3))}</small></div>`);
+    if (F.lmHave) { const full = dim(F.cur - 1); cells.push(`<div><span>Last month · whole ${mY(F.cur - 1)}</span><b>${esc(fmtNum(val([F.cur - 1], full), u))}</b><small>${perDay ? 'average per day' : model.ratio ? 'the whole month' : 'total'}</small></div>`); }
     $('stats').innerHTML = cells.join('');
   }
 
@@ -394,21 +444,31 @@
     const u = model.unit; const mtd = S[0];
     const fullTo = F.todayOut ? F.domHi - 1 : F.domHi;
     const v0 = d <= fullTo ? mtd.v[d - 1] : null; // compare only complete days
-    const dn = (k) => `${d} ${mName(k)}`;
+    const dn = (k) => (d > dim(k) ? `${mY(k)} (no day ${d})` : `${d} ${mY(k)}`);
     const vs = (v) => { const g = pct(v0, v); return g === null ? '' : `<em class="${g >= 0 ? 'up' : 'down'}">${Math.round(g * 100) > 0 ? '+' : ''}${Math.round(g * 100) || 0}%</em>`; };
     let html = `<div class="mc-tt-head">Day ${d}${cum ? ' · running total to day ' + d : ''}</div>`;
     S.forEach((s, i) => {
       const v = s.v[d - 1];
-      const label = s.id === 'l3' ? s.short : d > dim(s.ks[0]) ? `${mName(s.ks[0])} (no day ${d})` : dn(s.ks[0]);
+      const when = s.id === 'l3' ? span(F.L3) : dn(s.ks[0]);
       if (s.id === 'l3') html += '<div class="mc-tt-sep"></div>';
-      html += `<div class="mc-tt-row"><span><i style="background:${esc(s.color)}"></i>${esc(label)}</span><b>${v === null ? '–' : esc(fmtNum(v, u))}${i ? vs(v) : ''}</b></div>`;
+      html += `<div class="mc-tt-row"><span><i style="background:${esc(s.color)}"></i>${esc(s.short)}<em>· ${esc(when)}</em></span><b>${v === null ? '–' : esc(fmtNum(v, u))}${i ? vs(v) : ''}</b></div>`;
       if (s.id === 'l3' && cfg.tipMonths) {
-        s.ks.forEach((k) => { const mv = d > dim(k) && !cum ? null : valAt(F, [k], d, cum); html += `<div class="mc-tt-sub"><span>${esc(d > dim(k) ? mName(k) : dn(k))}</span><span>${d > dim(k) && !cum ? 'no day ' + d : esc(fmtNum(mv, u))}</span></div>`; });
+        const each = s.ks.map((k) => ({ k, v: d > dim(k) && !cum ? null : valAt(F, [k], d, cum) }));
+        if (each.length <= 6) each.forEach((m) => { html += `<div class="mc-tt-sub"><span>${esc(dn(m.k))}</span><span>${m.v === null ? '–' : esc(fmtNum(m.v, u))}</span></div>`; });
+        else {
+          // a long list: the highest and lowest month for this day
+          const ok = each.filter((m) => m.v !== null && Number.isFinite(m.v));
+          if (ok.length) {
+            const hi = ok.reduce((a, b) => (b.v > a.v ? b : a)); const lo = ok.reduce((a, b) => (b.v < a.v ? b : a));
+            html += `<div class="mc-tt-sub"><span>Highest · ${esc(dn(hi.k))}</span><span>${esc(fmtNum(hi.v, u))}</span></div><div class="mc-tt-sub"><span>Lowest · ${esc(dn(lo.k))}</span><span>${esc(fmtNum(lo.v, u))}</span></div>`;
+          }
+        }
       }
     });
     if (d === F.domHi && F.todayOut) html += '<div class="mc-tt-sep"></div><div class="mc-tt-foot">Today: not complete yet</div>';
-    else if (v0 !== null && S.length > 1) html += `<div class="mc-tt-sep"></div><div class="mc-tt-foot">% = ${esc(mName(F.cur))} vs that line</div>`;
+    else if (v0 !== null && S.length > 1) html += '<div class="mc-tt-sep"></div><div class="mc-tt-foot">% = MTD vs that line</div>';
     const tt = $('tooltip'); tt.innerHTML = html; tt.hidden = false;
+    tt.className = 'mc-tooltip ' + tipClass();
     const r = tt.getBoundingClientRect(); let xx = e.clientX + 16; let yy = e.clientY + 14;
     if (xx + r.width > innerWidth - 4) xx = e.clientX - r.width - 16;
     if (yy + r.height > innerHeight - 4) yy = Math.max(4, e.clientY - r.height - 14);
@@ -471,6 +531,7 @@
     if (!authoring()) return;
     const next = { ...cfg };
     if (view.mode) next.mode = view.mode;
+    if (view.cmp) { next.cmp = view.cmp; if (view.cmp === 'custom') { next.cmpFrom = ymIso(view.from); next.cmpTo = ymIso(view.to); } }
     try { cfg = next; tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
   }
   function applyStyle () {
@@ -480,12 +541,22 @@
     r.setProperty('--big-size', (+cfg.bigSize || 28) + 'px'); r.setProperty('--big-weight', cfg.bigWeight || '300');
     r.setProperty('--legend-size', (+cfg.legendSize || 11) + 'px');
     r.setProperty('--up', cfg.upColor); r.setProperty('--down', cfg.downColor);
+    r.setProperty('--tip-bg', cfg.tipStyle === 'custom' ? cfg.tipBg : cfg.tipStyle === 'dark' ? '#101114' : '#ffffff');
+  }
+  // tooltip: light / dark, or a custom color with dark or light text to match it
+  function tipClass () {
+    if (cfg.tipStyle === 'dark') return 'dark';
+    if (cfg.tipStyle !== 'custom') return 'light';
+    const c = String(cfg.tipBg || '#ffffff').replace('#', ''); if (c.length < 6) return 'light';
+    const lum = (0.299 * parseInt(c.slice(0, 2), 16) + 0.587 * parseInt(c.slice(2, 4), 16) + 0.114 * parseInt(c.slice(4, 6), 16)) / 255;
+    return lum < 0.55 ? 'dark' : 'light';
   }
   function hideTooltip () { const t = $('tooltip'); if (t) t.hidden = true; }
   function showEmpty (html) { const e = $('empty'); e.innerHTML = `<div>${html}</div>`; e.hidden = false; }
   function loadSettings () {
     let saved = {};
     try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
+    if (saved.l3Mode && saved.skipLm === undefined) saved.skipLm = saved.l3Mode !== 'prev'; // 1.0: the 3 months before last month / this month
     cfg = { ...DEFAULTS, ...saved };
   }
   async function openFormatDialog () {

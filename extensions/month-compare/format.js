@@ -5,7 +5,7 @@
 (function () {
   let DEFAULTS = {};
   let ctx = {};
-  let cfg = {}; let original = null; let timer = 0;
+  let cfg = {}; let original = null; let timer = 0; let cur = null;
   const form = document.getElementById('form');
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,9 +27,9 @@
     $('cumHint').hidden = !ctx.distinctSum;
     // the months, named from the latest date
     if (ctx.hi) {
-      const d = new Date(ctx.hi + 'T00:00:00Z'); const cur = d.getUTCFullYear() * 12 + d.getUTCMonth(); const n = (k) => MON[((k % 12) + 12) % 12];
-      const o = $('l3Mode').options; o[0].textContent = `The 3 months before last month (${n(cur - 4)}, ${n(cur - 3)}, ${n(cur - 2)})`; o[1].textContent = `The 3 months before this month (${n(cur - 3)}, ${n(cur - 2)}, ${n(cur - 1)})`;
-      $('l3Hint').textContent = `This month = ${n(cur)} (the month of the latest date), last month = ${n(cur - 1)}. Keep at least the last 5 months on the sheet.`;
+      const d = new Date(ctx.hi + 'T00:00:00Z'); cur = d.getUTCFullYear() * 12 + d.getUTCMonth();
+      const lo = new Date(ctx.lo + 'T00:00:00Z'); const iso = (k) => `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`;
+      form.cmpFrom.min = form.cmpTo.min = iso(lo.getUTCFullYear() * 12 + lo.getUTCMonth()); form.cmpFrom.max = form.cmpTo.max = iso(cur - 1);
     }
     fillSimple(); refresh();
     form.addEventListener('input', (e) => {
@@ -58,8 +58,16 @@
       if (el.type === 'checkbox') el.checked = !!cfg[el.name]; else el.value = cfg[el.name];
     }
   }
+  const mY = (k) => `${MON[((k % 12) + 12) % 12]}-${String(Math.floor(k / 12)).slice(2)}`;
   function refresh () {
     $('bgColorField').hidden = cfg.background !== 'custom';
+    $('tipBgField').hidden = cfg.tipStyle !== 'custom';
+    $('customFields').hidden = cfg.cmp !== 'custom';
+    if (cur !== null) {
+      const end = cfg.skipLm ? cur - 2 : cur - 1;
+      [...$('cmp').options].forEach((o) => { const n = +o.value; if (n) o.textContent = `The last ${n} months (${mY(end - n + 1)} – ${mY(end)})`; });
+      $('cmpHint').textContent = `MTD = ${mY(cur)} (the month of the latest date), last month = ${mY(cur - 1)}. The months must be on the sheet (the data runs from ${ctx.lo} to ${ctx.hi}).`;
+    }
   }
   function scheduleSave () { clearTimeout(timer); timer = setTimeout(save, 250); }
   async function save () {

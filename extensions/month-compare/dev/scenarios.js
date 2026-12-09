@@ -6,7 +6,7 @@
   function daily (M, kpi, div, from) {
     const r = rng(11); const DAY = 864e5;
     const now = new Date(); const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    const start = from !== undefined ? from : Date.UTC(new Date(today).getUTCFullYear(), new Date(today).getUTCMonth() - 4, 1);
+    const start = from !== undefined ? from : Date.UTC(new Date(today).getUTCFullYear(), 0, 1); // data from 1 Jan, like the real sheet
     const columns = ['DAY(transfer_dt)', kpi[0]].concat(div ? [div[0]] : []);
     const data = [];
     for (let t = start; t <= today; t += DAY) {

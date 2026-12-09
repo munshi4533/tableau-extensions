@@ -56,8 +56,8 @@
   {
     "id": "month-compare",
     "name": "Month Compare",
-    "version": "1.0.0",
-    "description": "This month day by day against last month and the last 3 months average (each day of the month). One KPI per chart: drag the Date and the KPI; for a ratio (e.g. Avg Transaction Amount) add the divisor on Divide by. Daily or running total, today left out until complete, tooltip with each of the 3 months by name.",
+    "version": "1.1.0",
+    "description": "This month (MTD) day by day against last month and the average of the last 3 / 6 / 9 months or custom months (each day of the month). One KPI per chart: drag the Date and the KPI; for a ratio (e.g. Avg Transaction Amount) add the divisor on Divide by. Daily or running total, today left out until complete, tooltip with each month by name.",
     "manifestName": "MonthCompare",
     "trex": "manifests/MonthCompare.trex",
     "preview": "extensions/month-compare/dev/preview.html"
