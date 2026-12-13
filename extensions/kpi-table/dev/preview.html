@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="../" />
+  <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
+  <meta charset="utf-8" />
+  <meta name="ext-version" content="1.0.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KPI Table (preview)</title>
+  <link rel="stylesheet" href="./kpi-table.css?v=1.0.0" />
+  <script src="../../shared/dev/mock-tableau.js"></script>
+  <script src="dev/scenarios.js"></script>
+  <script src="../../shared/context-menu.js?v=1.0.0"></script>
+  <script src="./kpi-table.js?v=1.0.0" defer></script>
+</head>
+<body>
+  <div id="app" class="kt-root">
+    <header class="kt-top">
+      <div class="kt-heading" id="heading"></div>
+      <div id="controls" class="kt-controls"></div>
+    </header>
+    <div id="params" class="kt-params"></div>
+    <div id="table" class="kt-wrap"></div>
+    <div id="note" class="kt-note"></div>
+    <div id="empty" class="kt-empty" hidden></div>
+    <div id="tooltip" class="kt-tooltip" role="tooltip" hidden></div>
+  </div>
+</body>
+</html>

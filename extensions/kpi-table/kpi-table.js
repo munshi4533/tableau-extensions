@@ -1,0 +1,566 @@
+/* KPI Table – Tableau Viz Extension
+ * One row per metric (the measures on Metrics), one column per period (the Period field: a date or
+ * your own label like Jan-2026 / W45-2026 / 13 Dec 2026). Tableau computes every cell, so unique
+ * counts are exact; the extension only shows them:
+ *   - soft rounded cells colored per row: heat (low → high), up / down vs the previous period, or off;
+ *   - value, value + change, or change (relative %, or pp for a % metric); lower-is-better rows;
+ *   - the current period (MTD / WTD / today) marked, not colored as if complete;
+ *   - groups, a trend per row, a tooltip (vs previous, vs last year, rank);
+ *   - Breakdown dimensions: hidden when only "All", else a row per value under each metric;
+ *   - Tableau parameters as buttons / dropdowns (changing one changes the parameter).
+ * Click a cell to filter the dashboard to that period.
+ */
+/* global tableau, ExtMenu */
+'use strict';
+
+(function () {
+  const DAY = 864e5;
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const PALETTE = ['#1a9a55', '#3156d3', '#7a4fd6', '#e0782f', '#c2417c', '#0f8fa3', '#8a6d1f', '#5b6cff', '#d4a017', '#2f9e8f'];
+  const DEFAULTS = {
+    eyebrow: '', title: '', showTitle: true, showSub: true, titleIcon: true,
+    show: 'value', btnShow: true, // value | both (value + change) | change
+    color: 'heat', btnColor: true, // heat | change (up / down vs previous) | off
+    lastN: 12, btnRange: true, // the last N periods (0 = all); a Last N / All button
+    partial: 'auto', // the last period is not complete yet: auto (it contains today) | yes | no
+    showTrend: true, // the trend column on the right
+    scale: 'row', // color scale: each row | each metric (all its breakdown rows together)
+    align: 'right', // numbers in the cells: right | center | left
+    numFmt: 'tableau', // tableau (the workbook's number format) | compact (12.3K, 4.5M)
+    metrics: {}, // per metric id: { name, color, lower, hide, group, fmt }
+    params: null, // the parameters to show (names); null = every list parameter
+    paramStyle: {}, paramLabel: {}, paramPos: 'bar', // bar (under the title) | top (next to the buttons)
+    tipStyle: 'light', tipBg: '#ffffff',
+    upColor: '#14804a', downColor: '#c8372d', lowerColor: '#c8372d',
+    cellSize: 'comfortable', // compact | comfortable | roomy
+    radius: 9, frame: true,
+    fontFamily: 'system', titleSize: 15, numSize: 12.5, nameSize: 12.5, headSize: 11,
+    background: 'transparent', bgColor: '#ffffff'
+  };
+
+  let cfg = { ...DEFAULTS };
+  let worksheet = null; let model = null; let lastData = null;
+  let view = {}; let params = []; // the Tableau parameters (objects)
+  const $ = (id) => document.getElementById(id);
+
+  // ================================================================ init + data (same loading as the other extensions)
+  async function init () {
+    try { await tableau.extensions.initializeAsync({ configure: openFormatDialog }); } catch (e) { showEmpty('<b>Could not start the extension.</b><br>' + esc(e.message || e)); return; }
+    worksheet = tableau.extensions.worksheetContent.worksheet;
+    loadSettings();
+    try { view = JSON.parse(sessionStorage.getItem(viewKey()) || '{}') || {}; } catch (e) { view = {}; }
+    document.body.classList.add('is-first-load');
+    worksheet.addEventListener(tableau.TableauEventType.SummaryDataChanged, refresh);
+    try { worksheet.addEventListener(tableau.TableauEventType.FilterChanged, refresh); } catch (e) { /* n/a */ }
+    try { tableau.extensions.settings.addEventListener(tableau.TableauEventType.SettingsChanged, settingsChanged); } catch (e) { /* n/a */ }
+    await readParams(true);
+    const ro = new ResizeObserver(debounce(() => { if (model && (document.body.clientWidth !== drawn.w || document.body.clientHeight !== drawn.h)) render(); }, 80));
+    ro.observe(document.body);
+    $('controls').addEventListener('click', onControl);
+    $('params').addEventListener('click', onParam); $('params').addEventListener('change', onParam);
+    $('controls').addEventListener('change', onParam);
+    $('controls').addEventListener('click', onParam);
+    document.addEventListener('click', (e) => { if (selected && !e.target.closest('.kt-c, .kt-controls, .kt-params')) { selected = null; sendSelection(); paintSelection(); } });
+    // Tableau Server draws a blue focus border while the extension has the keyboard focus: hand it back after a click
+    document.addEventListener('pointerup', (ev) => setTimeout(() => {
+      if (ev.button !== 0 || document.querySelector('.ext-menu')) return;
+      const a = document.activeElement; if (a && a.matches && a.matches('input, select, textarea')) return;
+      try { window.parent.focus(); } catch (e) { /* not allowed here */ }
+    }, 0));
+    ExtMenu.attach(() => { hideTooltip(); return [ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }]; });
+    load();
+  }
+  // ---------------------------------------------------------------- Tableau parameters
+  let paramWatch = new Set();
+  async function readParams (listen) {
+    try { params = await worksheet.getParametersAsync(); } catch (e) { params = []; }
+    if (listen) params.forEach((p) => { if (paramWatch.has(p.name)) return; paramWatch.add(p.name); try { p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await readParams(false); drawParams(); }); } catch (e) { /* n/a */ } });
+  }
+  const isList = (p) => p.allowableValues && p.allowableValues.type === 'list' && (p.allowableValues.allowableValues || []).length;
+  const shownParams = () => (Array.isArray(cfg.params) ? cfg.params.map((n) => params.find((p) => p.name === n)).filter(Boolean) : params.filter(isList));
+  function paramHtml (p) {
+    const label = cfg.paramLabel && cfg.paramLabel[p.name] !== undefined ? cfg.paramLabel[p.name] : p.name;
+    const cur = p.currentValue || {}; const curV = String(cur.value);
+    const style = (cfg.paramStyle && cfg.paramStyle[p.name]) || 'auto';
+    let ctl = '';
+    if (isList(p)) {
+      const vals = p.allowableValues.allowableValues;
+      const buttons = style === 'buttons' || (style === 'auto' && vals.length <= 4);
+      if (buttons) ctl = `<span class="kt-seg" data-param="${esc(p.name)}">${vals.map((v, i) => `<button type="button" data-pv="${i}" class="${String(v.value) === curV ? 'on' : ''}">${esc(v.formattedValue ?? v.value)}</button>`).join('')}</span>`;
+      else ctl = `<select data-param="${esc(p.name)}">${vals.map((v, i) => `<option value="${i}" ${String(v.value) === curV ? 'selected' : ''}>${esc(v.formattedValue ?? v.value)}</option>`).join('')}</select>`;
+    } else {
+      const dt = String(p.dataType || '').toLowerCase();
+      const type = /date/.test(dt) ? 'date' : /int|float|real|number/.test(dt) ? 'number' : 'text';
+      const v = type === 'date' ? String(cur.value || '').slice(0, 10) : (cur.value ?? '');
+      ctl = `<input type="${type}" data-param="${esc(p.name)}" value="${esc(v)}">`;
+    }
+    return `<span class="kt-p">${label ? `<span>${esc(label)}</span>` : ''}${ctl}</span>`;
+  }
+  function drawParams () {
+    const list = shownParams();
+    const html = list.map(paramHtml).join('<span class="kt-p-sep"></span>');
+    const inTop = cfg.paramPos === 'top';
+    $('params').innerHTML = inTop ? '' : html;
+    const slot = $('paramSlot'); if (slot) slot.innerHTML = inTop ? html : '';
+  }
+  async function onParam (e) {
+    const el = e.target.closest('[data-pv], select[data-param], input[data-param]'); if (!el) return;
+    if (e.type === 'click' && !el.matches('[data-pv]')) return;
+    if (e.type === 'change' && el.matches('[data-pv]')) return;
+    const host = el.closest('[data-param]'); const p = params.find((x) => x.name === host.dataset.param); if (!p) return;
+    let nv;
+    if (el.matches('[data-pv]') || el.tagName === 'SELECT') {
+      const i = +(el.dataset.pv ?? el.value); const dv = p.allowableValues.allowableValues[i]; if (!dv) return;
+      nv = dv.value;
+      if (/date/i.test(String(p.dataType)) && typeof nv === 'string') { const t = parseIso(nv); if (t !== null) nv = new Date(t); }
+      if (el.matches('[data-pv]')) [...host.children].forEach((b) => b.classList.toggle('on', b === el));
+    } else {
+      nv = el.type === 'number' ? +el.value : el.type === 'date' ? new Date(parseIso(el.value)) : el.value;
+    }
+    setUpdating(true); setTimeout(() => { if (!loading) setUpdating(false); }, 5000); // a parameter the sheet doesn't use: no data change
+    try { await p.changeValueAsync(nv); } catch (er) { console.warn('Could not change the parameter', er); setUpdating(false); }
+    await readParams(false); drawParams();
+  }
+
+  const VIEW_OF = { show: 'show', color: 'color', lastN: 'range' };
+  async function settingsChanged () {
+    const before = { ...cfg };
+    loadSettings();
+    let dropped = false;
+    for (const k in VIEW_OF) if (JSON.stringify(before[k]) !== JSON.stringify(cfg[k]) && view[VIEW_OF[k]] !== undefined) { delete view[VIEW_OF[k]]; dropped = true; }
+    if (dropped) saveView();
+    render();
+  }
+  const viewKey = () => 'kpitable.view.' + (worksheet && worksheet.name) + '.' + location.pathname;
+  function saveView () { try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ } }
+  let loading = false; let loadAgain = false; let eventTimer = 0;
+  function refresh () { clearTimeout(eventTimer); eventTimer = setTimeout(load, 40); }
+  let lastSig = ''; let emptyTries = 0; let updTimer = 0; let selfSelectAt = 0;
+  const EMPTY_WAITS = [400, 800, 1500, 3000, 4500];
+  function setUpdating (on) {
+    clearTimeout(updTimer);
+    let badge = $('updating');
+    if (on && !badge) { badge = document.createElement('div'); badge.id = 'updating'; badge.className = 'ext-updating'; badge.innerHTML = '<i></i>Updating…'; document.body.appendChild(badge); }
+    document.body.classList.toggle('is-updating', !!on);
+  }
+  async function load () {
+    if (loading) { loadAgain = true; return; }
+    loading = true; loadAgain = false;
+    let changed = false; let waiting = false;
+    await selecting;
+    if (lastData) updTimer = setTimeout(() => { if (Date.now() - selfSelectAt > 4000) setUpdating(true); }, 450);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const [data, enc] = await Promise.all([getRows(), getEncodings()]);
+        if (!data.rows.length && lastData && lastData.rows.length && emptyTries < EMPTY_WAITS.length) {
+          if (Date.now() - selfSelectAt > 4000) setUpdating(true);
+          setTimeout(refresh, EMPTY_WAITS[emptyTries++]); waiting = true; break;
+        }
+        emptyTries = 0;
+        const sig = signature(data, enc);
+        if (sig !== lastSig || !model || model.error) {
+          lastSig = sig;
+          const m2 = buildModel(data, enc);
+          if (isSelfFilter(m2)) liveModel = m2; else { liveModel = null; lastData = data; model = m2; changed = true; }
+        }
+        break;
+      } catch (e) {
+        console.error(e);
+        if (loadAgain) break;
+        if (attempt === 0) { await new Promise((r) => setTimeout(r, 300)); continue; }
+        if (!lastData) { model = { error: e.message || String(e) }; changed = true; }
+      }
+    }
+    loading = false;
+    document.body.classList.remove('is-first-load');
+    if (!waiting) setUpdating(false);
+    try { if (changed) render(); } catch (e) { console.error(e); }
+    if (loadAgain) { load(); return; }
+    if (awaitingFull && (!liveModel || Date.now() - awaitingFull > 15000)) awaitingFull = 0;
+    if (selPending && !awaitingFull) { const ev = selPending; selPending = null; sendSelection(ev); }
+  }
+  function signature ({ rows, columns }, enc) {
+    let h = 2166136261;
+    const add = (str) => { for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } };
+    add(JSON.stringify(Object.keys(enc).map((k) => [k, (enc[k] || []).map((f) => f.name)])));
+    add(columns.map((c) => c.fieldName).join('|'));
+    for (const r of rows) for (const c of columns) { const dv = r[c.fieldName]; add(dv ? String(dv.value) + '\u0001' + (dv.formattedValue ?? '') : ''); }
+    return rows.length + ':' + (h >>> 0);
+  }
+  async function getRows () {
+    const reader = await worksheet.getSummaryDataReaderAsync(undefined, { ignoreSelection: true, applyWorksheetFormatting: true });
+    const rows = []; let columns = []; let offset = 0;
+    try {
+      for (let p = 0; p < reader.pageCount; p++) {
+        const page = await reader.getPageAsync(p);
+        columns = page.columns;
+        page.data.forEach((d, i) => { const row = { __tupleId: offset + i + 1 }; for (const c of columns) row[c.fieldName] = d[c.index]; rows.push(row); });
+        offset += page.data.length;
+      }
+    } finally { await reader.releaseAsync().catch(() => {}); }
+    return { rows, columns };
+  }
+  async function getEncodings () {
+    const spec = await worksheet.getVisualSpecificationAsync();
+    const map = {};
+    if (spec.activeMarksSpecificationIndex < 0) return map;
+    for (const enc of spec.marksSpecifications[spec.activeMarksSpecificationIndex].encodings) (map[enc.id] = map[enc.id] || []).push(enc.field);
+    return map;
+  }
+
+  // ================================================================ model: cells by metric × breakdown row × period
+  function buildModel ({ rows, columns }, enc) {
+    const pF = enc.period && enc.period[0]; const mF = enc.metrics || []; const bF = enc.breakdown || [];
+    if (!pF || !mF.length) return { empty: true, need: [!pF && 'a <b>Period</b> (e.g. MONTH(date) or your Formatted Date)', !mF.length && 'measures onto <b>Metrics</b>'].filter(Boolean) };
+    if (!rows.length) return { empty: true, noData: true };
+    const names = columns.map((c) => c.fieldName);
+    const taken = new Set();
+    const key = (f) => { if (!f) return null; const k = resolve(f.name, names.filter((n) => !taken.has(n))) || resolve(f.name, names); if (k) taken.add(k); return k; };
+    const pK = key(pF);
+    const metrics = mF.map((f) => ({ f, k: key(f) })).filter((x) => x.k).map((x, i) => ({ id: x.k, raw: cleanName(x.k).trim(), i, sample: null }));
+    const dims = bF.map((f) => ({ k: key(f), name: f.name ? cleanName(f.name) : '' })).filter((d) => d.k);
+    // the periods (columns), in data order first
+    const cols = []; const colOf = new Map();
+    const dimVals = dims.map(() => new Set());
+    rows.forEach((r) => {
+      const dv = r[pK]; if (!dv) return;
+      const label = String(dv.formattedValue ?? dv.value); if (!colOf.has(label)) { colOf.set(label, cols.length); cols.push({ label, raw: dv }); }
+      dims.forEach((d, j) => { const v = r[d.k]; dimVals[j].add(String(v ? (v.formattedValue ?? v.value) : '')); });
+    });
+    // a breakdown dimension that is only "All" (or one value) is hidden
+    const shownDims = dims.filter((d, j) => dimVals[j].size > 1); // only "All" (or one value): nothing to break down
+    const bkeyOf = (r) => shownDims.map((d) => { const v = r[d.k]; return String(v ? (v.formattedValue ?? v.value) : ''); }).join(' · ');
+    const bkeys = []; const bSeen = new Set();
+    const cells = new Map(); // `${metric}|${bkey}|${col}` → { v, text }
+    const tuples = new Map(); // `${bkey}|${col}` → tuple ids
+    rows.forEach((r) => {
+      const dv = r[pK]; if (!dv) return; const c = colOf.get(String(dv.formattedValue ?? dv.value));
+      const bk = bkeyOf(r); if (!bSeen.has(bk)) { bSeen.add(bk); bkeys.push(bk); }
+      const tk = bk + '|' + c; (tuples.get(tk) || tuples.set(tk, []).get(tk)).push(r.__tupleId);
+      metrics.forEach((m) => {
+        const x = r[m.id]; const v = toNumber(x); if (v === null) return;
+        const ck = m.id + '|' + bk + '|' + c; const prev = cells.get(ck);
+        cells.set(ck, prev ? { v: prev.v + v, text: null } : { v, text: x.formattedValue });
+        if (x.formattedValue && (!m.sample || Math.abs(v) > Math.abs(m.sample.y))) m.sample = { text: x.formattedValue, y: v };
+      });
+    });
+    metrics.forEach((m) => { m.unit = detectUnit(m.sample && m.sample.text); });
+    // order the periods by date when every label reads as one (Jan-2026, W45-2026, 13 Dec 2026, a real date…)
+    const parsed = cols.map((c) => parsePeriod(c.raw));
+    let kind = null;
+    if (parsed.every((p) => p)) {
+      const kinds = new Set(parsed.map((p) => p.kind)); if (kinds.size === 1) kind = [...kinds][0];
+      if (kind === 'day') { // real dates: month or week level?
+        const ts = parsed.map((p) => p.start).sort((a, b) => a - b);
+        if (ts.length > 1 && ts.every((t) => new Date(t).getUTCDate() === 1)) kind = 'month';
+        else if (ts.length > 1 && ts.every((t, i) => !i || Math.round((t - ts[i - 1]) / DAY) % 7 === 0) && new Set(ts.map((t) => new Date(t).getUTCDay())).size === 1) kind = 'week';
+        parsed.forEach((p) => { p.kind = kind; p.end = kind === 'month' ? monthEnd(p.start) : kind === 'week' ? p.start + 6 * DAY : p.start; });
+      }
+    }
+    cols.forEach((c, i) => { c.p = kind ? parsed[i] : null; c.idx = i; });
+    const order = cols.map((c, i) => i);
+    if (kind) order.sort((a, b) => cols[a].p.start - cols[b].p.start);
+    return { metrics, cols, order, kind, cells, tuples, bkeys, shownDims, hiddenDims: dims.length - shownDims.length };
+  }
+  const monthEnd = (t) => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - DAY; };
+  // a period label (or date) → { kind, start, end }
+  function parsePeriod (dv) {
+    const nv = dv && dv.nativeValue;
+    if (nv instanceof Date && !isNaN(nv)) { const t = Date.UTC(nv.getUTCFullYear(), nv.getUTCMonth(), nv.getUTCDate()); return { kind: 'day', start: t, end: t }; }
+    const raw = String(dv && dv.value !== undefined && /^\d{4}-\d{2}-\d{2}/.test(String(dv.value)) ? dv.value : (dv.formattedValue ?? dv.value ?? '')).trim();
+    let m;
+    if ((m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/))) { const t = Date.UTC(+m[1], +m[2] - 1, +m[3]); return { kind: 'day', start: t, end: t }; }
+    const mon = (s) => { const i = MON.findIndex((x) => s.toLowerCase().startsWith(x.toLowerCase())); return i; };
+    const yr = (s) => { const y = +s; return s.length === 2 ? 2000 + y : y; };
+    // Jan-2026, Jan 2026, January 2026, Jan-26, Jan'26
+    if ((m = raw.match(/^([A-Za-z]{3,9})[\s\-'’,.]*(\d{4}|\d{2})$/)) && mon(m[1]) >= 0) { const t = Date.UTC(yr(m[2]), mon(m[1]), 1); return { kind: 'month', start: t, end: monthEnd(t) }; }
+    // 2026-01, 2026/01
+    if ((m = raw.match(/^(\d{4})[-/](\d{1,2})$/))) { const t = Date.UTC(+m[1], +m[2] - 1, 1); return { kind: 'month', start: t, end: monthEnd(t) }; }
+    // W45-2026, W45 2026, Week 45 2026, 2026-W45
+    if ((m = raw.match(/^(?:W|Wk|Week)\s*(\d{1,2})[\s\-,/]*(\d{4}|\d{2})$/i)) || (m = raw.match(/^(\d{4})[\s-]*W(\d{1,2})$/i))) {
+      let w; let y; if (/^\d{4}/.test(raw)) { y = +m[1]; w = +m[2]; } else { w = +m[1]; y = yr(m[2]); }
+      const t = isoWeekStart(y, w); return { kind: 'week', start: t, end: t + 6 * DAY };
+    }
+    // 13 Dec 2026, 13-Dec-2026, Dec 13, 2026
+    if ((m = raw.match(/^(\d{1,2})[\s-]([A-Za-z]{3,9})[\s-,]*(\d{4}|\d{2})$/)) && mon(m[2]) >= 0) { const t = Date.UTC(yr(m[3]), mon(m[2]), +m[1]); return { kind: 'day', start: t, end: t }; }
+    if ((m = raw.match(/^([A-Za-z]{3,9})\s+(\d{1,2}),?\s*(\d{4})$/)) && mon(m[1]) >= 0) { const t = Date.UTC(+m[3], mon(m[1]), +m[2]); return { kind: 'day', start: t, end: t }; }
+    // 13/12/2026 (day first)
+    if ((m = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) { const t = Date.UTC(+m[3], +m[2] - 1, +m[1]); return { kind: 'day', start: t, end: t }; }
+    // Q1 2026, 2026 Q1
+    if ((m = raw.match(/^Q([1-4])[\s-]*(\d{4})$/i)) || (m = raw.match(/^(\d{4})[\s-]*Q([1-4])$/i))) { const q = /^Q/i.test(raw) ? +m[1] : +m[2]; const y = /^Q/i.test(raw) ? +m[2] : +m[1]; const t = Date.UTC(y, (q - 1) * 3, 1); return { kind: 'quarter', start: t, end: Date.UTC(y, q * 3, 1) - DAY }; }
+    if ((m = raw.match(/^(\d{4})$/))) { const t = Date.UTC(+m[1], 0, 1); return { kind: 'year', start: t, end: Date.UTC(+m[1] + 1, 0, 1) - DAY }; }
+    return null;
+  }
+  function isoWeekStart (y, w) { const jan4 = Date.UTC(y, 0, 4); const dow = (new Date(jan4).getUTCDay() + 6) % 7; return jan4 - dow * DAY + (w - 1) * 7 * DAY; }
+  function todayUTC () { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+  // ---------------------------------------------------------------- per-metric settings
+  const mc = (m) => (cfg.metrics && cfg.metrics[m.id]) || {};
+  const mName = (m) => mc(m).name || m.raw;
+  const mColor = (m) => mc(m).color || (mc(m).lower ? cfg.lowerColor : PALETTE[m.i % PALETTE.length]);
+  const isPct = (m) => (mc(m).fmt === 'pct' ? true : mc(m).fmt === 'number' ? false : !!m.unit.pct);
+  const cell = (m, bk, c) => model.cells.get(m.id + '|' + bk + '|' + c) || null;
+  // the change: relative % for numbers, percentage points for a %
+  const change = (m, a, b) => { if (a === null || b === null || a === undefined || b === undefined) return null; if (isPct(m)) return a - b; return b ? a / b - 1 : null; };
+  const chgText = (m, g, signed) => { const n = Math.abs(g * 100); const s = signed ? (g > 0.00049 ? '+' : g < -0.00049 ? '−' : '') : ''; return isPct(m) ? `${s}${n.toFixed(1)} pp` : `${s}${n.toFixed(n < 10 ? 1 : 0)}%`; };
+  const isGood = (m, g) => (mc(m).lower ? g < 0 : g > 0);
+  function valText (m, x) {
+    if (!x) return '–';
+    const f = mc(m).fmt || cfg.numFmt;
+    if (f === 'tableau' && x.text) return x.text;
+    if (isPct(m)) return (x.v * 100).toFixed(1) + '%';
+    if (f === 'dec1' || f === 'dec2') return nf(f === 'dec1' ? 1 : 2).format(x.v);
+    if (f === 'full' || f === 'tableau') return x.text || nf(Math.abs(x.v) < 10 && x.v % 1 ? 2 : 0).format(x.v);
+    return compactNum(x.v, m.unit);
+  }
+
+  // ================================================================ render
+  let drawn = { w: 0, h: 0 }; let CUR = null; let lastColsKey = '';
+  function render () {
+    hideTooltip(); applyStyle();
+    $('note').textContent = ''; $('empty').hidden = true;
+    const scroll = { l: $('table').scrollLeft, t: $('table').scrollTop };
+    $('table').innerHTML = '';
+    if (!model) { drawParams(); return; }
+    try { renderInner(scroll); } catch (e) { console.error(e); $('table').innerHTML = ''; showEmpty('<b>Could not draw the table.</b><br>' + esc(e.message || String(e))); }
+    drawn = { w: document.body.clientWidth, h: document.body.clientHeight };
+  }
+  const vShow = () => view.show || cfg.show;
+  const vColor = () => view.color || cfg.color;
+  const vN = () => (view.range !== undefined ? +view.range : +cfg.lastN || 0);
+  function renderInner (scroll) {
+    if (model.error || model.empty) {
+      heading(null); controls(null); drawParams();
+      return showEmpty(model.error ? '<b>Something went wrong.</b><br>' + esc(model.error) : model.noData ? '<b>No data</b> for the current filters.' : `Drag ${model.need.join(' and ')} onto the Marks card.`);
+    }
+    // the columns shown: the last N periods
+    let order = model.order.slice(); const n = vN(); if (n > 0 && order.length > n) order = order.slice(-n);
+    const lastIdx = model.order[model.order.length - 1];
+    const lastP = model.cols[lastIdx].p;
+    const partial = cfg.partial === 'yes' || (cfg.partial === 'auto' && lastP && todayUTC() >= lastP.start && todayUTC() <= lastP.end);
+    const TAG = { month: 'MTD', week: 'WTD', quarter: 'QTD', year: 'YTD', day: 'Today' };
+    const partialTag = partial ? (lastP ? TAG[lastP.kind] : 'so far') : '';
+    const metrics = model.metrics.filter((m) => !mc(m).hide);
+    CUR = { order, partial, lastIdx, partialTag, metrics };
+    heading(order); controls(order); drawParams();
+    // previous column of each column (in the full order) and the same period last year
+    const pos = new Map(model.order.map((c, i) => [c, i]));
+    const prevOf = (c) => { const i = pos.get(c); return i > 0 ? model.order[i - 1] : null; };
+    const byStart = new Map(); if (model.kind) model.cols.forEach((c) => byStart.set(c.p.start, c.idx));
+    const lyOf = (c) => {
+      if (!model.kind) return null; const p = model.cols[c].p; const d = new Date(p.start);
+      const t = model.kind === 'week' || model.kind === 'day' ? p.start - 364 * DAY : Date.UTC(d.getUTCFullYear() - 1, d.getUTCMonth(), d.getUTCDate());
+      return byStart.has(t) ? byStart.get(t) : null;
+    };
+    CUR.prevOf = prevOf; CUR.lyOf = lyOf;
+    const show = vShow(); const color = vColor();
+    const isPartial = (c) => partial && c === lastIdx;
+    const bkeys = model.bkeys; const broken = model.shownDims.length > 0;
+    // the scale of each row (or each metric): complete periods shown
+    const range = (m, keys) => { let lo = Infinity; let hi = -Infinity; keys.forEach((bk) => order.forEach((c) => { if (isPartial(c)) return; const x = cell(m, bk, c); if (x) { lo = Math.min(lo, x.v); hi = Math.max(hi, x.v); } })); return [lo, hi]; };
+    const cls = ['kt', cfg.align === 'left' ? 'left' : cfg.align === 'center' ? 'center' : ''].join(' ');
+    let h = `<table class="${cls}"><thead><tr><th class="m">${esc(broken ? 'Metric · ' + model.shownDims.map((d) => d.name).join(' · ') : 'Metric')}</th>`;
+    order.forEach((c) => { const cur = isPartial(c); h += `<th class="${cur ? 'cur' : ''}">${esc(model.cols[c].label)}${cur ? `<small>${esc(partialTag)}</small>` : ''}</th>`; });
+    if (cfg.showTrend) h += '<th class="spark">Trend</th>';
+    h += '</tr></thead><tbody>';
+    let group = null; const ncol = order.length + 1 + (cfg.showTrend ? 1 : 0);
+    metrics.forEach((m) => {
+      const g = mc(m).group || '';
+      if (g && g !== group) h += `<tr class="grp"><td colspan="${ncol}">${esc(g)}</td></tr>`;
+      group = g;
+      const col = mColor(m);
+      const metricRange = cfg.scale === 'metric' ? range(m, bkeys) : null;
+      if (broken) h += `<tr class="mh"><td class="m"><b><span class="dot" style="background:${esc(col)}"></span>${esc(mName(m))}</b></td><td colspan="${ncol - 1}"></td></tr>`;
+      bkeys.forEach((bk) => {
+        const [lo, hi] = metricRange || range(m, [bk]);
+        h += `<tr>${broken ? `<td class="m sub">${esc(bk || '–')}</td>` : `<td class="m"><b><span class="dot" style="background:${esc(col)}"></span>${esc(mName(m))}</b></td>`}`;
+        order.forEach((c) => {
+          const x = cell(m, bk, c); const part = isPartial(c);
+          if (!x) { h += '<td><div class="kt-c empty">–</div></td>'; return; }
+          const pc = prevOf(c); const px = pc !== null ? cell(m, bk, pc) : null; const g = px ? change(m, x.v, px.v) : null;
+          let bg = 'rgba(16,17,20,.035)';
+          if (color === 'heat' && hi > lo) { const t = Math.max(0, Math.min(1, (x.v - lo) / (hi - lo))); bg = tint(col, 0.07 + t * 0.38); } else if (color === 'heat') bg = tint(col, 0.2);
+          if (color === 'change') { if (g !== null && !part) { const s = Math.min(1, Math.abs(isPct(m) ? g * 10 : g) * 2.5); bg = tint(isGood(m, g) ? cfg.upColor : cfg.downColor, 0.06 + s * 0.3); } else bg = 'rgba(16,17,20,.035)'; }
+          const dir = g === null ? '' : Math.abs(g) < 0.0005 ? 'flat' : isGood(m, g) ? 'up' : 'down';
+          const sm = part ? '<small class="flat">so far</small>' : g === null ? '' : `<small class="${dir}">${g >= 0 ? '▲' : '▼'} ${esc(chgText(m, g))}</small>`;
+          const main = show === 'change' ? (g === null || part ? '<span class="chg flat">–</span>' : `<span class="chg ${dir}">${esc(chgText(m, g, true))}</span>`) : esc(valText(m, x));
+          h += `<td><div class="kt-c${part ? ' partial' : ''}" style="background:${bg}" data-m="${m.i}" data-b="${esc(bk)}" data-c="${c}">${main}${show === 'both' ? sm : ''}</div></td>`;
+        });
+        if (cfg.showTrend) h += `<td class="spark">${spark(m, bk, order.filter((c) => !isPartial(c)), col)}</td>`;
+        h += '</tr>';
+      });
+    });
+    h += '</tbody></table>';
+    const box = $('table'); box.innerHTML = h; box.classList.toggle('noframe', !cfg.frame);
+    // open on the latest period; keep the reader's scroll while it stays the same table
+    const colsKey = order.join(',') + '|' + metrics.length;
+    if (colsKey !== lastColsKey) { box.scrollLeft = box.scrollWidth; box.scrollTop = 0; lastColsKey = colsKey; } else { box.scrollLeft = scroll.l; box.scrollTop = scroll.t; }
+    const notes = [];
+    if (model.hiddenDims) notes.push(`${model.hiddenDims} breakdown field${model.hiddenDims === 1 ? ' is' : 's are'} only "All": hidden.`);
+    if (!model.kind) notes.push('Periods are in the order of the data (the labels could not be read as dates).');
+    $('note').textContent = notes.join(' ');
+    paintSelection();
+  }
+  function spark (m, bk, cols, col) {
+    const vals = cols.map((c) => { const x = cell(m, bk, c); return x ? x.v : null; });
+    const ok = vals.filter((v) => v !== null); if (ok.length < 2) return '';
+    const lo = Math.min(...ok); const hi = Math.max(...ok); const w = 90; const hh = 26;
+    const x = (i) => 2 + (i * (w - 4)) / (vals.length - 1); const y = (v) => hh - 3 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (hh - 6);
+    let d = ''; let pen = false; let last = null;
+    vals.forEach((v, i) => { if (v === null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1) + ' '; pen = true; last = [x(i), y(v)]; });
+    return `<svg width="${w}" height="${hh}"><path d="${d}" fill="none" stroke="${esc(col)}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>${last ? `<circle cx="${last[0]}" cy="${last[1]}" r="2.6" fill="${esc(col)}"/>` : ''}</svg>`;
+  }
+  const ICON = '<svg viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M6 6.5v7" stroke="currentColor" stroke-width="1.6"/></svg>';
+  function heading (order) {
+    if (!cfg.showTitle) { $('heading').innerHTML = ''; return; }
+    const sub = order && order.length && cfg.showSub ? `${model.cols[order[0]].label} – ${model.cols[order[order.length - 1]].label} · ${order.length} period${order.length === 1 ? '' : 's'}` : '';
+    const title = cfg.title || (cfg.eyebrow ? '' : 'KPI Table');
+    $('heading').innerHTML = `${cfg.titleIcon ? `<i class="kt-ico" style="--ic:#3156d3">${ICON}</i>` : ''}<div>${cfg.eyebrow ? `<div class="kt-eyebrow">${esc(cfg.eyebrow)}</div>` : ''}${title ? `<div class="kt-title">${esc(title)}</div>` : ''}${sub ? `<div class="kt-sub">${esc(sub)}</div>` : ''}</div>`;
+  }
+  function controls (order) {
+    let html = cfg.paramPos === 'top' ? '<span id="paramSlot" class="kt-params inline"></span>' : '';
+    if (order) {
+      const seg = (ctl, cur, items) => `<span class="kt-seg" data-ctl="${ctl}">${items.map(([v, t]) => `<button type="button" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+      if (cfg.btnShow) html += seg('show', vShow(), [['value', 'Value'], ['both', 'Value + change'], ['change', 'Change']]);
+      if (cfg.btnColor) html += seg('color', vColor(), [['heat', 'Heat'], ['change', 'Up / down'], ['off', 'Off']]);
+      const N = +cfg.lastN || 12;
+      if (cfg.btnRange && model.order.length > N) html += seg('range', vN() > 0 ? N : 0, [[N, `Last ${N}`], [0, 'All']]);
+    }
+    $('controls').innerHTML = html;
+  }
+  function onControl (e) {
+    const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
+    view[g.dataset.ctl] = g.dataset.ctl === 'range' ? +b.dataset.v : b.dataset.v; saveView(); saveStartView();
+    render();
+  }
+  // ---------------------------------------------------------------- tooltip
+  document.addEventListener('mousemove', (e) => {
+    const c = e.target.closest && e.target.closest('.kt-c:not(.empty)'); if (!c || !CUR) { hideTooltip(); return; }
+    const m = model.metrics[+c.dataset.m]; const bk = c.dataset.b; const col = +c.dataset.c; const x = cell(m, bk, col); if (!x) return;
+    const part = CUR.partial && col === CUR.lastIdx;
+    const row = (l, r) => `<div class="kt-tt-row"><span>${l}</span>${r}</div>`;
+    const vs = (oc) => { if (oc === null || oc === undefined) return ''; const ox = cell(m, bk, oc); if (!ox) return ''; const g = change(m, x.v, ox.v); if (g === null) return ''; return row(`vs ${esc(model.cols[oc].label)}`, `<span class="${isGood(m, g) ? 'up' : 'down'}">${esc(chgText(m, g, true))}</span>`); };
+    let html = `<div class="kt-tt-head">${esc(mName(m))}</div><div class="kt-tt-sub">${esc(model.cols[col].label)}${part ? ` (${esc(CUR.partialTag)}, not complete)` : ''}${bk ? ' · ' + esc(bk) : ''}</div>`;
+    html += row('Value', `<b>${esc(valText(m, x))}</b>`);
+    html += vs(CUR.prevOf(col)); html += vs(CUR.lyOf(col));
+    if (!part) {
+      const vals = model.order.filter((cc) => !(CUR.partial && cc === CUR.lastIdx)).map((cc) => cell(m, bk, cc)).filter(Boolean).map((y) => y.v);
+      const rank = [...vals].sort((a, b) => (mc(m).lower ? a - b : b - a)).indexOf(x.v) + 1;
+      if (vals.length > 1) html += row('Rank', `<b>#${rank} of ${vals.length}${mc(m).lower ? ' (lower is better)' : ''}</b>`);
+    }
+    const tt = $('tooltip'); tt.innerHTML = html; tt.hidden = false; tt.className = 'kt-tooltip ' + tipClass();
+    const r = tt.getBoundingClientRect(); let xx = e.clientX + 14; let yy = e.clientY + 14;
+    if (xx + r.width > innerWidth - 4) xx = e.clientX - r.width - 14;
+    if (yy + r.height > innerHeight - 4) yy = Math.max(4, e.clientY - r.height - 14);
+    tt.style.left = Math.max(4, xx) + 'px'; tt.style.top = yy + 'px';
+  });
+  function tipClass () {
+    if (cfg.tipStyle === 'dark') return 'dark';
+    if (cfg.tipStyle !== 'custom') return 'light';
+    const c = String(cfg.tipBg || '#ffffff').replace('#', ''); if (c.length < 6) return 'light';
+    const lum = (0.299 * parseInt(c.slice(0, 2), 16) + 0.587 * parseInt(c.slice(2, 4), 16) + 0.114 * parseInt(c.slice(4, 6), 16)) / 255;
+    return lum < 0.55 ? 'dark' : 'light';
+  }
+
+  // ================================================================ click a cell: filter the dashboard to that period (and breakdown)
+  let selected = null; let liveModel = null; let sentKeys = new Set(); let selecting = Promise.resolve(); let selPending = null; let awaitingFull = 0;
+  const allKeys = (mm) => [...mm.tuples.keys()].map((k) => { const [bk, c] = k.split('|'); return bk + '|' + mm.cols[+c].label; });
+  $('table').addEventListener('click', (e) => {
+    const c = e.target.closest('.kt-c:not(.empty)'); if (!c) return; e.stopPropagation();
+    const k = c.dataset.b + '|' + model.cols[+c.dataset.c].label;
+    selected = selected && selected.size === 1 && selected.has(k) ? null : new Set([k]);
+    hideTooltip(); paintSelection(); sendSelection({ pageX: e.pageX, pageY: e.pageY });
+  });
+  function paintSelection () {
+    document.querySelectorAll('.kt-c[data-c]').forEach((nd) => { const k = nd.dataset.b + '|' + model.cols[+nd.dataset.c].label; nd.classList.toggle('picked', !!selected && selected.has(k)); });
+  }
+  function isSelfFilter (m2) {
+    if (!selected || !model || !model.tuples || !m2 || !m2.tuples) return false;
+    const now = allKeys(m2); if (!now.length || now.length >= allKeys(model).length) return false;
+    return now.every((k) => selected.has(k) || sentKeys.has(k));
+  }
+  function doSelect (ids, ev) {
+    if (ids.length && selected) sentKeys = liveModel ? new Set([...sentKeys, ...selected]) : new Set(selected);
+    const p = worksheet.selectTuplesAsync(ids, tableau.SelectOptions.Simple, { tooltipAnchorPoint: { x: ev ? ev.pageX : 0, y: ev ? ev.pageY : 0 } }).catch((er) => console.warn('Could not select', er));
+    selecting = Promise.race([p, new Promise((res) => setTimeout(res, 8000))]);
+  }
+  function sendSelection (ev) {
+    selfSelectAt = Date.now();
+    if (loading) { selPending = ev || {}; return; }
+    if (!selected) { doSelect([], ev); return; }
+    const src = liveModel || model; const byKey = new Map();
+    src.tuples.forEach((ids, k) => { const [bk, c] = k.split('|'); byKey.set(bk + '|' + src.cols[+c].label, ids); });
+    if (liveModel && ![...selected].every((k) => byKey.has(k))) { selPending = ev || {}; awaitingFull = Date.now(); doSelect([], null); setTimeout(refresh, 3000); setTimeout(refresh, 8000); return; }
+    doSelect([].concat(...[...selected].map((k) => byKey.get(k) || [])), ev);
+  }
+
+  // ================================================================ numbers + colors
+  const nf = (d) => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  function compactNum (v, u) {
+    u = u || {}; if (v === null || v === undefined || !Number.isFinite(v)) return '–';
+    const n = Math.abs(v); const s = v < 0 ? '−' : '';
+    return s + (u.prefix || '') + (n >= 1e9 ? nf(n >= 1e10 ? 1 : 2).format(n / 1e9) + 'B' : n >= 1e6 ? nf(n >= 1e8 ? 0 : 1).format(n / 1e6) + 'M' : n >= 1e4 ? nf(n >= 1e5 ? 0 : 1).format(n / 1e3) + 'K' : nf(n % 1 && n < 100 ? (n < 10 ? 2 : 1) : 0).format(n));
+  }
+  function tint (hex, a) { const c = String(hex).replace('#', ''); if (c.length < 6) return hex; const ch = (k) => Math.round(255 + (parseInt(c.slice(k, k + 2), 16) - 255) * a); return `rgb(${ch(0)},${ch(2)},${ch(4)})`; }
+
+  // ================================================================ chrome + settings
+  const authoring = () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (e) { return false; } };
+  function saveStartView () {
+    if (!authoring()) return;
+    const next = { ...cfg };
+    if (view.show) next.show = view.show;
+    if (view.color) next.color = view.color;
+    try { cfg = next; tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
+  }
+  const FONTS = { system: '-apple-system, "Segoe UI", Roboto, Arial, sans-serif', tableau: '"Benton Sans", "Tableau Book", -apple-system, "Segoe UI", Arial, sans-serif', arial: 'Arial, Helvetica, sans-serif', helvetica: '"Helvetica Neue", Helvetica, Arial, sans-serif', segoe: '"Segoe UI", Tahoma, Arial, sans-serif', georgia: 'Georgia, "Times New Roman", serif' };
+  function applyStyle () {
+    const r = document.documentElement.style;
+    const bg = cfg.background === 'white' ? '#ffffff' : cfg.background === 'custom' ? (cfg.bgColor || '#ffffff') : 'transparent';
+    r.setProperty('--surface', bg); r.setProperty('--sticky-bg', bg === 'transparent' ? '#ffffff' : bg);
+    r.setProperty('--font', FONTS[cfg.fontFamily] || FONTS.system); r.setProperty('--title-size', (+cfg.titleSize || 15) + 'px');
+    r.setProperty('--cell-size', (+cfg.numSize || 12.5) + 'px'); r.setProperty('--name-size', (+cfg.nameSize || 12.5) + 'px'); r.setProperty('--head-size', (+cfg.headSize || 11) + 'px');
+    const sz = { compact: [30, 66], comfortable: [40, 78], roomy: [48, 90] }[cfg.cellSize] || [40, 78];
+    r.setProperty('--cell-h', sz[0] + 'px'); r.setProperty('--cell-w', sz[1] + 'px'); r.setProperty('--cell-r', (+cfg.radius >= 0 ? +cfg.radius : 9) + 'px');
+    r.setProperty('--up', cfg.upColor); r.setProperty('--down', cfg.downColor);
+    r.setProperty('--tip-bg', cfg.tipStyle === 'custom' ? cfg.tipBg : cfg.tipStyle === 'dark' ? '#101114' : '#ffffff');
+  }
+  function hideTooltip () { const t = $('tooltip'); if (t) t.hidden = true; }
+  function showEmpty (html) { const e = $('empty'); e.innerHTML = `<div>${html}</div>`; e.hidden = false; }
+  function loadSettings () {
+    let saved = {};
+    try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
+    cfg = { ...DEFAULTS, ...saved };
+    ['metrics', 'paramStyle', 'paramLabel'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; });
+  }
+  async function openFormatDialog () {
+    const url = new URL('format.html' + window.location.search, window.location.href).href;
+    await readParams(false);
+    const c2 = {
+      metrics: model && model.metrics ? model.metrics.map((m) => ({ id: m.id, raw: m.raw, pct: !!m.unit.pct, color: PALETTE[m.i % PALETTE.length] })) : [],
+      params: params.map((p) => ({ name: p.name, list: !!isList(p), n: isList(p) ? p.allowableValues.allowableValues.length : 0 })),
+      periods: model && model.order ? model.order.length : 0
+    };
+    try { await tableau.extensions.ui.displayDialogAsync(url, JSON.stringify({ ctx: c2, defaults: DEFAULTS }), { width: 580, height: 740 }); } catch (e) { if (!(tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser)) console.error(e); }
+    settingsChanged();
+  }
+
+  // ================================================================ helpers
+  const parseIso = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
+  function toNumber (dv) { if (!dv) return null; const v = typeof dv.nativeValue === 'number' ? dv.nativeValue : (dv.nativeValue === null ? NaN : Number(dv.value)); return Number.isFinite(v) ? v : null; }
+  function resolve (name, names) {
+    if (names.includes(name)) return name;
+    const lc = String(name).toLowerCase(); const cn = cleanName(name).toLowerCase();
+    return names.find((n) => n.toLowerCase() === lc) || names.find((n) => cleanName(n).toLowerCase() === cn) || names.find((n) => n.toLowerCase().includes(cn)) || null;
+  }
+  const cleanName = (n) => String(n || '').replace(/^(SUM|AVG|MIN|MAX|CNT|CNTD|COUNT|COUNTD|MEDIAN|ATTR|AGG|YEAR|QUARTER|MONTH|WEEK|DAY|MDY|MY)\((.*)\)$/i, '$2');
+  function detectUnit (sample) {
+    if (!sample) return { prefix: '', pct: false };
+    const s = String(sample).trim();
+    return { prefix: (s.match(/^[^\d\-−(.]*/) || [''])[0], pct: /%\s*$/.test(s) };
+  }
+  function esc (s) { return String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+  function debounce (fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+  { const v = document.querySelector('meta[name="ext-version"]'); console.log('[' + document.title + '] version', v ? v.content : '?'); }
+  init();
+})();

@@ -1,0 +1,43 @@
+/* Sample data for previewing KPI Table without Tableau. Open dev/preview.html?scenario=<name>&cfg={...} */
+/* global MockTableau */
+(function () {
+  function rng (seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const PARAMS = [
+    { name: 'Date Duration', value: 'Monthly', list: ['Monthly', 'Weekly', 'Daily'] },
+    { name: 'Dimension 1', value: 'All', list: ['All', 'Nationality Group', 'Salary Tier', 'Employer Bank', 'Age Group', 'Gender'] },
+    { name: 'Dimension 2', value: 'All', list: ['All', 'Employment Status', 'Income Source'] },
+    { name: 'Month Basis', value: 'Calendar', list: ['Calendar', 'Salary cycle'] }
+  ];
+  const SPLIT = { 'Nationality Group': ['Saudi', 'Expat'], 'Salary Tier': ['< 5K', '5K–10K', '> 10K'], 'Employer Bank': ['Bank A', 'Bank B', 'Bank C'], 'Age Group': ['18–29', '30–44', '45+'], Gender: ['Female', 'Male'], 'Employment Status': ['Government', 'Private'], 'Income Source': ['Salary', 'Other'] };
+  function build (M, opt) {
+    const r = rng(7); const now = new Date();
+    const dur = M.param('Date Duration', 'Monthly'); const d1 = M.param('Dimension 1', 'All');
+    // the periods (labels like the Formatted Date field)
+    const periods = [];
+    if (dur === 'Monthly') { const y0 = now.getUTCFullYear() - 1; for (let i = 0; i < 24; i++) { const y = y0 + Math.floor(i / 12); if (y === now.getUTCFullYear() && i % 12 > now.getUTCMonth()) break; periods.push({ label: `${MON[i % 12]}-${y}`, f: (i + 1) / 24, part: y === now.getUTCFullYear() && i % 12 === now.getUTCMonth() ? now.getUTCDate() / 31 : 1 }); } }
+    if (dur === 'Weekly') for (let i = 0; i < 20; i++) { const w = ((now.getUTCMonth() * 4 + 33 + i) % 52) + 1; periods.push({ label: `W${w}-${now.getUTCFullYear()}`, f: (i + 4) / 24, part: i === 19 ? 0.5 : 1 / 4.3 }); }
+    if (dur === 'Daily') for (let i = 0; i < 21; i++) { const t = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 20 + i)); periods.push({ label: `${t.getUTCDate()} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}`, f: 0.95, part: (i === 20 ? 0.4 : 1) / 30 * (t.getUTCDate() >= 25 && t.getUTCDate() <= 28 ? 3 : 0.8) }); }
+    const segs = d1 === 'All' ? ['All'] : SPLIT[d1];
+    const cols = ['Formatted Date', 'Dimension 1', 'Dimension 2', 'Dimension 3', 'AGG(No. of Salary Customers)', 'AGG(New Customers)', 'AGG(Retained Customers)', 'AGG(Retention Rate)', 'AGG(Customers with No Salary Received)', 'AGG(Total Salary Transfers)', 'AGG(Avg Transfers per Customer)', 'AGG(Total Salary Amount (SAR))', 'AGG(Avg Salary per Customer (SAR))', 'AGG(Lending Customers)'];
+    const data = [];
+    periods.forEach((p) => segs.forEach((s, si) => {
+      const share = segs.length === 1 ? 1 : (si === 0 ? 0.62 : 0.38 / (segs.length - 1));
+      const c = Math.max(1, 30 * Math.pow(700, p.f) * share * p.part * (0.85 + r() * 0.3));
+      const tx = c * (1.1 + r() * 0.2); const amt = c * (5600 - p.f * 2500) * (0.9 + r() * 0.2);
+      const n = (v) => M.dv(v, v, Math.round(v).toLocaleString('en-US'));
+      const d = (v, k) => M.dv(v, v, v.toFixed(k));
+      const pc = (v) => M.dv(v, v, (v * 100).toFixed(1) + '%');
+      const t = (v) => M.dv(v, v, v);
+      data.push([t(p.label), t(s), t('All'), t('All'), n(c), n(c * (0.3 + r() * 0.2)), n(c * (0.5 + r() * 0.15)), pc(0.55 + r() * 0.25), n(c * (0.08 + r() * 0.12)), n(tx), d(tx / c, 1), n(amt), n(amt / c), n(c * (0.003 + r() * 0.002))]);
+    }));
+    const metrics = cols.slice(4).filter((x, i) => !opt.few || i < 3);
+    return {
+      columns: cols, types: cols.map((x, i) => (i < 4 ? 'string' : 'float')), data, params: PARAMS,
+      encodings: [{ id: 'period', field: M.field('Formatted Date') }, ...metrics.map((n) => ({ id: 'metrics', field: M.field(n) })), ...['Dimension 1', 'Dimension 2', 'Dimension 3'].map((n) => ({ id: 'breakdown', field: M.field(n) }))]
+    };
+  }
+  MockTableau.scenario('salary', (M) => build(M, {}));
+  MockTableau.scenario('few', (M) => build(M, { few: true }));
+  MockTableau.scenario('empty', () => ({ columns: [], data: [], encodings: [] }));
+})();

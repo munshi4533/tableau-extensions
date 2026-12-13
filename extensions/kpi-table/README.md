@@ -1,0 +1,27 @@
+# KPI Table
+
+A premium metric table: one **row per measure**, one **column per period**. Tableau computes every cell, so unique counts (COUNTD) are exact: the extension only shows them.
+
+## Setup
+1. **Period**: the columns: a date (e.g. `MONTH(salary_date)`) or your own period field (e.g. *Formatted Date*: `Jan-2026`, `W45-2026`, `13 Dec 2026`). Labels that read as dates are put in date order; otherwise the order of the data.
+2. **Metrics**: the rows, one per measure, in the shelf order.
+3. **Breakdown** (optional): up to 3 dimensions, e.g. *Dimension 1–3*. A dimension that is only "All" is hidden; when it has values (Saudi / Expat…), each metric gets a row per value.
+
+## On the table
+- **Soft rounded cells**, each row on its own color scale: **Heat** (low → high within the row), **Up / down** (vs the previous period), or **Off**.
+- **Value**, **Value + change** or **Change** (relative %, or **pp** for a % metric).
+- The **current period** (MTD / WTD / today) is striped and marked "so far", and not colored as if complete.
+- **Lower is better** rows (e.g. No Salary Received): a drop is green.
+- **Groups** (Customers, Transfers, Amount…), a **trend** per row (Format → Table to hide it), **Last N / All**.
+- **Tooltip**: the value, vs the previous period, vs the same period last year, rank.
+- **Tableau parameters** as buttons (up to 4 values) or dropdowns: clicking one changes the parameter in the workbook.
+- **Click a cell** to filter the dashboard to that period (and breakdown value).
+
+## Format Extension
+- **Table**: last N periods, the current period, what the cells show, colors, heat scale, trend, buttons.
+- **Metrics**: per metric: name, color, group, number format (Tableau / compact / full / decimals / percent), lower is better, hide.
+- **Parameters**: which ones, label, buttons or dropdown, where.
+- **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
+
+## Version history
+- **1.0.0**: First version.

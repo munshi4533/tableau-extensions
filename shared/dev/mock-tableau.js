@@ -107,6 +107,10 @@
       return {
         name: p.name,
         currentValue: { value: v, nativeValue: v, formattedValue: p.name in paramValues ? String(v) : (p.formatted || String(v)) },
+        dataType: p.dataType || 'string',
+        // scenarios may add list: [values] (a list parameter) or range: { min, max, step }
+        allowableValues: p.list ? { type: 'list', allowableValues: p.list.map((x) => ({ value: x, nativeValue: x, formattedValue: String(x) })) } : p.range ? { type: 'range', minValue: { value: p.range.min }, maxValue: { value: p.range.max }, stepSize: p.range.step || 1 } : { type: 'all' },
+        changeValueAsync: async (nv) => { await wait(60); window.__mockSetParam(p.name, nv instanceof Date ? nv.toISOString().slice(0, 10) : nv); return { value: nv, formattedValue: String(nv) }; },
         addEventListener: (type, fn) => { (paramListeners[p.name] = paramListeners[p.name] || []).push(fn); return () => {}; }
       };
     }),

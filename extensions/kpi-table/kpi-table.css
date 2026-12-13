@@ -1,0 +1,82 @@
+/* KPI Table – Tableau Viz Extension */
+:root { --font: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --surface: transparent; --ink-1: #101114; --ink-2: #565a63; --ink-3: #8c9099; --line: #eef0f3; --soft: #f2f3f6;
+  --up: #14804a; --down: #c8372d; --title-size: 15px; --cell-size: 12.5px; --name-size: 12.5px; --head-size: 11px; --cell-h: 40px; --cell-w: 78px; --cell-r: 9px; --sticky-bg: #fff; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background: var(--surface); color: var(--ink-1); font-family: var(--font); font-size: 12px; }
+.kt-root { position: fixed; inset: 0; display: flex; flex-direction: column; padding: 10px 12px 6px; gap: 8px; }
+.kt-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 14px; flex-wrap: wrap; flex: none; }
+.kt-top:has(.kt-heading:empty):has(.kt-controls:empty) { display: none; }
+.kt-heading { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.kt-heading:empty { display: none; }
+.kt-ico { flex: none; display: grid; place-items: center; width: 1.9em; height: 1.9em; border-radius: 8px; color: var(--ic); background: color-mix(in srgb, var(--ic) 12%, transparent); font-size: var(--title-size); }
+.kt-ico svg { width: 55%; height: 55%; }
+.kt-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.kt-title { font-size: var(--title-size); font-weight: 650; }
+.kt-sub { font-size: 11px; color: var(--ink-3); }
+.kt-controls { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; margin-left: auto; }
+.kt-seg { display: inline-flex; background: var(--soft); border-radius: 10px; padding: 3px; }
+.kt-seg button { font: inherit; font-size: 11.5px; border: 0; background: none; color: var(--ink-2); padding: 4px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.kt-seg button:hover { color: var(--ink-1); }
+.kt-seg button.on { background: #fff; color: var(--ink-1); font-weight: 600; box-shadow: 0 1px 3px rgba(16,17,20,.12); }
+
+/* Tableau parameters */
+.kt-params { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; flex: none; padding: 7px 10px; background: color-mix(in srgb, var(--soft) 45%, transparent); border: 1px solid var(--line); border-radius: 12px; }
+.kt-params:empty { display: none; }
+.kt-params.inline { padding: 0; background: none; border: 0; }
+.kt-p { display: inline-flex; align-items: center; gap: 6px; }
+.kt-p > span { font-size: 11px; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
+.kt-p select, .kt-p input { font: inherit; font-size: 11.5px; padding: 5px 26px 5px 10px; border-radius: 9px; border: 0; background: var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath d='M2 3.5 L5 6.5 L8 3.5' fill='none' stroke='%238c9099' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center; appearance: none; cursor: pointer; color: var(--ink-1); max-width: 220px; }
+.kt-p input { padding-right: 10px; background-image: none; cursor: text; width: 130px; }
+.kt-p-sep { width: 1px; height: 20px; background: var(--line); }
+
+/* the table */
+.kt-wrap { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--sticky-bg); }
+.kt-wrap.noframe { border: 0; border-radius: 0; }
+.kt-wrap:empty { display: none; }
+table.kt { border-collapse: separate; border-spacing: 0; min-width: 100%; font-variant-numeric: tabular-nums; }
+.kt th, .kt td { padding: 3px; white-space: nowrap; }
+.kt thead th { position: sticky; top: 0; z-index: 3; background: color-mix(in srgb, var(--sticky-bg) 94%, transparent); backdrop-filter: blur(6px); font-size: var(--head-size); font-weight: 600; color: var(--ink-3); text-align: center; padding: 10px 3px 8px; border-bottom: 1px solid var(--line); }
+.kt thead th.cur { color: #3156d3; } .kt thead th.cur small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; }
+.kt th.m, .kt td.m { position: sticky; left: 0; z-index: 2; background: var(--sticky-bg); text-align: left; padding: 3px 14px; border-right: 1px solid var(--line); }
+.kt thead th.m { z-index: 4; }
+.kt td.m b { font-weight: 600; font-size: var(--name-size); display: inline-flex; align-items: center; }
+.kt td.m .dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 8px; flex: none; }
+.kt td.m.sub { padding-left: 30px; font-size: calc(var(--name-size) - .5px); color: var(--ink-2); }
+.kt tr.grp td { padding: 14px 14px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); background: var(--sticky-bg); position: sticky; left: 0; }
+.kt tr.mh td.m { padding-top: 10px; }
+.kt tr.mh td:not(.m) { border-bottom: 0; }
+.kt-c { min-width: var(--cell-w); height: var(--cell-h); border-radius: var(--cell-r); display: flex; flex-direction: column; align-items: flex-end; justify-content: center; padding: 0 10px; font-size: var(--cell-size); color: var(--ink-1); transition: transform .12s, box-shadow .12s; cursor: pointer; }
+.kt-c:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16,17,20,.12); }
+.kt-c small { font-size: 10.5px; font-weight: 600; }
+.kt-c small.up, .kt-c .chg.up { color: var(--up); } .kt-c small.down, .kt-c .chg.down { color: var(--down); } .kt-c small.flat, .kt-c .chg.flat { color: var(--ink-3); }
+.kt-c .chg { font-weight: 600; }
+.kt-c.partial { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.55) 0 4px, transparent 4px 8px) !important; outline: 1px dashed rgba(49,86,211,.35); outline-offset: -1px; }
+.kt-c.empty { cursor: default; color: var(--ink-3); } .kt-c.empty:hover { transform: none; box-shadow: none; }
+.kt-c.picked { box-shadow: 0 0 0 2px #3156d3 inset; }
+.kt.left .kt-c { align-items: flex-start; } .kt.center .kt-c { align-items: center; }
+.kt td.spark, .kt th.spark { position: sticky; right: 0; background: var(--sticky-bg); border-left: 1px solid var(--line); padding: 3px 12px; z-index: 2; }
+.kt thead th.spark { z-index: 4; }
+.kt td.spark svg { display: block; }
+.kt-note { font-size: 10.5px; color: var(--ink-3); flex: none; }
+.kt-note:empty { display: none; }
+
+.kt-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--ink-2); padding: 20px; line-height: 1.5; }
+.kt-empty[hidden] { display: none; }
+.kt-tooltip { position: fixed; z-index: 50; pointer-events: none; background: var(--tip-bg, #fff); color: var(--ink-1); border: 1px solid rgba(11,11,11,.08); border-radius: 10px; box-shadow: 0 10px 28px rgba(16,17,20,.14); padding: 9px 12px; min-width: 220px; font-size: 11.5px; }
+.kt-tooltip[hidden] { display: none; }
+.kt-tt-head { font-weight: 700; margin-bottom: 2px; } .kt-tt-sub { color: var(--ink-3); margin-bottom: 6px; }
+.kt-tt-row { display: flex; justify-content: space-between; gap: 16px; color: var(--ink-2); padding: 1px 0; }
+.kt-tt-row b { color: var(--ink-1); font-variant-numeric: tabular-nums; }
+.kt-tt-row .up { color: var(--up); font-weight: 600; } .kt-tt-row .down { color: var(--down); font-weight: 600; }
+.kt-tooltip.dark { color: #fff; border-color: transparent; } .kt-tooltip.dark .kt-tt-row { color: #d6d8de; } .kt-tooltip.dark .kt-tt-row b { color: #fff; } .kt-tooltip.dark .kt-tt-sub { color: #9ea2ab; }
+.kt-tooltip.dark .kt-tt-row .up { color: #6fd39b; } .kt-tooltip.dark .kt-tt-row .down { color: #ff8a80; }
+
+body.is-updating #table { opacity: .5; transition: opacity .2s; }
+.ext-updating { position: fixed; top: 6px; right: 8px; z-index: 30; display: none; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: #fff; border: 1px solid rgba(11,11,11,.12); box-shadow: 0 2px 8px rgba(0,0,0,.08); font-size: 11px; color: #52514e; }
+body.is-updating .ext-updating { display: inline-flex; }
+.ext-updating i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #d9d8d2; border-top-color: #2a78d6; animation: ext-spin .8s linear infinite; }
+@keyframes ext-spin { to { transform: rotate(360deg); } }
+body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; display: grid; place-items: center; font: 12px -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #898781; background: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.035) 50%, transparent 100%) 0 0 / 200% 100%; animation: ext-shimmer 1.4s linear infinite; pointer-events: none; }
+@keyframes ext-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+#paramSlot { display: contents; }
+#paramSlot .kt-p-sep { display: none; }
