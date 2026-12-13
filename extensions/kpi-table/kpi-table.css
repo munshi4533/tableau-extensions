@@ -80,3 +80,14 @@ body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; di
 @keyframes ext-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 #paramSlot { display: contents; }
 #paramSlot .kt-p-sep { display: none; }
+.kt-dl { position: relative; display: inline-flex; }
+.kt-dl-btn { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 9px; background: var(--soft); color: var(--ink-2); cursor: pointer; }
+.kt-dl-btn:hover { color: var(--ink-1); }
+.kt-dl-btn svg { width: 15px; height: 15px; }
+.kt-dl-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; display: flex; flex-direction: column; background: #fff; border: 1px solid rgba(11,11,11,.1); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.14); padding: 5px; min-width: 230px; }
+.kt-dl-menu[hidden] { display: none; }
+.kt-dl-menu button { display: flex; justify-content: space-between; gap: 10px; border: 0; background: none; text-align: left; padding: 7px 9px; border-radius: 7px; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink-1); white-space: nowrap; }
+.kt-dl-menu button:hover { background: #f4f5f8; }
+.kt-dl-menu small { color: var(--ink-3); }
+.kt-flash { position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 10px); z-index: 80; background: #101114; color: #fff; padding: 7px 13px; border-radius: 9px; font-size: 12px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
+.kt-flash.on { opacity: 1; transform: translate(-50%, 0); }

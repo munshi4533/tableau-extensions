@@ -24,6 +24,7 @@
     lastN: 12, btnRange: true, // the last N periods (0 = all); a Last N / All button
     partial: 'auto', // the last period is not complete yet: auto (it contains today) | yes | no
     showTrend: true, // the trend column on the right
+    btnDownload: true, // a download button: CSV (opens in Excel) or copy the table
     scale: 'row', // color scale: each row | each metric (all its breakdown rows together)
     align: 'right', // numbers in the cells: right | center | left
     numFmt: 'tableau', // tableau (the workbook's number format) | compact (12.3K, 4.5M)
@@ -108,17 +109,22 @@
     if (e.type === 'click' && !el.matches('[data-pv]')) return;
     if (e.type === 'change' && el.matches('[data-pv]')) return;
     const host = el.closest('[data-param]'); const p = params.find((x) => x.name === host.dataset.param); if (!p) return;
-    let nv;
+    // Tableau takes a list value as the text it shows (the alias, e.g. "15th to 14th"), not the stored value
+    let tries;
     if (el.matches('[data-pv]') || el.tagName === 'SELECT') {
       const i = +(el.dataset.pv ?? el.value); const dv = p.allowableValues.allowableValues[i]; if (!dv) return;
-      nv = dv.value;
-      if (/date/i.test(String(p.dataType)) && typeof nv === 'string') { const t = parseIso(nv); if (t !== null) nv = new Date(t); }
+      const isDate = /date/i.test(String(p.dataType));
+      tries = [dv.formattedValue, String(dv.value)];
+      if (isDate) { const t = parseIso(String(dv.value)); if (t !== null) tries.push(new Date(t)); }
       if (el.matches('[data-pv]')) [...host.children].forEach((b) => b.classList.toggle('on', b === el));
     } else {
-      nv = el.type === 'number' ? +el.value : el.type === 'date' ? new Date(parseIso(el.value)) : el.value;
+      tries = el.type === 'date' ? [el.value, new Date(parseIso(el.value))] : [String(el.value)];
     }
+    tries = tries.filter((v, k) => v !== undefined && v !== null && v !== '' && tries.findIndex((x) => String(x) === String(v)) === k);
     setUpdating(true); setTimeout(() => { if (!loading) setUpdating(false); }, 5000); // a parameter the sheet doesn't use: no data change
-    try { await p.changeValueAsync(nv); } catch (er) { console.warn('Could not change the parameter', er); setUpdating(false); }
+    let ok = false;
+    for (const v of tries) { try { await p.changeValueAsync(v); ok = true; break; } catch (er) { console.warn('Parameter value not accepted:', v, er); } }
+    if (!ok) setUpdating(false);
     await readParams(false); drawParams();
   }
 
@@ -425,14 +431,56 @@
       if (cfg.btnColor) html += seg('color', vColor(), [['heat', 'Heat'], ['change', 'Up / down'], ['off', 'Off']]);
       const N = +cfg.lastN || 12;
       if (cfg.btnRange && model.order.length > N) html += seg('range', vN() > 0 ? N : 0, [[N, `Last ${N}`], [0, 'All']]);
+      if (cfg.btnDownload) html += `<span class="kt-dl"><button type="button" class="kt-dl-btn" id="dlBtn" title="Download">${DL}</button><span class="kt-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="csvAll">Download CSV, all periods</button><button type="button" data-dl="copy">Copy the table <small>paste into Excel</small></button></span></span>`;
     }
     $('controls').innerHTML = html;
   }
   function onControl (e) {
+    if (e.target.closest('#dlBtn')) { const mn = $('dlMenu'); mn.hidden = !mn.hidden; hideTooltip(); return; }
+    const d = e.target.closest('[data-dl]'); if (d) { $('dlMenu').hidden = true; download(d.dataset.dl); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
     view[g.dataset.ctl] = g.dataset.ctl === 'range' ? +b.dataset.v : b.dataset.v; saveView(); saveStartView();
     render();
   }
+  // ---------------------------------------------------------------- download: the table as CSV, or copied for Excel
+  const DL = '<svg viewBox="0 0 16 16"><path d="M8 2.5v7.5M4.8 7.2 8 10.4l3.2-3.2M3 12.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function tableRows (all) {
+    const order = all ? model.order : CUR.order; const broken = model.shownDims.length > 0;
+    const head = ['Metric'].concat(broken ? model.shownDims.map((d) => d.name || 'Breakdown') : [], order.map((c) => model.cols[c].label + (CUR.partial && c === CUR.lastIdx ? ` (${CUR.partialTag})` : '')));
+    const out = [head];
+    CUR.metrics.forEach((m) => model.bkeys.forEach((bk) => {
+      const parts = broken ? bk.split(' · ') : [];
+      out.push([mName(m)].concat(parts, order.map((c) => { const x = cell(m, bk, c); return x ? +x.v.toFixed(6) : ''; })));
+    }));
+    return out;
+  }
+  async function download (kind) {
+    if (!CUR) return;
+    const rows = tableRows(kind === 'csvAll');
+    if (kind === 'copy') {
+      const tsv = rows.map((r) => r.join('\t')).join('\n');
+      let ok = false;
+      try { await navigator.clipboard.writeText(tsv); ok = true; } catch (e) { /* not allowed here */ }
+      if (!ok) { const ta = document.createElement('textarea'); ta.value = tsv; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); }
+      flash(ok ? 'Copied: paste into Excel' : 'Could not copy here');
+      return;
+    }
+    const q = (v) => (typeof v === 'number' ? String(v) : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
+    const csv = '\ufeff' + rows.map((r) => r.map(q).join(',')).join('\r\n'); // BOM: Excel reads Arabic / special characters right
+    const name = (cfg.title || 'KPI Table').replace(/[^\w\- ]+/g, '').trim() + '.csv';
+    try {
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      flash('Downloaded ' + name);
+    } catch (e) { flash('Download is blocked here: use Copy the table'); }
+  }
+  function flash (text) {
+    let f = $('flash'); if (!f) { f = document.createElement('div'); f.id = 'flash'; f.className = 'kt-flash'; document.body.appendChild(f); }
+    f.textContent = text; f.classList.add('on'); clearTimeout(f.t); f.t = setTimeout(() => f.classList.remove('on'), 2200);
+  }
+  document.addEventListener('click', (e) => { const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.kt-dl')) mn.hidden = true; });
+
   // ---------------------------------------------------------------- tooltip
   document.addEventListener('mousemove', (e) => {
     const c = e.target.closest && e.target.closest('.kt-c:not(.empty)'); if (!c || !CUR) { hideTooltip(); return; }

@@ -4,12 +4,12 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.0" />
+  <meta name="ext-version" content="1.0.1" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Table (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.0" />
+  <link rel="stylesheet" href="./format.css?v=1.0.1" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="./format.js?v=1.0.0" defer></script>
+  <script src="./format.js?v=1.0.1" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -32,6 +32,7 @@
             <label class="fx-field">The last period is not complete yet <select name="partial"><option value="auto">Auto (it contains today)</option><option value="yes">Yes</option><option value="no">No</option></select></label>
           </div>
           <label class="fx-check"><input type="checkbox" name="btnRange" /> "Last N / All" button on the table</label>
+          <label class="fx-check"><input type="checkbox" name="btnDownload" /> Download button (CSV for Excel, or copy the table)</label>
           <p class="fx-hint" id="periodHint"></p>
         </section>
         <section>
