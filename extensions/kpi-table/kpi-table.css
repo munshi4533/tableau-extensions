@@ -138,3 +138,12 @@ body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; di
 .kt-mt-h > span:last-child { display: inline-flex; gap: 4px; align-items: center; }
 .kt-mt-grip { width: 18px; height: 26px; cursor: grab; touch-action: none; }
 .kt-mt-row.dragging { background: #eef2fd; opacity: .7; }
+
+/* period column width: fit the numbers / fill the width / fixed */
+table.kt.fit { min-width: 0; width: auto; }
+.kt.fit td:not(.m):not(.spark), .kt.fit thead th:not(.m):not(.spark) { width: auto; }
+.kt.fixed td:not(.m):not(.spark) .kt-c { width: var(--col-w); min-width: var(--col-w); max-width: var(--col-w); box-sizing: border-box; overflow: hidden; }
+.kt.fixed thead th:not(.m):not(.spark) { width: var(--col-w); max-width: var(--col-w); white-space: normal; }
+/* a % width on a column makes an auto-width table stretch: no % in fit mode */
+.kt.fit th.m, .kt.fit td.m, .kt.fit td.spark, .kt.fit th.spark { width: auto; }
+.kt.fit.wrapnames td.m, .kt.fit.wrapnames th.m { width: var(--name-max, 230px); }

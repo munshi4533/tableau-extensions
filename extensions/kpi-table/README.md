@@ -24,6 +24,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.1.4**: Period column width (Format → Table): fit the numbers (new default, compact), fill the whole width (as before), or a fixed width.
 - **1.1.3**: Drop-down lists (parameters and other choices) open right under their box in Tableau Desktop too: our own list instead of the browser's, with a search box for long lists.
 - **1.1.2**: Replace a piece of text in every metric name at once (Format → Metrics), e.g. "in Period" → "during {Date Duration}".
 - **1.1.1**: Simpler wording: no automatic "Period" replacing; type {Date Duration} where you want it and set how each value reads.
