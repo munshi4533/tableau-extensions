@@ -44,6 +44,7 @@ In a narrow zone the list opens from the KPI name, like a dropdown. Growth is gr
 While editing the dashboard, what you pick on the chart (KPI, range, date level, chart, show, roll-up) is saved as the start view.
 
 ## Version history
+- **1.4.1**: Drop-down lists (parameters and other choices) open right under their box in Tableau Desktop too: our own list instead of the browser's, with a search box for long lists.
 - **1.4.0**: **Premium look** (Format → Look → Style; Classic still there): a large light big number, rounded Latest / Total toggle, soft borderless buttons, quick stats as one divided strip (with the roll-up), a gradient under the line with the latest point ringed, values on key points only (first, highest, lowest, last; or every point), dark tooltip. The KPI list is unchanged.
 - **1.3.1**: New header: the KPI name, big number and its Latest / Total switch on the left (bigger, always in view), the date range / Day … / chart / Show buttons on the right.
 - **1.3.0**: The big number can show the **whole date range** instead of the latest period: a Latest / Total switch next to it (Total for Sum KPIs; Average, End of range … for the others; formulas worked out on the range). E.g. Month to date → the sum from the 1st until today, compared with the same number of days before. The list and tiles follow it. Format → Layout and chart → Big number shows; Viewer buttons → Latest / Total switch.

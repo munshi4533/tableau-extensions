@@ -24,6 +24,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.1.3**: Drop-down lists (parameters and other choices) open right under their box in Tableau Desktop too: our own list instead of the browser's, with a search box for long lists.
 - **1.1.2**: Replace a piece of text in every metric name at once (Format → Metrics), e.g. "in Period" → "during {Date Duration}".
 - **1.1.1**: Simpler wording: no automatic "Period" replacing; type {Date Duration} where you want it and set how each value reads.
 - **1.1.0**: Groups follow a Date Duration parameter (Format → Metrics → Groups & Date Duration): pick which groups show for each value (e.g. a group only for Monthly and Weekly). Any group or metric name can hold a parameter in braces, e.g. "During {Date Duration}", and you write how each value reads (Monthly → Month gives "During Month"). The parameter is found automatically (by its name and its Daily / Weekly / Monthly values) or picked by name.
