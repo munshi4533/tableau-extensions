@@ -561,6 +561,7 @@
     const next = { ...cfg };
     if (view.show) next.show = view.show;
     if (view.color) next.color = view.color;
+    if (view.range !== undefined) next.lastN = view.range; // Last 6 / Last 12 / All picked while editing: saved with the workbook
     try { cfg = next; tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
   }
   const FONTS = { system: '-apple-system, "Segoe UI", Roboto, Arial, sans-serif', tableau: '"Benton Sans", "Tableau Book", -apple-system, "Segoe UI", Arial, sans-serif', arial: 'Arial, Helvetica, sans-serif', helvetica: '"Helvetica Neue", Helvetica, Arial, sans-serif', segoe: '"Segoe UI", Tahoma, Arial, sans-serif', georgia: 'Georgia, "Times New Roman", serif' };
