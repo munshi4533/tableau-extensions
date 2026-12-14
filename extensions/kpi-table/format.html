@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.4" />
+  <meta name="ext-version" content="1.0.6" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Table</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.4" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.4"></script>
-  <script src="./format.js?v=1.0.4" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.0.6" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.6"></script>
+  <script src="./format.js?v=1.0.6" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -30,6 +30,7 @@
             <label class="fx-field">The last period is not complete yet <select name="partial"><option value="auto">Auto (it contains today)</option><option value="yes">Yes</option><option value="no">No</option></select></label>
           </div>
           <label class="fx-check"><input type="checkbox" name="btnRange" /> "Last 6 / Last 12 / All" buttons on the table</label>
+          <label class="fx-check"><input type="checkbox" name="btnMetrics" /> "Metrics" button: tick the metrics to show (viewers too, for themselves)</label>
           <label class="fx-check"><input type="checkbox" name="btnDownload" /> Download button (CSV for Excel, or copy the table)</label>
           <p class="fx-hint" id="periodHint"></p>
         </section>

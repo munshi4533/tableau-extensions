@@ -24,6 +24,8 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.0.6**: Fixed: group headers (Customers, Transfers…) scrolled out of view when the table opened scrolled to the latest period.
+- **1.0.5**: A **Metrics** button on the table: tick the metrics to keep or remove, "only" to show one, "Show all". While editing it is saved with the workbook (same as Format → Metrics → Hide); viewers choose for themselves until they reload.
 - **1.0.4**: Fixed: Last 6 / Last 12 / All picked on the table while editing was not saved, so the published dashboard opened with the Format setting (e.g. All). Now the button you leave it on while editing is what everyone sees first.
 - **1.0.3**: "Last 6" button next to Last 12 / All. Fixed: with a transparent background the table area stayed white. Now only the frozen parts (metric names, period headers, trend) keep a color, which you can set to your dashboard's color (or make see-through) in Format → Look → Background.
 - **1.0.2**: Lower-is-better metrics are marked "↓ better" next to their name in the table.

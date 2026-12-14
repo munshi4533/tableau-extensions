@@ -42,7 +42,8 @@ table.kt { border-collapse: separate; border-spacing: 0; min-width: 100%; font-v
 .kt td.m b { font-weight: 600; font-size: var(--name-size); display: inline-flex; align-items: center; }
 .kt td.m .dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 8px; flex: none; }
 .kt td.m.sub { padding-left: 30px; font-size: calc(var(--name-size) - .5px); color: var(--ink-2); }
-.kt tr.grp td { padding: 14px 14px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); background: var(--sticky-bg); position: sticky; left: 0; }
+.kt tr.grp td { padding: 14px 0 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+.kt tr.grp td span { position: sticky; left: 0; display: inline-block; padding: 0 14px; }
 .kt tr.mh td.m { padding-top: 10px; }
 .kt tr.mh td:not(.m) { border-bottom: 0; }
 .kt-c { min-width: var(--cell-w); height: var(--cell-h); border-radius: var(--cell-r); display: flex; flex-direction: column; align-items: flex-end; justify-content: center; padding: 0 10px; font-size: var(--cell-size); color: var(--ink-1); transition: transform .12s, box-shadow .12s; cursor: pointer; }
@@ -92,3 +93,26 @@ body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; di
 .kt-flash { position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 10px); z-index: 80; background: #101114; color: #fff; padding: 7px 13px; border-radius: 9px; font-size: 12px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
 .kt-flash.on { opacity: 1; transform: translate(-50%, 0); }
 .kt-low { font-style: normal; font-size: 9.5px; font-weight: 600; color: var(--up); background: color-mix(in srgb, var(--up) 12%, transparent); border-radius: 5px; padding: 1px 5px; margin-left: 7px; }
+.kt-mt { position: relative; display: inline-flex; }
+.kt-mt-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; border: 0; border-radius: 9px; background: var(--soft); color: var(--ink-2); cursor: pointer; padding: 0 10px; font: inherit; font-size: 11.5px; }
+.kt-mt-btn:hover { color: var(--ink-1); }
+.kt-mt-btn svg { width: 14px; height: 14px; }
+.kt-mt-btn b { font-weight: 600; color: var(--ink-3); font-size: 11px; }
+.kt-mt-btn.some b { color: #3156d3; }
+.kt-mt-menu { min-width: 280px; max-height: 360px; overflow: auto; }
+.kt-mt-h { display: flex; justify-content: space-between; align-items: center; padding: 5px 9px 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+.kt-mt-h button { border: 0; background: none; color: #3156d3; font: inherit; font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; cursor: pointer; padding: 0; }
+.kt-mt-g { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); padding: 8px 9px 2px; }
+.kt-mt-row { display: flex; align-items: center; border-radius: 7px; }
+.kt-mt-row:hover { background: #f4f5f8; }
+.kt-dl-menu .kt-mt-item { flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 8px; color: var(--ink-3); }
+.kt-dl-menu .kt-mt-item:hover, .kt-dl-menu .kt-mt-row:hover .kt-mt-item { background: none; }
+.kt-dl-menu .kt-mt-item.on { color: var(--ink-1); }
+.kt-mt-item .dot { width: 8px; height: 8px; border-radius: 3px; flex: none; }
+.kt-mt-item:not(.on) .dot { opacity: .35; }
+.kt-mt-ck { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid #c9ccd3; flex: none; color: #fff; }
+.kt-mt-item.on .kt-mt-ck { background: #3156d3; border-color: #3156d3; }
+.kt-mt-ck svg { width: 11px; height: 11px; }
+.kt-dl-menu .kt-mt-only { flex: none; visibility: hidden; color: #3156d3; font-size: 11px; font-weight: 600; padding: 4px 8px; }
+.kt-mt-row:hover .kt-mt-only { visibility: visible; }
+.kt-mt-f { font-size: 10.5px; color: var(--ink-3); padding: 6px 9px 3px; border-top: 1px solid var(--line); margin-top: 4px; white-space: normal; }

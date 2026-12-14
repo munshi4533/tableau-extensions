@@ -24,6 +24,7 @@
     lastN: 12, btnRange: true, // the last N periods (0 = all); a Last N / All button
     partial: 'auto', // the last period is not complete yet: auto (it contains today) | yes | no
     showTrend: true, // the trend column on the right
+    btnMetrics: true, // a Metrics button: tick the metrics to show (keep / remove rows)
     btnDownload: true, // a download button: CSV (opens in Excel) or copy the table
     scale: 'row', // color scale: each row | each metric (all its breakdown rows together)
     align: 'right', // numbers in the cells: right | center | left
@@ -347,7 +348,7 @@
     const partial = cfg.partial === 'yes' || (cfg.partial === 'auto' && lastP && todayUTC() >= lastP.start && todayUTC() <= lastP.end);
     const TAG = { month: 'MTD', week: 'WTD', quarter: 'QTD', year: 'YTD', day: 'Today' };
     const partialTag = partial ? (lastP ? TAG[lastP.kind] : 'so far') : '';
-    const metrics = model.metrics.filter((m) => !mc(m).hide);
+    const hid = hiddenIds(); const metrics = model.metrics.filter((m) => !hid.has(m.id));
     CUR = { order, partial, lastIdx, partialTag, metrics };
     heading(order); controls(order); drawParams();
     // previous column of each column (in the full order) and the same period last year
@@ -373,7 +374,7 @@
     let group = null; const ncol = order.length + 1 + (cfg.showTrend ? 1 : 0);
     metrics.forEach((m) => {
       const g = mc(m).group || '';
-      if (g && g !== group) h += `<tr class="grp"><td colspan="${ncol}">${esc(g)}</td></tr>`;
+      if (g && g !== group) h += `<tr class="grp"><td colspan="${ncol}"><span>${esc(g)}</span></td></tr>`; // the label sticks left while the table scrolls
       group = g;
       const col = mColor(m);
       const metricRange = cfg.scale === 'metric' ? range(m, bkeys) : null;
@@ -434,11 +435,50 @@
       // Last 6 / Last 12 (and the Format setting, if different) / All: only the ones shorter than the data
       const ns = [...new Set([6, 12, N])].filter((k) => k > 0 && k < model.order.length).sort((a, b) => a - b);
       if (cfg.btnRange && ns.length) html += seg('range', vN() > 0 && vN() < model.order.length ? vN() : 0, ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]));
+      if (cfg.btnMetrics && model.metrics.length > 1) html += metricsPicker();
       if (cfg.btnDownload) html += `<span class="kt-dl"><button type="button" class="kt-dl-btn" id="dlBtn" title="Download">${DL}</button><span class="kt-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="csvAll">Download CSV, all periods</button><button type="button" data-dl="copy">Copy the table <small>paste into Excel</small></button></span></span>`;
     }
     $('controls').innerHTML = html;
+    if (pickerOpen && $('mtMenu')) $('mtMenu').hidden = false;
+  }
+  // ---------------------------------------------------------------- keep / remove metrics
+  // while editing, the choice is saved with the workbook (= Format → Metrics → Hide); a viewer's choice is theirs, this session
+  let pickerOpen = false;
+  function hiddenIds () {
+    if (!authoring() && Array.isArray(view.hidden)) return new Set(view.hidden.filter((id) => model.metrics.some((m) => m.id === id)));
+    return new Set(model.metrics.filter((m) => mc(m).hide).map((m) => m.id));
+  }
+  const MT = '<svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const CK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function metricsPicker () {
+    const hid = hiddenIds(); const n = model.metrics.length; const shown = n - hid.size;
+    let g = null; let rows = '';
+    model.metrics.forEach((m) => {
+      const grp = mc(m).group || '';
+      if (grp && grp !== g) rows += `<span class="kt-mt-g">${esc(grp)}</span>`;
+      g = grp;
+      const on = !hid.has(m.id);
+      rows += `<span class="kt-mt-row"><button type="button" class="kt-mt-item${on ? ' on' : ''}" data-mt="${m.i}"><i class="kt-mt-ck">${on ? CK : ''}</i><span class="dot" style="background:${esc(mColor(m))}"></span>${esc(mName(m))}</button><button type="button" class="kt-mt-only" data-mo="${m.i}" title="Show only this metric">only</button></span>`;
+    });
+    return `<span class="kt-mt"><button type="button" class="kt-mt-btn${hid.size ? ' some' : ''}" id="mtBtn" title="Choose the metrics to show">${MT}<span>Metrics</span><b>${shown}/${n}</b></button>
+      <span class="kt-dl-menu kt-mt-menu" id="mtMenu" hidden><span class="kt-mt-h"><span>Show these metrics</span><button type="button" data-ma="1">Show all</button></span>${rows}
+      <span class="kt-mt-f">${authoring() ? 'Saved with the workbook (same as Format → Metrics → Hide).' : 'For you only, until you reload.'}</span></span></span>`;
+  }
+  function setHidden (set) {
+    if (set.size >= model.metrics.length) return; // keep at least one
+    if (authoring()) {
+      const ms = { ...cfg.metrics };
+      model.metrics.forEach((m) => { const c = { ...(ms[m.id] || {}) }; if (set.has(m.id)) c.hide = true; else delete c.hide; if (Object.keys(c).length) ms[m.id] = c; else delete ms[m.id]; });
+      cfg = { ...cfg, metrics: ms };
+      try { tableau.extensions.settings.set('config', JSON.stringify(cfg)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
+    } else { view.hidden = [...set]; saveView(); }
+    pickerOpen = true; render();
   }
   function onControl (e) {
+    if (e.target.closest('#mtBtn')) { const mn = $('mtMenu'); mn.hidden = !mn.hidden; pickerOpen = !mn.hidden; hideTooltip(); return; }
+    const mt = e.target.closest('[data-mt]'); if (mt) { const id = model.metrics[+mt.dataset.mt].id; const s = hiddenIds(); if (s.has(id)) s.delete(id); else s.add(id); setHidden(s); return; }
+    const mo = e.target.closest('[data-mo]'); if (mo) { const id = model.metrics[+mo.dataset.mo].id; setHidden(new Set(model.metrics.filter((m) => m.id !== id).map((m) => m.id))); return; }
+    if (e.target.closest('[data-ma]')) { setHidden(new Set()); return; }
     if (e.target.closest('#dlBtn')) { const mn = $('dlMenu'); mn.hidden = !mn.hidden; hideTooltip(); return; }
     const d = e.target.closest('[data-dl]'); if (d) { $('dlMenu').hidden = true; download(d.dataset.dl); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
@@ -482,7 +522,10 @@
     let f = $('flash'); if (!f) { f = document.createElement('div'); f.id = 'flash'; f.className = 'kt-flash'; document.body.appendChild(f); }
     f.textContent = text; f.classList.add('on'); clearTimeout(f.t); f.t = setTimeout(() => f.classList.remove('on'), 2200);
   }
-  document.addEventListener('click', (e) => { const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.kt-dl')) mn.hidden = true; });
+  document.addEventListener('click', (e) => {
+    const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.kt-dl')) mn.hidden = true;
+    const mm = $('mtMenu'); if (mm && !mm.hidden && !e.target.closest('.kt-mt')) { mm.hidden = true; pickerOpen = false; }
+  });
 
   // ---------------------------------------------------------------- tooltip
   document.addEventListener('mousemove', (e) => {
