@@ -31,6 +31,7 @@
     wrapNames: false, nameMax: 230, // long metric names on two lines, the column at most this wide
     numFmt: 'tableau', // tableau (the workbook's number format) | compact (12.3K, 4.5M)
     metrics: {}, // per metric id: { name, color, lower, hide, group, fmt }
+    metricOrder: [], // metric ids in the order to show them ([] = as on Metrics in Tableau)
     params: null, // the parameters to show (names); null = every list parameter
     paramOrder: null, // the order of the parameters (names); null = by name, numbers in order (Dimension 1, 2, 3)
     bOrder: 'smart', bReverse: false, // breakdown rows: smart (by the numbers in the labels, else A–Z) | largest | az | data
@@ -63,6 +64,19 @@
     const ro = new ResizeObserver(debounce(() => { if (model && (document.body.clientWidth !== drawn.w || document.body.clientHeight !== drawn.h)) render(); }, 80));
     ro.observe(document.body);
     $('controls').addEventListener('click', onControl);
+    // drag a metric in the Metrics menu to move it
+    let dragId = null;
+    const rowOf = (e) => e.target.closest && e.target.closest('.kt-mt-row');
+    const clearMarks = () => document.querySelectorAll('.kt-mt-row.drop-a, .kt-mt-row.drop-b').forEach((r) => r.classList.remove('drop-a', 'drop-b'));
+    $('controls').addEventListener('dragstart', (e) => { const r = rowOf(e); if (!r) return; dragId = model.metrics[+r.dataset.row].id; r.classList.add('dragging'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); } catch (er) { /* n/a */ } });
+    $('controls').addEventListener('dragover', (e) => { const r = rowOf(e); if (!r || !dragId) return; e.preventDefault(); clearMarks(); const b = r.getBoundingClientRect(); r.classList.add(e.clientY < b.top + b.height / 2 ? 'drop-a' : 'drop-b'); });
+    $('controls').addEventListener('dragend', () => { dragId = null; clearMarks(); document.querySelectorAll('.kt-mt-row.dragging').forEach((r) => r.classList.remove('dragging')); });
+    $('controls').addEventListener('drop', (e) => {
+      const r = rowOf(e); if (!r || !dragId) return; e.preventDefault();
+      const target = model.metrics[+r.dataset.row].id; const after = r.classList.contains('drop-b'); const id = dragId; dragId = null; clearMarks();
+      if (target === id) return;
+      const ids = orderIds().filter((x) => x !== id); ids.splice(ids.indexOf(target) + (after ? 1 : 0), 0, id); setOrder(ids);
+    });
     $('params').addEventListener('click', onParam); $('params').addEventListener('change', onParam);
     $('controls').addEventListener('change', onParam);
     $('controls').addEventListener('click', onParam);
@@ -358,7 +372,7 @@
     const partial = cfg.partial === 'yes' || (cfg.partial === 'auto' && lastP && todayUTC() >= lastP.start && todayUTC() <= lastP.end);
     const TAG = { month: 'MTD', week: 'WTD', quarter: 'QTD', year: 'YTD', day: 'Today' };
     const partialTag = partial ? (lastP ? TAG[lastP.kind] : 'so far') : '';
-    const hid = hiddenIds(); const metrics = model.metrics.filter((m) => !hid.has(m.id));
+    const hid = hiddenIds(); const metrics = orderedMetrics().filter((m) => !hid.has(m.id));
     CUR = { order, partial, lastIdx, partialTag, metrics };
     heading(order); controls(order); drawParams();
     // previous column of each column (in the full order) and the same period last year
@@ -493,19 +507,42 @@
   }
   const MT = '<svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const CK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // ---------------------------------------------------------------- metric order: drag or ↑↓ (Metrics menu, Format → Metrics)
+  // while editing it's saved with the workbook (metricOrder); a viewer's order is theirs, this session
+  function orderIds () {
+    const want = !authoring() && Array.isArray(view.order) ? view.order : Array.isArray(cfg.metricOrder) ? cfg.metricOrder : [];
+    const have = model.metrics.map((m) => m.id); const ids = want.filter((id) => have.includes(id));
+    have.forEach((id, i) => { if (ids.includes(id)) return; // a new metric: right after the one before it in Tableau
+      const prev = have.slice(0, i).reverse().find((x) => ids.includes(x)); ids.splice(prev ? ids.indexOf(prev) + 1 : 0, 0, id); });
+    return ids;
+  }
+  function orderedMetrics () { const byId = new Map(model.metrics.map((m) => [m.id, m])); return orderIds().map((id) => byId.get(id)); }
+  function setOrder (ids) {
+    const same = ids.every((id, i) => id === model.metrics[i].id);
+    if (authoring()) {
+      cfg = { ...cfg, metricOrder: same ? [] : ids };
+      try { tableau.extensions.settings.set('config', JSON.stringify(cfg)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
+    } else { if (same) delete view.order; else view.order = ids; saveView(); }
+    const mn = $('mtMenu'); const top = mn ? mn.scrollTop : 0;
+    pickerOpen = true; render();
+    const m2 = $('mtMenu'); if (m2) m2.scrollTop = top;
+  }
+  function moveMetric (id, to) { const ids = orderIds().filter((x) => x !== id); ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id); setOrder(ids); }
+  const GRIP = '<svg viewBox="0 0 10 14"><g fill="currentColor"><circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="3" cy="11" r="1.2"/><circle cx="7" cy="11" r="1.2"/></g></svg>';
   function metricsPicker () {
     const hid = hiddenIds(); const n = model.metrics.length; const shown = n - hid.size;
+    const list = orderedMetrics(); const custom = list.some((m, i) => m !== model.metrics[i]);
     let g = null; let rows = '';
-    model.metrics.forEach((m) => {
+    list.forEach((m, pos) => {
       const grp = mc(m).group || '';
       if (grp && grp !== g) rows += `<span class="kt-mt-g">${esc(grp)}</span>`;
       g = grp;
       const on = !hid.has(m.id);
-      rows += `<span class="kt-mt-row"><button type="button" class="kt-mt-item${on ? ' on' : ''}" data-mt="${m.i}"><i class="kt-mt-ck">${on ? CK : ''}</i><span class="dot" style="background:${esc(mColor(m))}"></span>${esc(mName(m))}</button><button type="button" class="kt-mt-only" data-mo="${m.i}" title="Show only this metric">only</button></span>`;
+      rows += `<span class="kt-mt-row" draggable="true" data-row="${m.i}"><i class="kt-mt-grip" title="Drag to move">${GRIP}</i><button type="button" class="kt-mt-item${on ? ' on' : ''}" data-mt="${m.i}"><i class="kt-mt-ck">${on ? CK : ''}</i><span class="dot" style="background:${esc(mColor(m))}"></span>${esc(mName(m))}</button><button type="button" class="kt-mt-only" data-mo="${m.i}" title="Show only this metric">only</button><span class="kt-mt-mv"><button type="button" data-mu="${m.i}" data-d="-1" ${pos ? '' : 'disabled'} title="Move up">↑</button><button type="button" data-mu="${m.i}" data-d="1" ${pos < n - 1 ? '' : 'disabled'} title="Move down">↓</button></span></span>`;
     });
     return `<span class="kt-mt"><button type="button" class="kt-mt-btn${hid.size ? ' some' : ''}" id="mtBtn" title="Choose the metrics to show">${MT}<span>Metrics</span><b>${shown}/${n}</b></button>
-      <span class="kt-dl-menu kt-mt-menu" id="mtMenu" hidden><span class="kt-mt-h"><span>Show these metrics</span><button type="button" data-ma="1">Show all</button></span>${rows}
-      <span class="kt-mt-f">${authoring() ? 'Saved with the workbook (same as Format → Metrics → Hide).' : 'For you only, until you reload.'}</span></span></span>`;
+      <span class="kt-dl-menu kt-mt-menu" id="mtMenu" hidden><span class="kt-mt-h"><span>Show &amp; order metrics</span><span>${custom ? '<button type="button" data-mr="1">Reset order</button> · ' : ''}<button type="button" data-ma="1">Show all</button></span></span>${rows}
+      <span class="kt-mt-f">${authoring() ? 'Tick to show, drag ⋮⋮ or ↑↓ to move. Saved with the workbook (same as Format → Metrics).' : 'Tick to show, drag ⋮⋮ or ↑↓ to move. For you only, until you reload.'}</span></span></span>`;
   }
   function setHidden (set) {
     if (set.size >= model.metrics.length) return; // keep at least one
@@ -519,6 +556,8 @@
   }
   function onControl (e) {
     if (e.target.closest('#mtBtn')) { const mn = $('mtMenu'); mn.hidden = !mn.hidden; pickerOpen = !mn.hidden; hideTooltip(); return; }
+    const mu = e.target.closest('[data-mu]'); if (mu) { const id = model.metrics[+mu.dataset.mu].id; moveMetric(id, orderIds().indexOf(id) + +mu.dataset.d); return; }
+    if (e.target.closest('[data-mr]')) { setOrder(model.metrics.map((m) => m.id)); return; }
     const mt = e.target.closest('[data-mt]'); if (mt) { const id = model.metrics[+mt.dataset.mt].id; const s = hiddenIds(); if (s.has(id)) s.delete(id); else s.add(id); setHidden(s); return; }
     const mo = e.target.closest('[data-mo]'); if (mo) { const id = model.metrics[+mo.dataset.mo].id; setHidden(new Set(model.metrics.filter((m) => m.id !== id).map((m) => m.id))); return; }
     if (e.target.closest('[data-ma]')) { setHidden(new Set()); return; }
@@ -647,6 +686,7 @@
     const next = { ...cfg };
     if (view.show) next.show = view.show;
     if (view.color) next.color = view.color;
+    if (view.order) next.metricOrder = view.order;
     if (view.range !== undefined) next.lastN = view.range; // Last 6 / Last 12 / All picked while editing: saved with the workbook
     try { cfg = next; tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
   }
