@@ -32,7 +32,7 @@
     numFmt: 'tableau', // tableau (the workbook's number format) | compact (12.3K, 4.5M)
     metrics: {}, // per metric id: { name, color, lower, hide, group, fmt }
     durationParam: 'auto', // the Date Duration parameter: 'auto' (found by its name / values), '' (none) or its name
-    renamePeriod: false, // replace the word "Period" in group and metric names with the parameter (Monthly → Month)
+    valueText: {}, // how each value of that parameter reads in names, e.g. { Monthly: 'Month' } (missing = the value as is)
     groupShow: {}, // per group name: the parameter values it shows for (missing = always)
     metricOrder: [], // metric ids in the order to show them ([] = as on Metrics in Tableau)
     params: null, // the parameters to show (names); null = every list parameter
@@ -100,15 +100,14 @@
     return lists.find((p) => DUR_NAME.test(p.name) && vals(p).some((v) => DUR_VAL.test(v))) || lists.find((p) => vals(p).filter((v) => DUR_VAL.test(v)).length >= 2) || null;
   }
   const durValue = () => { const p = durParam(); const c = p && p.currentValue; return c ? String(c.formattedValue ?? c.value) : null; };
-  const WORD = { daily: 'Day', day: 'Day', weekly: 'Week', week: 'Week', monthly: 'Month', month: 'Month', quarterly: 'Quarter', quarter: 'Quarter', yearly: 'Year', year: 'Year', annual: 'Year', annually: 'Year', mtd: 'Month', qtd: 'Quarter', ytd: 'Year', wtd: 'Week' };
-  function periodWord () { const v = durValue(); if (!v) return null; const k = v.trim().toLowerCase(); return WORD[k] || (/ly$/i.test(v) ? v.replace(/ly$/i, '') : v); }
+  // names may hold a parameter in braces: "During {Date Duration}" → "During Month" (Format → Metrics sets how each value reads)
   function nameText (s) {
-    let t = String(s || '');
-    // {Parameter Name} → its value
-    t = t.replace(/\{([^{}]+)\}/g, (all, n) => { const p = params.find((x) => x.name.toLowerCase() === n.trim().toLowerCase()); const c = p && p.currentValue; return c ? String(c.formattedValue ?? c.value) : all; });
-    const w = cfg.renamePeriod ? periodWord() : null;
-    if (w) t = t.replace(/\b(period)(s?)\b/gi, (all, word, pl) => { const r = w + (pl ? 's' : ''); return word === word.toUpperCase() ? r.toUpperCase() : word[0] === word[0].toLowerCase() ? r.toLowerCase() : r; });
-    return t;
+    const dp = durParam();
+    return String(s || '').replace(/\{([^{}]+)\}/g, (all, n) => {
+      const p = params.find((x) => x.name.toLowerCase() === n.trim().toLowerCase()); const c = p && p.currentValue; if (!c) return all;
+      const v = String(c.formattedValue ?? c.value);
+      return dp && p.name === dp.name && cfg.valueText && cfg.valueText[v] ? cfg.valueText[v] : v;
+    });
   }
   function groupOn (g) {
     const rule = g && cfg.groupShow && cfg.groupShow[g]; if (!Array.isArray(rule)) return true;
@@ -736,7 +735,7 @@
     let saved = {};
     try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
     cfg = { ...DEFAULTS, ...saved };
-    ['metrics', 'paramStyle', 'paramLabel', 'groupShow'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; });
+    ['metrics', 'paramStyle', 'paramLabel', 'groupShow', 'valueText'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; });
   }
   async function openFormatDialog () {
     const url = new URL('format.html' + window.location.search, window.location.href).href;
