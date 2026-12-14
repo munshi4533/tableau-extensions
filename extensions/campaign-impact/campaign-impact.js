@@ -22,6 +22,8 @@
     beforeMode: 'all', // all (all the data before the start) | same (as many days as After) | 30 | 90 | 180 | 270 | 365 (days)
     splitAtStart: true, // Week / Month: the week or month the campaign starts in is split into a before bar and an after bar
     btnBefore: true,
+    viewerDate: false, // viewers can change the campaign date on the chart (for themselves, this session)
+    showTotal: true, // a number: the campaign period total of the measure (start to the latest date)
     skipToday: true, // today's date is not complete yet: leave it out of the averages
     nowDays: 14, showChange: true, showNow: true, showLegend: true,
     chartType: 'bar', grain: 'week', weekStart: 0, grains: ['day', 'week', 'month'],
@@ -74,7 +76,7 @@
       if (p && p.currentValue) paramStart = parseDate(p.currentValue);
     } catch (e) { /* none */ }
   }
-  const VIEW_OF = { grain: 'grain', chartType: 'type', startMeasure: 'measure', beforeMode: 'before' };
+  const VIEW_OF = { grain: 'grain', chartType: 'type', startMeasure: 'measure', beforeMode: 'before', campaignStart: 'start' };
   async function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
@@ -197,7 +199,7 @@
   }
   function currentGrain (m) { const o = grainsOffered(m); const want = view.grain || cfg.grain; return o.includes(want) ? want : (o.find((g) => GRAINS.indexOf(g) >= GRAINS.indexOf(want)) || o[o.length - 1] || model.native); }
   const vType = () => view.type || cfg.chartType;
-  function campaignStart () { if (cfg.startParam && paramStart !== null) return paramStart; return parseIso(cfg.campaignStart); }
+  function campaignStart () { if (cfg.startParam && paramStart !== null) return paramStart; if (!authoring() && view.start) return parseIso(view.start); return parseIso(cfg.campaignStart); }
   function periodStart (t, g) {
     const d = new Date(t);
     if (g === 'month') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
@@ -316,7 +318,7 @@
     $('title').textContent = cfg.showTitle ? (cfg.title || mName(m)) + ' per ' + g : '';
     let html = '';
     if (S !== null && S !== undefined) {
-      const edit = authoring() && !cfg.startParam;
+      const edit = (authoring() || cfg.viewerDate) && !cfg.startParam;
       const bm = String(view.before || cfg.beforeMode || 'all');
       const opts = [['all', 'all data before'], ['same', 'same length as after'], ['30', 'last 30 days'], ['90', 'last 90 days'], ['180', 'last 6 months'], ['270', 'last 9 months'], ['365', 'last 12 months']];
       html += `<span class="ci-camp" title="${cfg.startParam ? 'From the parameter ' + esc(cfg.startParam) : 'Set in Format Extension'}"><i></i>Campaign ${edit ? `<input type="date" id="campIn" value="${isoDay(S)}">` : esc(fmtDY(S))}${cfg.btnBefore ? `<small>vs</small><select id="beforeSel" title="Before = ">${opts.map(([v, t]) => `<option value="${v}" ${v === bm ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}</span>`;
@@ -330,6 +332,7 @@
   function onControl (e) {
     if (e.type === 'change' && e.target.id === 'campIn') { // editing the dashboard: set the start right on the chart
       const t = parseIso(e.target.value); if (t === null) return;
+      if (!authoring()) { view.start = isoDay(t); saveView(); render(); return; } // a viewer: for them only, this session
       cfg = { ...cfg, campaignStart: isoDay(t) };
       try { tableau.extensions.settings.set('config', JSON.stringify(cfg)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ }
       render(); return;
@@ -349,6 +352,13 @@
     // averages per day: real numbers at any Day / Week / Month (a "per month" from a few days would be a projection)
     cells.push(`<div><span>Before · average per day</span><b>${C.before ? esc(fmtNum(C.before.perDay, u)) : '–'}</b><small>${C.before ? `${esc(fmtD(C.before.from))} – ${esc(fmtD(C.before.to))} · ${C.before.days} days · total ${esc(fmtNum(C.before.total, u))}` : 'no data before the start'}</small></div>`);
     cells.push(`<div><span>After · average per day</span><b>${esc(fmtNum(C.after.perDay, u))}</b><small>${esc(fmtD(C.after.from))} – ${esc(fmtD(C.after.to))} · ${C.after.days} day${C.after.days === 1 ? '' : 's'} · total ${esc(fmtNum(C.after.total, u))}</small></div>`);
+    if (cfg.showTotal) {
+      // the campaign period total: from the start to the latest date (today too, as far as it has come in)
+      const j = model.measures.indexOf(m); const tot = sumBetween(j, C.S, model.hi); const days = Math.round((model.hi - C.S) / DAY) + 1;
+      cells.push(m.distinct
+        ? `<div><span>Campaign period · total</span><b>–</b><small>${esc(mName(m))} is a unique count: daily counts don't add up into a total</small></div>`
+        : `<div><span>Campaign period · total</span><b>${esc(fmtNum(tot, u))}</b><small>${esc(fmtD(C.S))} – ${esc(fmtD(model.hi))} · ${days} day${days === 1 ? '' : 's'}${C.todayOut ? ' · today so far' : ''}</small></div>`);
+    }
     if (cfg.showChange) cells.push(`<div><span>Change</span><b class="${cls(C.change)}">${signedPct(C.change)}</b><small>after vs before</small></div>`);
     if (cfg.showNow) cells.push(`<div><span>Now vs just before</span><b class="${cls(C.nowChange)}">${signedPct(C.nowChange)}</b><small>last ${C.nowN} days vs the ${C.nowN} days before the start</small></div>`);
     const box = $('kpis'); box.innerHTML = cells.join('');
