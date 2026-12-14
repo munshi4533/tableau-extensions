@@ -157,7 +157,7 @@
     for (const el of form.elements) {
       if (!el.name) continue;
       cfg[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
-      if (el.name === 'lastN' || el.name === 'barWidth') cfg[el.name] = +el.value;
+      if (el.name === 'barWidth' || (el.name === 'lastN' && el.value !== 'custom')) cfg[el.name] = +el.value;
     }
   }
 
@@ -205,6 +205,7 @@
 
     $('bgColorField').hidden = cfg.background !== 'custom';
     $('tipBgField').hidden = cfg.tipStyle !== 'custom';
+    $('customDates').hidden = String(cfg.lastN) !== 'custom';
     if (window.BarStyle) BarStyle.syncFormat(cfg);
 
     // Dates

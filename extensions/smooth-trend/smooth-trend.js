@@ -54,7 +54,9 @@
     stackMode: 'normal', // normal | stacked | pct (100%), with a dimension on Series
     barWidth: 70, roundWhere: 'top', cornerRadius: 4, // bars (shared/bar-style.js)
     btnType: true, btnStack: true, btnGrain: true, btnRange: true, btnDownload: true, // buttons on the chart
-    lastN: 0, // the last N periods shown (0 = all)
+    lastN: 0, // the last N periods shown (0 = all, 'custom' = rangeFrom – rangeTo)
+    rangeFrom: '', rangeTo: '', // custom dates, yyyy-mm-dd
+    textColors: false, titleColor: '#0b0b0b', subColor: '#898781', kpiColor: '#0b0b0b', xAxisColor: '#898781', yAxisColor: '#898781', labelColor: '#52514e', legendColor: '#52514e', // your own text colors
     markPartial: true, // the current period (not complete yet): lighter bar / dotted line end, "so far"
     tipStyle: 'light', tipBg: '#ffffff', // tooltip: light | dark | custom
     params: [], paramOrder: null, paramStyle: {}, paramLabel: {} // Tableau parameters shown on the chart (shared/param-bar.js)
@@ -108,7 +110,7 @@
     pbar = ParamBar.create({ worksheet, host: () => $('params'), cfg: () => cfg, onChange: () => { if (model && !model.empty && !model.error) renderHeader(window.innerHeight < 130); }, onBusy: (on) => { setUpdating(on); if (on) setTimeout(() => { if (!loading) setUpdating(false); }, 5000); } });
     pbar.read(true).then(() => { pbar.draw(); if (model && !model.empty && !model.error) renderHeader(window.innerHeight < 130); });
     $('toolbar').addEventListener('click', onToolbar);
-    document.addEventListener('click', (e) => { const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.st-dl')) mn.hidden = true; });
+    document.addEventListener('click', (e) => { const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.st-dl')) mn.hidden = true; if (!e.target.closest('.st-cal, [data-ctl=range]')) closeCalendar(); });
 
     worksheet.addEventListener(tableau.TableauEventType.SummaryDataChanged, refresh);
     try { worksheet.addEventListener(tableau.TableauEventType.FilterChanged, refresh); } catch (e) { /* not in this host */ }
@@ -694,7 +696,11 @@
   const authoring = () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (e) { return false; } };
   const vType = () => view.type || cfg.chartType || 'line';
   const vStack = () => view.stack || cfg.stackMode || 'normal';
-  const vRange = () => (view.range !== undefined ? +view.range : +cfg.lastN || 0);
+  const vRange = () => { const r = view.range !== undefined ? view.range : cfg.lastN; return r === 'custom' ? 'custom' : +r || 0; };
+  const vFromTo = () => (view.range === 'custom' ? [view.from, view.to] : [cfg.rangeFrom, cfg.rangeTo]);
+  const isoDate = (t) => new Date(t).toISOString().slice(0, 10);
+  const parseIsoDate = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
+  const fmtDMY = d3.utcFormat('%-d %b %Y');
   // what you leave the buttons on while editing is saved with the workbook (what viewers see first)
   function saveStartView () {
     if (!authoring()) return;
@@ -702,12 +708,19 @@
     if (view.type) next.chartType = view.type;
     if (view.stack) next.stackMode = view.stack;
     if (view.grain) next.dateLevel = view.grain;
-    if (view.range !== undefined) next.lastN = view.range;
+    if (view.range !== undefined) { next.lastN = view.range; if (view.range === 'custom') { next.rangeFrom = view.from; next.rangeTo = view.to; } }
     try { cfg = next; tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
   }
   function rangeModel (m) {
-    const n = vRange(); if (!n || m.keys.length <= n) return m;
-    const keys = m.keys.slice(-n); const ks = new Set(keys);
+    const n = vRange(); let keys;
+    if (n === 'custom') {
+      // your own dates: the periods that overlap them
+      if (m.xType !== 'time') return m;
+      const [f, t] = vFromTo().map(parseIsoDate); if (f === null || t === null) return m;
+      const lo = +floorDate(new Date(Math.min(f, t)), m.grain === 'period' ? 'day' : m.grain); const hi = Math.max(f, t);
+      keys = m.keys.filter((k) => k >= lo && k <= hi); if (!keys.length) keys = m.keys.slice(-1);
+    } else { if (!n || m.keys.length <= n) return m; keys = m.keys.slice(-n); }
+    const ks = new Set(keys);
     const series = m.series.map((s) => { const pts = s.points.filter((p) => ks.has(p.k)); return { ...s, points: pts, byKey: new Map(pts.map((p, j) => [p.k, j])) }; }).filter((s) => s.points.length);
     return { ...m, keys, series, totals: m.totals.filter((t) => ks.has(t.k)) };
   }
@@ -725,6 +738,7 @@
   const TB_ICON = {
     line: '<svg viewBox="0 0 16 16"><path d="M1.5 12 L5.5 7 L8.5 9 L14.5 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>',
     bar: '<svg viewBox="0 0 16 16"><rect x="1.5" y="7" width="3.2" height="7" rx="1" fill="currentColor"/><rect x="6.4" y="3" width="3.2" height="11" rx="1" fill="currentColor"/><rect x="11.3" y="5" width="3.2" height="9" rx="1" fill="currentColor"/></svg>',
+    cal: '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.8v2.6M10.5 1.8v2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
     dl: '<svg viewBox="0 0 16 16"><path d="M8 2.5v7.5M4.8 7.2 8 10.4l3.2-3.2M3 12.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
   const GRAIN_ORDER = ['day', 'week', 'month', 'quarter', 'year'];
@@ -740,9 +754,12 @@
       const gs = GRAIN_ORDER.filter((g, i) => i >= from && g !== 'year' && !(model.distinct && i > from));
       if (gs.length > 1) html += seg('grain', model.grain, gs.map((g) => [g, GRAIN_LABEL[g]]));
     }
-    if (cfg.btnRange && model.keys.length > 6) {
+    if (cfg.btnRange && model.keys.length > 1) {
       const N = +cfg.lastN || 12; const ns = [...new Set([6, 12, N])].filter((k) => k > 0 && k < model.keys.length).sort((a, b) => a - b);
-      if (ns.length) html += seg('range', vRange() > 0 && vRange() < model.keys.length ? vRange() : 0, ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]));
+      const r = vRange(); const cur = r === 'custom' ? 'custom' : r > 0 && r < model.keys.length ? r : 0;
+      const items = ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]);
+      if (model.xType === 'time') { const [f, t] = vFromTo(); items.push(['custom', TB_ICON.cal + (r === 'custom' && f && t ? `<span class="st-cal-txt">${fmtDMY(new Date(parseIsoDate(f)))} – ${fmtDMY(new Date(parseIsoDate(t)))}</span>` : ''), 'Custom dates']); }
+      html += seg('range', cur, items);
     }
     if (cfg.btnDownload) html += `<span class="st-dl"><button type="button" class="st-dl-btn" id="dlBtn" title="Download">${TB_ICON.dl}</button><span class="st-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="copy">Copy the data <small>paste into Excel</small></button></span></span>`;
     tb.innerHTML = html;
@@ -752,11 +769,43 @@
     const d = e.target.closest('[data-dl]'); if (d) { $('dlMenu').hidden = true; download(d.dataset.dl); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
     const ctl = g.dataset.ctl; const v = b.dataset.v;
+    if (ctl === 'range' && v === 'custom') { openCalendar(b); return; }
     view[ctl] = ctl === 'range' ? +v : v; saveView(); saveStartView();
     hasAnimated = true;
     if (ctl === 'grain') rebuild();
     render();
   }
+  // ---------------------------------------------------------------- custom dates: quick ranges, or From – To
+  function closeCalendar () { const p = $('calPop'); if (p) p.remove(); }
+  function openCalendar (btn) {
+    if ($('calPop')) { closeCalendar(); return; }
+    hideTooltip();
+    const lo = model.keys[0]; const last = model.keys[model.keys.length - 1];
+    const hiD = model.rawTotals ? model.rawTotals[model.rawTotals.length - 1].k : (model.grain === 'month' ? Date.UTC(new Date(last).getUTCFullYear(), new Date(last).getUTCMonth() + 1, 0) : last);
+    const H = new Date(hiD); const y = H.getUTCFullYear(); const mo = H.getUTCMonth();
+    const quick = [
+      ['This month', Date.UTC(y, mo, 1), hiD], ['Last month', Date.UTC(y, mo - 1, 1), Date.UTC(y, mo, 0)],
+      ['Last 3 months', Date.UTC(y, mo - 2, 1), hiD], ['Last 6 months', Date.UTC(y, mo - 5, 1), hiD],
+      ['This year (YTD)', Date.UTC(y, 0, 1), hiD], ['Last year', Date.UTC(y - 1, 0, 1), Date.UTC(y - 1, 11, 31)]
+    ];
+    const [f, t] = vFromTo();
+    const pop = document.createElement('div'); pop.id = 'calPop'; pop.className = 'st-cal';
+    pop.innerHTML = `<div class="st-cal-list">${quick.map(([n, a, b], i) => `<button type="button" data-q="${i}">${n}</button>`).join('')}</div>
+      <div class="st-cal-sec"><span>From</span><input type="date" id="calFrom" value="${f || isoDate(lo)}" min="${isoDate(lo)}" max="${isoDate(hiD)}"><span>To</span><input type="date" id="calTo" value="${t || isoDate(hiD)}" min="${isoDate(lo)}" max="${isoDate(hiD)}"></div>
+      <div class="st-cal-foot"><button type="button" id="calClear">Show all</button><button type="button" id="calGo" class="go">Show</button></div>
+      <div class="st-cal-note">Data from ${fmtDMY(new Date(lo))} to ${fmtDMY(H)}</div>`;
+    document.body.appendChild(pop);
+    const r = btn.getBoundingClientRect(); const w = pop.offsetWidth;
+    pop.style.top = (r.bottom + 6) + 'px'; pop.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.right - w)) + 'px';
+    const apply = (a, b) => { view.range = 'custom'; view.from = isoDate(Math.min(a, b)); view.to = isoDate(Math.max(a, b)); saveView(); saveStartView(); closeCalendar(); hasAnimated = true; render(); };
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const q = e.target.closest('[data-q]'); if (q) { const [, a, b] = quick[+q.dataset.q]; apply(a, b); return; }
+      if (e.target.id === 'calGo') { const a = parseIsoDate($('calFrom').value); const b = parseIsoDate($('calTo').value); if (a !== null && b !== null) apply(a, b); return; }
+      if (e.target.id === 'calClear') { view.range = 0; delete view.from; delete view.to; saveView(); saveStartView(); closeCalendar(); hasAnimated = true; render(); }
+    });
+  }
+
   // ---------------------------------------------------------------- download: the chart's data as CSV, or copied for Excel
   async function download (kind) {
     const m = rangeModel(model); const ss = visibleSeries().filter((s) => m.series.some((x) => x.name === s.name));
@@ -792,6 +841,9 @@
     const root = document.documentElement.style;
     root.setProperty('--surface', bg);
     root.setProperty('--halo', bg);
+    const tc = (v, k, d) => root.setProperty(v, cfg.textColors ? (cfg[k] || d) : d);
+    tc('--title-color', 'titleColor', '#0b0b0b'); tc('--sub-color', 'subColor', '#898781'); tc('--kpi-color', 'kpiColor', '#0b0b0b');
+    tc('--x-color', 'xAxisColor', '#898781'); tc('--y-color', 'yAxisColor', '#898781'); tc('--label-color', 'labelColor', '#52514e'); tc('--legend-color', 'legendColor', '#52514e');
     root.setProperty('--halo-bar', bg === 'transparent' ? 'rgba(255,255,255,.9)' : bg);
     root.setProperty('--tip-bg', cfg.tipStyle === 'custom' ? cfg.tipBg : cfg.tipStyle === 'dark' ? '#101114' : '#ffffff');
     for (const [v, k, d] of [['--title-size', 'titleSize', 14], ['--kpi-size', 'kpiSize', 20], ['--label-size', 'labelSize', 10],
@@ -845,6 +897,7 @@
     else if (cfg.subtitle === 'range') {
       const parts = [`${t[0].xLabel} – ${last.xLabel}`, `${t.length} ${periodWord(t.length)}`];
       if (model.yearCompare) { parts[1] = 'same dates'; parts.unshift([...model.series].map((s0) => s0.name).sort().join(' vs ')); } else if (!model.single) parts.push(`by ${model.seriesName || 'series'} (${model.series.length})`);
+      if (vRange() === 'custom' && model.xType === 'time') { const [f0, t0] = vFromTo().map(parseIsoDate); if (f0 !== null && t0 !== null) parts.push(`showing ${fmtDMY(new Date(Math.min(f0, t0)))} – ${fmtDMY(new Date(Math.max(f0, t0)))}`); }
       sub = parts.join(' · ');
     }
     $('subtitle').textContent = sub;

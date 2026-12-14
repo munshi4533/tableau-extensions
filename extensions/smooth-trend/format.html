@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="2.0.1" />
+  <meta name="ext-version" content="2.0.2" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Smooth Trend</title>
-  <link rel="stylesheet" href="./format.css?v=2.0.1" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=2.0.1"></script>
-  <script src="../../shared/bar-style.js?v=2.0.1"></script>
-  <script src="../../shared/param-bar.js?v=2.0.1"></script>
-  <script src="./format.js?v=2.0.1" defer></script>
+  <link rel="stylesheet" href="./format.css?v=2.0.2" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=2.0.2"></script>
+  <script src="../../shared/bar-style.js?v=2.0.2"></script>
+  <script src="../../shared/param-bar.js?v=2.0.2"></script>
+  <script src="./format.js?v=2.0.2" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -109,15 +109,16 @@
             <select name="stackMode"><option value="normal">Normal (side by side / one line each)</option><option value="stacked">Stacked</option><option value="pct">100% (each group's share)</option></select>
           </label>
           <label class="fx-field">Show the last
-            <select name="lastN"><option value="0">All periods</option><option value="6">6 periods</option><option value="12">12 periods</option><option value="13">13 periods</option><option value="24">24 periods</option></select>
+            <select name="lastN"><option value="0">All periods</option><option value="custom">Custom dates (below)</option><option value="6">6 periods</option><option value="12">12 periods</option><option value="13">13 periods</option><option value="24">24 periods</option></select>
           </label>
         </div>
+        <div class="fx-grid" id="customDates"><label class="fx-field">From <input type="date" name="rangeFrom" /></label><label class="fx-field">To <input type="date" name="rangeTo" /></label></div>
         <p class="fx-hint">Buttons on the chart (viewers can switch for themselves; what you leave them on while editing is saved with the workbook):</p>
         <div class="fx-grid">
           <label class="fx-check"><input type="checkbox" name="btnType" /> Line / Bars</label>
           <label class="fx-check"><input type="checkbox" name="btnStack" /> Normal / Stacked / 100%</label>
           <label class="fx-check"><input type="checkbox" name="btnGrain" /> Day / Week / Month / Quarter</label>
-          <label class="fx-check"><input type="checkbox" name="btnRange" /> Last 6 / 12 / All</label>
+          <label class="fx-check"><input type="checkbox" name="btnRange" /> Last 6 / 12 / All / custom dates</label>
           <label class="fx-check"><input type="checkbox" name="btnDownload" /> Download (CSV / copy)</label>
         </div>
         <label class="fx-check"><input type="checkbox" name="markPartial" /> Mark the current period as not complete yet <small>(lighter bar / dotted line end, "so far")</small></label>
@@ -313,6 +314,19 @@
             </label>
         </div>
       </section>
+        <section>
+          <h2>Text colors</h2>
+          <label class="fx-check"><input type="checkbox" name="textColors" /> Use my own text colors</label>
+          <div class="fx-grid fx-dep" data-dep="textColors">
+            <label class="fx-color">Title <input type="color" name="titleColor" /></label>
+            <label class="fx-color">Subtitle &amp; captions <input type="color" name="subColor" /></label>
+            <label class="fx-color">Headline number <input type="color" name="kpiColor" /></label>
+            <label class="fx-color">Date axis (dimension) <input type="color" name="xAxisColor" /></label>
+            <label class="fx-color">Value axis <input type="color" name="yAxisColor" /></label>
+            <label class="fx-color">Value labels <input type="color" name="labelColor" /></label>
+            <label class="fx-color">Legend <input type="color" name="legendColor" /></label>
+          </div>
+        </section>
       </div>
     </main>
 
