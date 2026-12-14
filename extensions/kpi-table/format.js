@@ -74,7 +74,7 @@
         <div class="fx-m2">
           <label>Group <input type="text" data-k="group" value="${esc(c.group || '')}" placeholder="(none)"></label>
           <label>Numbers <select data-k="fmt">${[['auto', m.pct ? 'Auto (%)' : 'Auto'], ['tableau', 'As in Tableau'], ['compact', 'Compact'], ['full', 'Full'], ['dec1', '1 decimal'], ['dec2', '2 decimals'], ['pct', 'Percent (pp)'], ['number', 'Number (not %)']].map(([v, t]) => `<option value="${v}" ${(c.fmt || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-          <label class="ck"><input type="checkbox" data-k="lower" ${c.lower ? 'checked' : ''}> Lower is better</label>
+          <label class="ck" title="An increase is bad (red), a drop is good (green)"><input type="checkbox" data-k="lower" ${c.lower ? 'checked' : ''}> Lower is better <small>(a rise is bad)</small></label>
           <label class="ck"><input type="checkbox" data-k="hide" ${c.hide ? 'checked' : ''}> Hide</label>
         </div></div>`;
     }).join('') + '</div>';

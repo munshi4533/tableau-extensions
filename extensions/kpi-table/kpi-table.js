@@ -376,10 +376,10 @@
       group = g;
       const col = mColor(m);
       const metricRange = cfg.scale === 'metric' ? range(m, bkeys) : null;
-      if (broken) h += `<tr class="mh"><td class="m"><b><span class="dot" style="background:${esc(col)}"></span>${esc(mName(m))}</b></td><td colspan="${ncol - 1}"></td></tr>`;
+      if (broken) h += `<tr class="mh"><td class="m"><b><span class="dot" style="background:${esc(col)}"></span>${esc(mName(m))}${mc(m).lower ? '<i class="kt-low" title="Lower is better: a drop is good (green), a rise is bad (red)">↓ better</i>' : ''}</b></td><td colspan="${ncol - 1}"></td></tr>`;
       bkeys.forEach((bk) => {
         const [lo, hi] = metricRange || range(m, [bk]);
-        h += `<tr>${broken ? `<td class="m sub">${esc(bk || '–')}</td>` : `<td class="m"><b><span class="dot" style="background:${esc(col)}"></span>${esc(mName(m))}</b></td>`}`;
+        h += `<tr>${broken ? `<td class="m sub">${esc(bk || '–')}</td>` : `<td class="m"><b><span class="dot" style="background:${esc(col)}"></span>${esc(mName(m))}${mc(m).lower ? '<i class="kt-low" title="Lower is better: a drop is good (green), a rise is bad (red)">↓ better</i>' : ''}</b></td>`}`;
         order.forEach((c) => {
           const x = cell(m, bk, c); const part = isPartial(c);
           if (!x) { h += '<td><div class="kt-c empty">–</div></td>'; return; }

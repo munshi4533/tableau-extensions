@@ -24,5 +24,6 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.0.2**: Lower-is-better metrics are marked "↓ better" next to their name in the table.
 - **1.0.1**: Fixed: changing a parameter gave "bad value: value-string" (Tableau wants the text it shows, e.g. "15th to 14th", not the stored value). New: a download button: CSV (opens in Excel; the periods shown or all) or copy the table to paste into Excel.
 - **1.0.0**: First version.

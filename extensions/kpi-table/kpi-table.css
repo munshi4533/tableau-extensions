@@ -91,3 +91,4 @@ body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; di
 .kt-dl-menu small { color: var(--ink-3); }
 .kt-flash { position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 10px); z-index: 80; background: #101114; color: #fff; padding: 7px 13px; border-radius: 9px; font-size: 12px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
 .kt-flash.on { opacity: 1; transform: translate(-50%, 0); }
+.kt-low { font-style: normal; font-size: 9.5px; font-weight: 600; color: var(--up); background: color-mix(in srgb, var(--up) 12%, transparent); border-radius: 5px; padding: 1px 5px; margin-left: 7px; }

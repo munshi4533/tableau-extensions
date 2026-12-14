@@ -4,12 +4,12 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.1" />
+  <meta name="ext-version" content="1.0.2" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Table (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.1" />
+  <link rel="stylesheet" href="./format.css?v=1.0.2" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="./format.js?v=1.0.1" defer></script>
+  <script src="./format.js?v=1.0.2" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -61,7 +61,7 @@
       <div class="fx-tab" data-pane="metrics" hidden>
         <section>
           <h2>Each metric</h2>
-          <p class="fx-hint">The rows follow the order on the Metrics shelf. <b>Group</b>: rows with the same group name get a header (e.g. Customers, Transfers). <b>Lower is better</b>: a drop is green, and the row is red by default.</p>
+          <p class="fx-hint">The rows follow the order on the Metrics shelf. <b>Group</b>: rows with the same group name get a header (e.g. Customers, Transfers). <b>Lower is better</b> (e.g. No Salary Received, Failed Transfers): a rise is red, a drop is green, the row is red by default, and it is marked "↓ better" in the table.</p>
           <div id="metricList"></div>
         </section>
       </div>
