@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.6" />
+  <meta name="ext-version" content="1.0.7" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Table</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.6" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.6"></script>
-  <script src="./format.js?v=1.0.6" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.0.7" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.7"></script>
+  <script src="./format.js?v=1.0.7" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -53,6 +53,12 @@
           <label class="fx-check"><input type="checkbox" name="btnColor" /> Heat / Up / down / Off buttons on the table</label>
         </section>
         <section>
+          <h2>Breakdown rows</h2>
+          <div class="fx-grid"><label class="fx-field">Order <select name="bOrder"><option value="smart">Smart: by the numbers in the labels (3 to 9, 12 to 24, 60+), else A–Z</option><option value="largest">Largest first (the first metric, latest complete period)</option><option value="az">A–Z</option><option value="data">As in Tableau (the order of the data)</option></select></label></div>
+          <label class="fx-check"><input type="checkbox" name="bReverse" /> Reverse</label>
+          <p class="fx-hint">Other / Unknown / Null always go last.</p>
+        </section>
+        <section>
           <h2>Trend</h2>
           <label class="fx-check"><input type="checkbox" name="showTrend" /> Trend column on the right (a small line per row)</label>
         </section>
@@ -67,7 +73,7 @@
       <div class="fx-tab" data-pane="params" hidden>
         <section>
           <h2>Tableau parameters on the table</h2>
-          <p class="fx-hint">Tick the parameters to show. Clicking one changes the parameter in the workbook, so every sheet that uses it updates. <b>Auto</b>: up to 4 values as buttons, more as a dropdown.</p>
+          <p class="fx-hint">Tick the parameters to show. Clicking one changes the parameter in the workbook, so every sheet that uses it updates. <b>Auto</b>: up to 4 values as buttons, more as a dropdown. <b>↑ ↓</b>: the order on the table.</p>
           <div id="paramList"></div>
           <div class="fx-grid"><label class="fx-field">Where <select name="paramPos"><option value="bar">A bar under the title</option><option value="top">Next to the buttons (top right)</option></select></label></div>
         </section>

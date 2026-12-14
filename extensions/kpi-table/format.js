@@ -10,7 +10,9 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NUM = new Set(['lastN', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize']);
-  const SKIP = new Set(['metrics', 'params', 'paramStyle', 'paramLabel']);
+  const SKIP = new Set(['metrics', 'params', 'paramStyle', 'paramLabel', 'paramOrder']);
+  const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+  const pOrder = () => { const byName = ctx.params.slice().sort((a, b) => natural(a.name, b.name)); if (!Array.isArray(cfg.paramOrder)) return byName; const pos = (p) => { const i = cfg.paramOrder.indexOf(p.name); return i < 0 ? 1e6 + byName.indexOf(p) : i; }; return byName.sort((a, b) => pos(a) - pos(b)); };
   const verMeta = document.querySelector('meta[name="ext-version"]');
   if (verMeta) { const h = document.querySelector('.fx-top p'); if (h) h.textContent += ` · v${verMeta.content}`; }
 
@@ -52,6 +54,12 @@
       if (k === 'label') { if (el.value === name) delete cfg.paramLabel[name]; else cfg.paramLabel[name] = el.value; }
       scheduleSave();
     });
+    $('paramList').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mv]'); if (!b) return;
+      const name = b.closest('[data-p]').dataset.p; const names = pOrder().map((p) => p.name); const i = names.indexOf(name); const j = i + +b.dataset.mv;
+      if (j < 0 || j >= names.length) return;
+      [names[i], names[j]] = [names[j], names[i]]; cfg.paramOrder = names; drawParams(); scheduleSave();
+    });
     $('tabs').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tab]'); if (!b) return;
       document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
@@ -82,7 +90,8 @@
   function drawParams () {
     if (!ctx.params.length) { $('paramList').innerHTML = '<p class="fx-hint">This workbook has no parameters.</p>'; return; }
     const shown = Array.isArray(cfg.params) ? new Set(cfg.params) : new Set(ctx.params.filter((p) => p.list).map((p) => p.name));
-    $('paramList').innerHTML = '<div class="fx-mlist">' + ctx.params.map((p) => `<div class="fx-m" data-p="${esc(p.name)}"><div class="fx-m1"><label class="ck"><input type="checkbox" data-k="show" ${shown.has(p.name) ? 'checked' : ''}> <b>${esc(p.name)}</b></label><small>${p.list ? `${p.n} values` : 'any value'}</small></div>
+    const list = pOrder();
+    $('paramList').innerHTML = '<div class="fx-mlist">' + list.map((p, i) => `<div class="fx-m" data-p="${esc(p.name)}"><div class="fx-m1"><label class="ck"><input type="checkbox" data-k="show" ${shown.has(p.name) ? 'checked' : ''}> <b>${esc(p.name)}</b></label><span class="fx-mv"><small>${p.list ? `${p.n} values` : 'any value'}</small><button type="button" data-mv="-1" ${i ? '' : 'disabled'} title="Move up">↑</button><button type="button" data-mv="1" ${i < list.length - 1 ? '' : 'disabled'} title="Move down">↓</button></span></div>
       <div class="fx-m2"><label>Label <input type="text" data-k="label" value="${esc(cfg.paramLabel[p.name] ?? p.name)}" placeholder="(no label)"></label>
       ${p.list ? `<label>Show as <select data-k="style">${[['auto', 'Auto'], ['buttons', 'Buttons'], ['dropdown', 'Dropdown']].map(([v, t]) => `<option value="${v}" ${(cfg.paramStyle[p.name] || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : '<span class="fx-hint" style="margin:0">a box to type in (or a date picker)</span>'}</div></div>`).join('') + '</div>';
   }

@@ -31,6 +31,8 @@
     numFmt: 'tableau', // tableau (the workbook's number format) | compact (12.3K, 4.5M)
     metrics: {}, // per metric id: { name, color, lower, hide, group, fmt }
     params: null, // the parameters to show (names); null = every list parameter
+    paramOrder: null, // the order of the parameters (names); null = by name, numbers in order (Dimension 1, 2, 3)
+    bOrder: 'smart', bReverse: false, // breakdown rows: smart (by the numbers in the labels, else A–Z) | largest | az | data
     paramStyle: {}, paramLabel: {}, paramPos: 'bar', // bar (under the title) | top (next to the buttons)
     tipStyle: 'light', tipBg: '#ffffff',
     upColor: '#14804a', downColor: '#c8372d', lowerColor: '#c8372d',
@@ -80,7 +82,14 @@
     if (listen) params.forEach((p) => { if (paramWatch.has(p.name)) return; paramWatch.add(p.name); try { p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await readParams(false); drawParams(); }); } catch (e) { /* n/a */ } });
   }
   const isList = (p) => p.allowableValues && p.allowableValues.type === 'list' && (p.allowableValues.allowableValues || []).length;
-  const shownParams = () => (Array.isArray(cfg.params) ? cfg.params.map((n) => params.find((p) => p.name === n)).filter(Boolean) : params.filter(isList));
+  const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+  function orderedParams () {
+    const byName = params.slice().sort((a, b) => natural(a.name, b.name));
+    if (!Array.isArray(cfg.paramOrder)) return byName;
+    const pos = (p) => { const i = cfg.paramOrder.indexOf(p.name); return i < 0 ? 1e6 + byName.indexOf(p) : i; }; // new parameters go last
+    return byName.sort((a, b) => pos(a) - pos(b));
+  }
+  const shownParams = () => orderedParams().filter((p) => (Array.isArray(cfg.params) ? cfg.params.includes(p.name) : isList(p)));
   function paramHtml (p) {
     const label = cfg.paramLabel && cfg.paramLabel[p.name] !== undefined ? cfg.paramLabel[p.name] : p.name;
     const cur = p.currentValue || {}; const curV = String(cur.value);
@@ -363,7 +372,7 @@
     CUR.prevOf = prevOf; CUR.lyOf = lyOf;
     const show = vShow(); const color = vColor();
     const isPartial = (c) => partial && c === lastIdx;
-    const bkeys = model.bkeys; const broken = model.shownDims.length > 0;
+    const broken = model.shownDims.length > 0; const bkeys = broken ? sortBkeys(model.bkeys, metrics, order, isPartial) : model.bkeys;
     // the scale of each row (or each metric): complete periods shown
     const range = (m, keys) => { let lo = Infinity; let hi = -Infinity; keys.forEach((bk) => order.forEach((c) => { if (isPartial(c)) return; const x = cell(m, bk, c); if (x) { lo = Math.min(lo, x.v); hi = Math.max(hi, x.v); } })); return [lo, hi]; };
     const cls = ['kt', cfg.align === 'left' ? 'left' : cfg.align === 'center' ? 'center' : ''].join(' ');
@@ -408,6 +417,39 @@
     if (!model.kind) notes.push('Periods are in the order of the data (the labels could not be read as dates).');
     $('note').textContent = notes.join(' ');
     paintSelection();
+  }
+  // ---------------------------------------------------------------- the order of the breakdown rows
+  const LAST = /^(other|others|unknown|null|n\/a|na|none|blank|\(blank\)|-|–|—|not available|undefined)$/i;
+  const nums = (s) => (String(s).replace(/,/g, '').match(/\d+(\.\d+)?/g) || []).map(Number);
+  function smartCmp (a, b) {
+    const pa = a.split(' · '); const pb = b.split(' · ');
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const x = pa[i] || ''; const y = pb[i] || '';
+      if (x === y) continue;
+      const lx = LAST.test(x.trim()); const ly = LAST.test(y.trim()); if (lx !== ly) return lx ? 1 : -1;
+      const nx = nums(x); const ny = nums(y);
+      if (nx.length && ny.length) {
+        // "< 5K" before "5K–10K": a leading "<" or "under" goes first, a trailing "+" / "above" last
+        const lo = (s) => (/^\s*(<|≤|under|below|less)/i.test(s) ? -1 : /(\+|above|over|more)\s*$/i.test(s) || /^\s*(>|≥|above|over)/i.test(s) ? 1 : 0);
+        for (let k = 0; k < Math.max(nx.length, ny.length); k++) { const d = (nx[k] ?? -Infinity) - (ny[k] ?? -Infinity); if (d) return d; }
+        const d = lo(x) - lo(y); if (d) return d;
+      } else if (nx.length !== ny.length) return nx.length ? -1 : 1; // labels with numbers first
+      const c = natural(x, y); if (c) return c;
+    }
+    return 0;
+  }
+  function sortBkeys (keys, metrics, order, isPartial) {
+    const how = cfg.bOrder || 'smart'; let out = keys.slice();
+    const last = (k) => k.split(' · ').some((p) => LAST.test(p.trim()));
+    if (how === 'az') out.sort((a, b) => (last(a) - last(b)) || natural(a, b));
+    else if (how === 'largest') {
+      const m = metrics[0]; const cols = order.filter((c) => !isPartial(c)); const c = cols[cols.length - 1] ?? order[order.length - 1];
+      const v = (k) => { const x = m ? cell(m, k, c) : null; return x ? x.v : -Infinity; };
+      out.sort((a, b) => (last(a) - last(b)) || (v(b) - v(a)));
+    } else if (how === 'smart') out.sort((a, b) => smartCmp(a, b));
+    else out.sort((a, b) => last(a) - last(b)); // as in Tableau (stable: the data order), Other / Unknown last
+    if (cfg.bReverse) { const tail = out.filter(last); out = out.filter((k) => !last(k)).reverse().concat(tail); }
+    return out;
   }
   function spark (m, bk, cols, col) {
     const vals = cols.map((c) => { const x = cell(m, bk, c); return x ? x.v : null; });
