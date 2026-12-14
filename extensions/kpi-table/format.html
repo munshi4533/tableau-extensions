@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.2" />
+  <meta name="ext-version" content="1.0.3" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Table</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.2" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.2"></script>
-  <script src="./format.js?v=1.0.2" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.0.3" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.3"></script>
+  <script src="./format.js?v=1.0.3" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -29,7 +29,7 @@
             <label class="fx-field">Show the last <select name="lastN"><option value="0">All periods</option><option>6</option><option>12</option><option>13</option><option>18</option><option>24</option><option>36</option></select></label>
             <label class="fx-field">The last period is not complete yet <select name="partial"><option value="auto">Auto (it contains today)</option><option value="yes">Yes</option><option value="no">No</option></select></label>
           </div>
-          <label class="fx-check"><input type="checkbox" name="btnRange" /> "Last N / All" button on the table</label>
+          <label class="fx-check"><input type="checkbox" name="btnRange" /> "Last 6 / Last 12 / All" buttons on the table</label>
           <label class="fx-check"><input type="checkbox" name="btnDownload" /> Download button (CSV for Excel, or copy the table)</label>
           <p class="fx-hint" id="periodHint"></p>
         </section>
@@ -121,6 +121,11 @@
           <div class="fx-grid">
             <label class="fx-field">Background <select name="background"><option value="transparent">Transparent</option><option value="white">White</option><option value="custom">Custom color</option></select></label>
             <label class="fx-color" id="bgColorField">Color <input type="color" name="bgColor" /></label>
+          </div>
+          <div id="freezeFields">
+            <div class="fx-grid"><label class="fx-color">Frozen column and headers <input type="color" name="freezeBg" /></label></div>
+            <label class="fx-check"><input type="checkbox" name="freezeClear" /> See-through (no color; scrolled cells show behind the metric names)</label>
+            <p class="fx-hint">With a transparent background, the metric names, period headers and trend stay in place while the table scrolls, so they need a color: set it to your dashboard's background color.</p>
           </div>
         </section>
       </div>

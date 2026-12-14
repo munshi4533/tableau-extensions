@@ -36,7 +36,8 @@
     cellSize: 'comfortable', // compact | comfortable | roomy
     radius: 9, frame: true,
     fontFamily: 'system', titleSize: 15, numSize: 12.5, nameSize: 12.5, headSize: 11,
-    background: 'transparent', bgColor: '#ffffff'
+    background: 'transparent', bgColor: '#ffffff',
+    freezeBg: '#ffffff', freezeClear: false // transparent background: the color behind the frozen metric column, headers and trend (match the dashboard), or see-through
   };
 
   let cfg = { ...DEFAULTS };
@@ -430,7 +431,9 @@
       if (cfg.btnShow) html += seg('show', vShow(), [['value', 'Value'], ['both', 'Value + change'], ['change', 'Change']]);
       if (cfg.btnColor) html += seg('color', vColor(), [['heat', 'Heat'], ['change', 'Up / down'], ['off', 'Off']]);
       const N = +cfg.lastN || 12;
-      if (cfg.btnRange && model.order.length > N) html += seg('range', vN() > 0 ? N : 0, [[N, `Last ${N}`], [0, 'All']]);
+      // Last 6 / Last 12 (and the Format setting, if different) / All: only the ones shorter than the data
+      const ns = [...new Set([6, 12, N])].filter((k) => k > 0 && k < model.order.length).sort((a, b) => a - b);
+      if (cfg.btnRange && ns.length) html += seg('range', vN() > 0 && vN() < model.order.length ? vN() : 0, ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]));
       if (cfg.btnDownload) html += `<span class="kt-dl"><button type="button" class="kt-dl-btn" id="dlBtn" title="Download">${DL}</button><span class="kt-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="csvAll">Download CSV, all periods</button><button type="button" data-dl="copy">Copy the table <small>paste into Excel</small></button></span></span>`;
     }
     $('controls').innerHTML = html;
@@ -564,7 +567,9 @@
   function applyStyle () {
     const r = document.documentElement.style;
     const bg = cfg.background === 'white' ? '#ffffff' : cfg.background === 'custom' ? (cfg.bgColor || '#ffffff') : 'transparent';
-    r.setProperty('--surface', bg); r.setProperty('--sticky-bg', bg === 'transparent' ? '#ffffff' : bg);
+    r.setProperty('--surface', bg);
+    // the frozen metric column, header row and trend need a color so the cells scrolling under them don't show through
+    r.setProperty('--sticky-bg', bg !== 'transparent' ? bg : cfg.freezeClear ? 'transparent' : (cfg.freezeBg || '#ffffff'));
     r.setProperty('--font', FONTS[cfg.fontFamily] || FONTS.system); r.setProperty('--title-size', (+cfg.titleSize || 15) + 'px');
     r.setProperty('--cell-size', (+cfg.numSize || 12.5) + 'px'); r.setProperty('--name-size', (+cfg.nameSize || 12.5) + 'px'); r.setProperty('--head-size', (+cfg.headSize || 11) + 'px');
     const sz = { compact: [30, 66], comfortable: [40, 78], roomy: [48, 90] }[cfg.cellSize] || [40, 78];

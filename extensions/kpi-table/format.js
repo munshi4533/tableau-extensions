@@ -94,6 +94,7 @@
   }
   function refresh () {
     $('bgColorField').hidden = cfg.background !== 'custom';
+    $('freezeFields').hidden = cfg.background !== 'transparent';
     $('tipBgField').hidden = cfg.tipStyle !== 'custom';
     $('radiusVal').textContent = (+cfg.radius || 0) + ' px';
   }
