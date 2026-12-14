@@ -31,6 +31,9 @@
     wrapNames: false, nameMax: 230, // long metric names on two lines, the column at most this wide
     numFmt: 'tableau', // tableau (the workbook's number format) | compact (12.3K, 4.5M)
     metrics: {}, // per metric id: { name, color, lower, hide, group, fmt }
+    durationParam: 'auto', // the Date Duration parameter: 'auto' (found by its name / values), '' (none) or its name
+    renamePeriod: false, // replace the word "Period" in group and metric names with the parameter (Monthly → Month)
+    groupShow: {}, // per group name: the parameter values it shows for (missing = always)
     metricOrder: [], // metric ids in the order to show them ([] = as on Metrics in Tableau)
     params: null, // the parameters to show (names); null = every list parameter
     paramOrder: null, // the order of the parameters (names); null = by name, numbers in order (Dimension 1, 2, 3)
@@ -84,8 +87,34 @@
   let paramWatch = new Set();
   async function readParams (listen) {
     try { params = await worksheet.getParametersAsync(); } catch (e) { params = []; }
-    if (listen) params.forEach((p) => { if (paramWatch.has(p.name)) return; paramWatch.add(p.name); try { p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await readParams(false); drawParams(); }); } catch (e) { /* n/a */ } });
+    if (listen) params.forEach((p) => { if (paramWatch.has(p.name)) return; paramWatch.add(p.name); try { p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await readParams(false); if (model && !model.empty && !model.error && durParam() && durParam().name === p.name) render(); else drawParams(); }); } catch (e) { /* n/a */ } });
   }
+  // ---------------------------------------------------------------- the Date Duration parameter: group rules + "Period" → Month / Week / Year
+  const DUR_NAME = /duration|period|grain|granularity|date ?level|frequency|time ?unit|date ?type/i;
+  const DUR_VAL = /^(daily|day|weekly|week|monthly|month|quarterly|quarter|yearly|year|annual|annually|mtd|qtd|ytd|wtd)$/i;
+  function durParam () {
+    if (!cfg.durationParam) return null;
+    const lists = params.filter(isList);
+    if (cfg.durationParam !== 'auto') return params.find((p) => p.name === cfg.durationParam) || null;
+    const vals = (p) => p.allowableValues.allowableValues.map((v) => String(v.formattedValue ?? v.value).trim());
+    return lists.find((p) => DUR_NAME.test(p.name) && vals(p).some((v) => DUR_VAL.test(v))) || lists.find((p) => vals(p).filter((v) => DUR_VAL.test(v)).length >= 2) || null;
+  }
+  const durValue = () => { const p = durParam(); const c = p && p.currentValue; return c ? String(c.formattedValue ?? c.value) : null; };
+  const WORD = { daily: 'Day', day: 'Day', weekly: 'Week', week: 'Week', monthly: 'Month', month: 'Month', quarterly: 'Quarter', quarter: 'Quarter', yearly: 'Year', year: 'Year', annual: 'Year', annually: 'Year', mtd: 'Month', qtd: 'Quarter', ytd: 'Year', wtd: 'Week' };
+  function periodWord () { const v = durValue(); if (!v) return null; const k = v.trim().toLowerCase(); return WORD[k] || (/ly$/i.test(v) ? v.replace(/ly$/i, '') : v); }
+  function nameText (s) {
+    let t = String(s || '');
+    // {Parameter Name} → its value
+    t = t.replace(/\{([^{}]+)\}/g, (all, n) => { const p = params.find((x) => x.name.toLowerCase() === n.trim().toLowerCase()); const c = p && p.currentValue; return c ? String(c.formattedValue ?? c.value) : all; });
+    const w = cfg.renamePeriod ? periodWord() : null;
+    if (w) t = t.replace(/\b(period)(s?)\b/gi, (all, word, pl) => { const r = w + (pl ? 's' : ''); return word === word.toUpperCase() ? r.toUpperCase() : word[0] === word[0].toLowerCase() ? r.toLowerCase() : r; });
+    return t;
+  }
+  function groupOn (g) {
+    const rule = g && cfg.groupShow && cfg.groupShow[g]; if (!Array.isArray(rule)) return true;
+    const v = durValue(); return v === null ? true : rule.includes(v);
+  }
+  const ruleOff = (m) => !groupOn(mc(m).group || '');
   const isList = (p) => p.allowableValues && p.allowableValues.type === 'list' && (p.allowableValues.allowableValues || []).length;
   const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
   function orderedParams () {
@@ -318,7 +347,7 @@
 
   // ---------------------------------------------------------------- per-metric settings
   const mc = (m) => (cfg.metrics && cfg.metrics[m.id]) || {};
-  const mName = (m) => mc(m).name || m.raw;
+  const mName = (m) => nameText(mc(m).name || m.raw);
   const mColor = (m) => mc(m).color || (mc(m).lower ? cfg.lowerColor : PALETTE[m.i % PALETTE.length]);
   const isPct = (m) => (mc(m).fmt === 'pct' ? true : mc(m).fmt === 'number' ? false : !!m.unit.pct);
   const cell = (m, bk, c) => model.cells.get(m.id + '|' + bk + '|' + c) || null;
@@ -362,7 +391,8 @@
     const partial = cfg.partial === 'yes' || (cfg.partial === 'auto' && lastP && todayUTC() >= lastP.start && todayUTC() <= lastP.end);
     const TAG = { month: 'MTD', week: 'WTD', quarter: 'QTD', year: 'YTD', day: 'Today' };
     const partialTag = partial ? (lastP ? TAG[lastP.kind] : 'so far') : '';
-    const hid = hiddenIds(); const metrics = orderedMetrics().filter((m) => !hid.has(m.id));
+    const hid = hiddenIds(); const metrics = orderedMetrics().filter((m) => !hid.has(m.id) && !ruleOff(m));
+    if (!metrics.length) { controls(order); drawParams(); showEmpty(`<b>No metrics to show for ${esc(durValue() || '')}.</b><br>Format → Metrics → Groups for each ${esc(durParam() ? durParam().name : 'parameter')} value.`); return; }
     CUR = { order, partial, lastIdx, partialTag, metrics };
     heading(order); controls(order); drawParams();
     // previous column of each column (in the full order) and the same period last year
@@ -388,7 +418,7 @@
     let group = null; const ncol = order.length + 1 + (cfg.showTrend ? 1 : 0);
     metrics.forEach((m) => {
       const g = mc(m).group || '';
-      if (g && g !== group) h += `<tr class="grp"><td colspan="${ncol}"><span>${esc(g)}</span></td></tr>`; // the label sticks left while the table scrolls
+      if (g && g !== group) h += `<tr class="grp"><td colspan="${ncol}"><span>${esc(nameText(g))}</span></td></tr>`; // the label sticks left while the table scrolls
       group = g;
       const col = mColor(m);
       const metricRange = cfg.scale === 'metric' ? range(m, bkeys) : null;
@@ -520,17 +550,17 @@
   function moveMetric (id, to) { const ids = orderIds().filter((x) => x !== id); ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id); setOrder(ids); }
   const GRIP = '<svg viewBox="0 0 10 14"><g fill="currentColor"><circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="3" cy="11" r="1.2"/><circle cx="7" cy="11" r="1.2"/></g></svg>';
   function metricsPicker () {
-    const hid = hiddenIds(); const n = model.metrics.length; const shown = n - hid.size;
-    const list = orderedMetrics(); const custom = list.some((m, i) => m !== model.metrics[i]);
+    const hid = hiddenIds(); const all = orderedMetrics(); const custom = all.some((m, i) => m !== model.metrics[i]);
+    const list = all.filter((m) => !ruleOff(m)); const n = list.length; const shown = list.filter((m) => !hid.has(m.id)).length;
     let g = null; let rows = '';
     list.forEach((m, pos) => {
       const grp = mc(m).group || '';
-      if (grp && grp !== g) rows += `<span class="kt-mt-g">${esc(grp)}</span>`;
+      if (grp && grp !== g) rows += `<span class="kt-mt-g">${esc(nameText(grp))}</span>`;
       g = grp;
       const on = !hid.has(m.id);
       rows += `<span class="kt-mt-row" data-row="${m.i}"><i class="kt-mt-grip" title="Drag to move">${GRIP}</i><button type="button" class="kt-mt-item${on ? ' on' : ''}" data-mt="${m.i}"><i class="kt-mt-ck">${on ? CK : ''}</i><span class="dot" style="background:${esc(mColor(m))}"></span>${esc(mName(m))}</button><button type="button" class="kt-mt-only" data-mo="${m.i}" title="Show only this metric">only</button><span class="kt-mt-mv"><button type="button" data-mu="${m.i}" data-d="-1" ${pos ? '' : 'disabled'} title="Move up">↑</button><button type="button" data-mu="${m.i}" data-d="1" ${pos < n - 1 ? '' : 'disabled'} title="Move down">↓</button></span></span>`;
     });
-    return `<span class="kt-mt"><button type="button" class="kt-mt-btn${hid.size ? ' some' : ''}" id="mtBtn" title="Choose the metrics to show">${MT}<span>Metrics</span><b>${shown}/${n}</b></button>
+    return `<span class="kt-mt"><button type="button" class="kt-mt-btn${shown < n ? ' some' : ''}" id="mtBtn" title="Choose the metrics to show">${MT}<span>Metrics</span><b>${shown}/${n}</b></button>
       <span class="kt-dl-menu kt-mt-menu" id="mtMenu" hidden><span class="kt-mt-h"><span>Show &amp; order metrics</span><span>${custom ? '<button type="button" data-mr="1">Reset order</button> · ' : ''}<button type="button" data-ma="1">Show all</button></span></span>${rows}
       <span class="kt-mt-f">${authoring() ? 'Tick to show, drag ⋮⋮ or ↑↓ to move. Saved with the workbook (same as Format → Metrics).' : 'Tick to show, drag ⋮⋮ or ↑↓ to move. For you only, until you reload.'}</span></span></span>`;
   }
@@ -546,7 +576,12 @@
   }
   function onControl (e) {
     if (e.target.closest('#mtBtn')) { const mn = $('mtMenu'); mn.hidden = !mn.hidden; pickerOpen = !mn.hidden; hideTooltip(); return; }
-    const mu = e.target.closest('[data-mu]'); if (mu) { const id = model.metrics[+mu.dataset.mu].id; moveMetric(id, orderIds().indexOf(id) + +mu.dataset.d); return; }
+    const mu = e.target.closest('[data-mu]'); if (mu) {
+      // swap with the next metric on show (metrics hidden by a group rule are skipped)
+      const id = model.metrics[+mu.dataset.mu].id; const vis = orderedMetrics().filter((m) => !ruleOff(m)).map((m) => m.id);
+      const nb = vis[vis.indexOf(id) + +mu.dataset.d]; if (!nb) return;
+      const ids = orderIds().filter((x) => x !== id); ids.splice(ids.indexOf(nb) + (+mu.dataset.d > 0 ? 1 : 0), 0, id); setOrder(ids); return;
+    }
     if (e.target.closest('[data-mr]')) { setOrder(model.metrics.map((m) => m.id)); return; }
     const mt = e.target.closest('[data-mt]'); if (mt) { const id = model.metrics[+mt.dataset.mt].id; const s = hiddenIds(); if (s.has(id)) s.delete(id); else s.add(id); setHidden(s); return; }
     const mo = e.target.closest('[data-mo]'); if (mo) { const id = model.metrics[+mo.dataset.mo].id; setHidden(new Set(model.metrics.filter((m) => m.id !== id).map((m) => m.id))); return; }
@@ -701,14 +736,15 @@
     let saved = {};
     try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
     cfg = { ...DEFAULTS, ...saved };
-    ['metrics', 'paramStyle', 'paramLabel'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; });
+    ['metrics', 'paramStyle', 'paramLabel', 'groupShow'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; });
   }
   async function openFormatDialog () {
     const url = new URL('format.html' + window.location.search, window.location.href).href;
     await readParams(false);
     const c2 = {
       metrics: model && model.metrics ? model.metrics.map((m) => ({ id: m.id, raw: m.raw, pct: !!m.unit.pct, color: PALETTE[m.i % PALETTE.length] })) : [],
-      params: params.map((p) => ({ name: p.name, list: !!isList(p), n: isList(p) ? p.allowableValues.allowableValues.length : 0 })),
+      params: params.map((p) => ({ name: p.name, list: !!isList(p), n: isList(p) ? p.allowableValues.allowableValues.length : 0, values: isList(p) ? p.allowableValues.allowableValues.map((v) => String(v.formattedValue ?? v.value)) : [] })),
+      durAuto: (() => { const keep = cfg.durationParam; cfg.durationParam = 'auto'; const p = durParam(); cfg.durationParam = keep; return p ? p.name : ''; })(),
       periods: model && model.order ? model.order.length : 0
     };
     try { await tableau.extensions.ui.displayDialogAsync(url, JSON.stringify({ ctx: c2, defaults: DEFAULTS }), { width: 580, height: 740 }); } catch (e) { if (!(tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser)) console.error(e); }

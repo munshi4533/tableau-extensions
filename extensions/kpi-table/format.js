@@ -11,7 +11,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NUM = new Set(['lastN', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize', 'nameMax']);
   const BOOL = new Set(['wrapNames']);
-  const SKIP = new Set(['metrics', 'params', 'paramStyle', 'paramLabel', 'paramOrder']);
+  const SKIP = new Set(['metrics', 'params', 'paramStyle', 'paramLabel', 'paramOrder', 'groupShow', 'metricOrder', 'durationParam']);
   const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
   const pOrder = () => { const byName = ctx.params.slice().sort((a, b) => natural(a.name, b.name)); if (!Array.isArray(cfg.paramOrder)) return byName; const pos = (p) => { const i = cfg.paramOrder.indexOf(p.name); return i < 0 ? 1e6 + byName.indexOf(p) : i; }; return byName.sort((a, b) => pos(a) - pos(b)); };
   const verMeta = document.querySelector('meta[name="ext-version"]');
@@ -23,9 +23,18 @@
     original = tableau.extensions.settings.get('config') || null;
     let saved = {}; try { saved = original ? JSON.parse(original) : {}; } catch (e) { saved = {}; }
     cfg = JSON.parse(JSON.stringify({ ...DEFAULTS, ...saved }));
-    ['metrics', 'paramStyle', 'paramLabel'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; });
+    ['metrics', 'paramStyle', 'paramLabel', 'groupShow'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; });
+    fillDurParam();
     $('periodHint').textContent = ctx.periods ? `The sheet has ${ctx.periods} periods.` : '';
-    drawMetrics(); drawParams(); fillSimple(); refresh();
+    drawMetrics(); drawParams(); fillSimple(); refresh(); drawGroups();
+    $('durParam').addEventListener('change', () => { cfg.durationParam = $('durParam').value; drawGroups(); scheduleSave(); });
+    $('metricList').addEventListener('change', (e) => { if (e.target.dataset.k === 'group') drawGroups(); });
+    $('groupRules').addEventListener('change', (e) => {
+      const el = e.target; const row = el.closest('[data-g]'); if (!row) return; const g = row.dataset.g;
+      const vals = durVals(); const on = [...row.querySelectorAll('input[data-v]')].filter((x) => x.checked).map((x) => x.dataset.v);
+      if (on.length === vals.length) delete cfg.groupShow[g]; else cfg.groupShow[g] = on;
+      scheduleSave();
+    });
     form.addEventListener('input', (e) => {
       const el = e.target;
       if (el.closest('#metricList') || el.closest('#paramList')) return;
@@ -80,7 +89,7 @@
       try { await tableau.extensions.settings.saveAsync(); } catch (e) { /* ignore */ }
       tableau.extensions.ui.closeDialog('cancel');
     });
-    $('reset').addEventListener('click', () => { cfg = JSON.parse(JSON.stringify(DEFAULTS)); ['metrics', 'paramStyle', 'paramLabel'].forEach((k) => { cfg[k] = {}; }); drawMetrics(); drawParams(); fillSimple(); refresh(); scheduleSave(); });
+    $('reset').addEventListener('click', () => { cfg = JSON.parse(JSON.stringify(DEFAULTS)); ['metrics', 'paramStyle', 'paramLabel', 'groupShow'].forEach((k) => { cfg[k] = {}; }); fillDurParam(); drawMetrics(); drawParams(); fillSimple(); refresh(); drawGroups(); scheduleSave(); });
   }
   function mOrder () {
     const want = Array.isArray(cfg.metricOrder) ? cfg.metricOrder : []; const have = ctx.metrics.map((m) => m.id);
@@ -88,7 +97,26 @@
     have.forEach((id, i) => { if (ids.includes(id)) return; const prev = have.slice(0, i).reverse().find((x) => ids.includes(x)); ids.splice(prev ? ids.indexOf(prev) + 1 : 0, 0, id); });
     return ids.map((id) => ctx.metrics.find((m) => m.id === id));
   }
-  function setMOrder (ids) { cfg.metricOrder = ids.every((id, i) => id === ctx.metrics[i].id) ? [] : ids; drawMetrics(); scheduleSave(); }
+  function setMOrder (ids) { cfg.metricOrder = ids.every((id, i) => id === ctx.metrics[i].id) ? [] : ids; drawMetrics(); drawGroups(); scheduleSave(); }
+  // ---------------------------------------------------------------- groups & the Date Duration parameter
+  function fillDurParam () {
+    const lists = ctx.params.filter((p) => p.list);
+    $('durParam').innerHTML = `<option value="auto">Auto${ctx.durAuto ? ` (${esc(ctx.durAuto)})` : ' (none found)'}</option><option value="">None</option>` + lists.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
+    $('durParam').value = cfg.durationParam === undefined ? 'auto' : cfg.durationParam;
+    if ($('durParam').value !== String(cfg.durationParam ?? 'auto')) $('durParam').value = 'auto';
+  }
+  function durName () { const v = cfg.durationParam ?? 'auto'; return v === 'auto' ? ctx.durAuto : v; }
+  function durVals () { const p = ctx.params.find((x) => x.name === durName()); return p && p.values ? p.values : []; }
+  function drawGroups () {
+    const groups = [...new Set(mOrder().map((m) => ((cfg.metrics[m.id] || {}).group || '').trim()).filter(Boolean))];
+    const vals = durVals();
+    if (!durName()) { $('groupRules').innerHTML = '<p class="fx-hint">Pick the parameter above to set which groups show for each value.</p>'; return; }
+    if (!groups.length) { $('groupRules').innerHTML = '<p class="fx-hint">No groups yet: give metrics a <b>Group</b> name below.</p>'; return; }
+    $('groupRules').innerHTML = `<div class="fx-grules"><div class="fx-gr-h"><span>Show the group when ${esc(durName())} is</span></div>` + groups.map((g) => {
+      const rule = cfg.groupShow[g];
+      return `<div class="fx-gr" data-g="${esc(g)}"><b>${esc(g)}</b><span class="fx-gr-v">${vals.map((v) => `<label><input type="checkbox" data-v="${esc(v)}" ${!Array.isArray(rule) || rule.includes(v) ? 'checked' : ''}> ${esc(v)}</label>`).join('')}</span></div>`;
+    }).join('') + '</div>';
+  }
   function drawMetrics () {
     if (!ctx.metrics.length) { $('metricList').innerHTML = '<p class="fx-hint">Drag measures onto <b>Metrics</b> first.</p>'; return; }
     const list = mOrder(); const custom = list.some((m, i) => m !== ctx.metrics[i]);

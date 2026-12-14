@@ -24,6 +24,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.1.0**: Groups follow a Date Duration parameter (Format → Metrics → Groups & Date Duration): pick which groups show for each value (e.g. "In Period" only for Monthly and Weekly), and turn "Period" in group and metric names into Month / Week / Year. Names can also hold any parameter's value in braces, e.g. {Date Duration}. The parameter is found automatically (by its name and its Daily / Weekly / Monthly values) or picked by name.
 - **1.0.10**: Dragging metrics now works in Tableau Desktop and Server (pointer-based drag instead of the browser's drag and drop).
 - **1.0.9**: Re-arrange the metrics: drag ⋮⋮ or use ↑↓ in the Metrics menu or in Format → Metrics; "Reset order" goes back to the Tableau order. While editing, the order is saved with the workbook; a viewer's order is for them only, until they reload. Groups follow the order (put metrics of a group next to each other).
 - **1.0.8**: The metric column fits the longest name (no more empty gap before the numbers); the spare width goes to the period columns. Option: wrap long names, with a maximum column width (Format → Table).
