@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="2.0.0" />
+  <meta name="ext-version" content="2.0.1" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Smooth Trend</title>
-  <link rel="stylesheet" href="./format.css?v=2.0.0" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=2.0.0"></script>
-  <script src="../../shared/bar-style.js?v=2.0.0"></script>
-  <script src="../../shared/param-bar.js?v=2.0.0"></script>
-  <script src="./format.js?v=2.0.0" defer></script>
+  <link rel="stylesheet" href="./format.css?v=2.0.1" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=2.0.1"></script>
+  <script src="../../shared/bar-style.js?v=2.0.1"></script>
+  <script src="../../shared/param-bar.js?v=2.0.1"></script>
+  <script src="./format.js?v=2.0.1" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -18,12 +18,48 @@
         <h1>Format Smooth Trend</h1>
         <p>Changes preview live on the sheet.</p>
       </div>
+      <nav class="fx-tabs" id="tabs"><button type="button" data-tab="header" class="on">Header</button><button type="button" data-tab="chart">Chart</button><button type="button" data-tab="dates">Dates</button><button type="button" data-tab="growth">Growth</button><button type="button" data-tab="refs">Reference lines</button><button type="button" data-tab="params">Parameters</button><button type="button" data-tab="tooltip">Tooltip & text</button></nav>
     </header>
 
     <main class="fx-body">
+      <div class="fx-tab" data-pane="header">
+      <!-- 3. Header -->
+      <section>
+        <h2>Header</h2>
+        <label class="fx-check"><input type="checkbox" name="showHeader" /> Show header</label>
+        <div class="fx-dep" data-dep="showHeader">
+          <label class="fx-field">Title
+            <input type="text" name="title" placeholder="Automatic (measure name + Trend)" />
+          </label>
+          <label class="fx-field">Measure name from a parameter
+            <select name="nameParam" id="nameParam"></select>
+          </label>
+          <p class="fx-hint">When your Value is a calculation switched by a parameter (e.g. P-Measure), its name follows the parameter: "Total Disbursed Amount (SAR) Trend". In the title you can also write {Parameter name}, e.g. "{P-Measure} by month".</p>
+          <div class="fx-grid">
+            <label class="fx-field">Icon
+              <select name="icon">
+                <option value="auto">Up / down arrow</option>
+                <option value="chart">Line chart</option>
+                <option value="money">Money</option>
+                <option value="users">Customers</option>
+                <option value="activity">Activity</option>
+                <option value="none">No icon</option>
+              </select>
+            </label>
+            <label class="fx-field">Subtitle
+              <select name="subtitle">
+                <option value="range">Date range</option>
+                <option value="asof">Data as of (max date)</option>
+                <option value="none">None</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </section>
+
       <!-- 1. Headline number -->
       <section>
-        <h2><span class="fx-num">1</span>Headline number</h2>
+        <h2>Headline number</h2>
         <label class="fx-field">Show
           <select name="kpiValue">
             <option value="auto">Automatic</option>
@@ -60,113 +96,8 @@
 
         <label class="fx-check"><input type="checkbox" name="shortNumbers" /> Short numbers (1.2M instead of 1,234,567)</label>
       </section>
-
-      <!-- 2. Dates -->
-      <section>
-        <h2><span class="fx-num">2</span>Dates</h2>
-        <div class="fx-grid">
-          <label class="fx-field">Date level
-            <select name="dateLevel">
-              <option value="auto">Automatic (as in data)</option>
-              <option value="day">Day</option>
-              <option value="week">Week</option>
-              <option value="month">Month</option>
-              <option value="quarter">Quarter</option>
-              <option value="year">Year</option>
-            </select>
-          </label>
-          <label class="fx-field">Date labels
-            <select name="dateFormat">
-              <option value="auto">Automatic</option>
-              <option value="tableau">As formatted in Tableau</option>
-              <option value="mmm-yyyy">Jan 2025</option>
-              <option value="mmmm-yyyy">January 2025</option>
-              <option value="yyyy-mm">2025-01</option>
-              <option value="mm/yyyy">01/2025</option>
-              <option value="dd-mmm-yyyy">15 Jan 2025</option>
-              <option value="quarter">Q1 2025</option>
-              <option value="yyyy">2025</option>
-            </select>
-          </label>
-        </div>
-        <p class="fx-hint" id="hintDates"></p>
-      </section>
-
-      <!-- 3. Header -->
-      <section>
-        <h2><span class="fx-num">3</span>Header</h2>
-        <label class="fx-check"><input type="checkbox" name="showHeader" /> Show header</label>
-        <div class="fx-dep" data-dep="showHeader">
-          <label class="fx-field">Title
-            <input type="text" name="title" placeholder="Automatic (measure name + Trend)" />
-          </label>
-          <div class="fx-grid">
-            <label class="fx-field">Icon
-              <select name="icon">
-                <option value="auto">Up / down arrow</option>
-                <option value="chart">Line chart</option>
-                <option value="money">Money</option>
-                <option value="users">Customers</option>
-                <option value="activity">Activity</option>
-                <option value="none">No icon</option>
-              </select>
-            </label>
-            <label class="fx-field">Subtitle
-              <select name="subtitle">
-                <option value="range">Date range</option>
-                <option value="asof">Data as of (max date)</option>
-                <option value="none">None</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. Text sizes -->
-      <section>
-        <h2><span class="fx-num">4</span>Text sizes</h2>
-        <div class="fx-grid">
-            <label class="fx-field">Title
-              <select name="titleSize"><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="24">24</option></select>
-            </label>
-            <label class="fx-field">Headline number
-              <select name="kpiSize"><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="24">24</option><option value="28">28</option><option value="32">32</option><option value="40">40</option></select>
-            </label>
-            <label class="fx-field">Value labels
-              <select name="labelSize"><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option></select>
-            </label>
-            <label class="fx-field">Date axis (dimension)
-              <select name="xAxisSize"><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option></select>
-            </label>
-            <label class="fx-field">Value axis
-              <select name="yAxisSize"><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option></select>
-            </label>
-            <label class="fx-field">Legend &amp; subtitle
-              <select name="legendSize"><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option></select>
-            </label>
-        </div>
-      </section>
-
-      <!-- 5. Growth -->
-      <section>
-        <h2><span class="fx-num">5</span>Growth &amp; degrowth</h2>
-        <label class="fx-check"><input type="checkbox" name="higherIsBetter" /> Higher is better</label>
-        <p class="fx-hint">Untick for cost, churn, complaints… so going up shows as bad (red).</p>
-        <label class="fx-field">Growth means
-          <select name="growthBasis">
-            <option value="auto">Automatic (by size when all values are negative)</option>
-            <option value="value">The value goes up</option>
-            <option value="size">The number gets bigger (ignore the minus sign)</option>
-          </select>
-        </label>
-        <p class="fx-hint">For negative measures like overdraft, "by size" shows −3.8M vs −3.6M as <b>▲ +5%</b> growth. Colors follow "Higher is better": ticked, a bigger overdraft is red and a shrinking one green; untick to swap.</p>
-        <label class="fx-check"><input type="checkbox" name="colorByGrowth" /> Color the line by growth <small>(single line)</small></label>
-        <div class="fx-grid">
-          <label class="fx-color">Good <input type="color" name="upColor" /></label>
-          <label class="fx-color">Bad <input type="color" name="downColor" /></label>
-        </div>
-      </section>
-
+      </div>
+      <div class="fx-tab" data-pane="chart" hidden>
       <!-- Chart: type, groups, buttons -->
       <section>
         <h2>Chart</h2>
@@ -198,16 +129,9 @@
         </div>
       </section>
 
-      <!-- Parameters on the chart -->
-      <section>
-        <h2>Tableau parameters on the chart</h2>
-        <p class="fx-hint">Tick the parameters to show above the chart. Clicking one changes the parameter in the workbook (every sheet that uses it updates). <b>Auto</b>: up to 4 values as buttons, more as a dropdown. <b>↑ ↓</b>: the order.</p>
-        <div id="paramList"></div>
-      </section>
-
       <!-- 6. Line -->
       <section>
-        <h2><span class="fx-num">6</span>Line</h2>
+        <h2>Line</h2>
         <div class="fx-grid">
           <label class="fx-field">Curve
             <select name="curve">
@@ -277,18 +201,81 @@
         </label>
         <div id="seriesCards"></div>
       </section>
-
+      </div>
+      <div class="fx-tab" data-pane="dates" hidden>
+      <!-- 2. Dates -->
+      <section>
+        <h2>Dates</h2>
+        <div class="fx-grid">
+          <label class="fx-field">Date level
+            <select name="dateLevel">
+              <option value="auto">Automatic (as in data)</option>
+              <option value="day">Day</option>
+              <option value="week">Week</option>
+              <option value="month">Month</option>
+              <option value="quarter">Quarter</option>
+              <option value="year">Year</option>
+            </select>
+          </label>
+          <label class="fx-field">Date labels
+            <select name="dateFormat">
+              <option value="auto">Automatic</option>
+              <option value="tableau">As formatted in Tableau</option>
+              <option value="mmm-yyyy">Jan 2025</option>
+              <option value="mmmm-yyyy">January 2025</option>
+              <option value="yyyy-mm">2025-01</option>
+              <option value="mm/yyyy">01/2025</option>
+              <option value="dd-mmm-yyyy">15 Jan 2025</option>
+              <option value="quarter">Q1 2025</option>
+              <option value="yyyy">2025</option>
+            </select>
+          </label>
+        </div>
+        <p class="fx-hint" id="hintDates"></p>
+      </section>
+      </div>
+      <div class="fx-tab" data-pane="growth" hidden>
+      <!-- 5. Growth -->
+      <section>
+        <h2>Growth &amp; degrowth</h2>
+        <label class="fx-check"><input type="checkbox" name="higherIsBetter" /> Higher is better</label>
+        <p class="fx-hint">Untick for cost, churn, complaints… so going up shows as bad (red).</p>
+        <label class="fx-field">Growth means
+          <select name="growthBasis">
+            <option value="auto">Automatic (by size when all values are negative)</option>
+            <option value="value">The value goes up</option>
+            <option value="size">The number gets bigger (ignore the minus sign)</option>
+          </select>
+        </label>
+        <p class="fx-hint">For negative measures like overdraft, "by size" shows −3.8M vs −3.6M as <b>▲ +5%</b> growth. Colors follow "Higher is better": ticked, a bigger overdraft is red and a shrinking one green; untick to swap.</p>
+        <label class="fx-check"><input type="checkbox" name="colorByGrowth" /> Color the line by growth <small>(single line)</small></label>
+        <div class="fx-grid">
+          <label class="fx-color">Good <input type="color" name="upColor" /></label>
+          <label class="fx-color">Bad <input type="color" name="downColor" /></label>
+        </div>
+      </section>
+      </div>
+      <div class="fx-tab" data-pane="refs" hidden>
       <!-- 7. Reference lines -->
       <section>
-        <h2><span class="fx-num">7</span>Reference lines</h2>
+        <h2>Reference lines</h2>
         <p class="fx-hint">Like Tableau's reference lines: a fixed number, a calculation (average, median…), a measure you drop on <b>Detail</b> (or Tooltip) on the Marks card, or a parameter.</p>
         <div id="refs"></div>
         <button type="button" id="addRef" class="fx-btn ghost">+ Add reference line</button>
       </section>
-
+      </div>
+      <div class="fx-tab" data-pane="params" hidden>
+      <!-- Parameters on the chart -->
+      <section>
+        <h2>Tableau parameters on the chart</h2>
+        <p class="fx-hint">Tick the parameters to show above the chart. Clicking one changes the parameter in the workbook (every sheet that uses it updates). <b>Auto</b>: up to 4 values as buttons, more as a dropdown. <b>↑ ↓</b>: the order.</p>
+        <div id="paramList"></div>
+      </section>
+      </div>
+      <div class="fx-tab" data-pane="tooltip" hidden>
       <!-- 8. Tooltip -->
       <section>
-        <h2><span class="fx-num">8</span>Tooltip</h2>
+        <h2>Tooltip</h2>
         <label class="fx-field">Style
           <select name="tooltipMode">
             <option value="custom">Smart tooltip (value + growth)</option>
@@ -301,6 +288,32 @@
           <label class="fx-color" id="tipBgField">Color <input type="color" name="tipBg" /></label>
         </div>
       </section>
+
+      <!-- 4. Text sizes -->
+      <section>
+        <h2>Text sizes</h2>
+        <div class="fx-grid">
+            <label class="fx-field">Title
+              <select name="titleSize"><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="24">24</option></select>
+            </label>
+            <label class="fx-field">Headline number
+              <select name="kpiSize"><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="24">24</option><option value="28">28</option><option value="32">32</option><option value="40">40</option></select>
+            </label>
+            <label class="fx-field">Value labels
+              <select name="labelSize"><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option></select>
+            </label>
+            <label class="fx-field">Date axis (dimension)
+              <select name="xAxisSize"><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option></select>
+            </label>
+            <label class="fx-field">Value axis
+              <select name="yAxisSize"><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option></select>
+            </label>
+            <label class="fx-field">Legend &amp; subtitle
+              <select name="legendSize"><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="16">16</option></select>
+            </label>
+        </div>
+      </section>
+      </div>
     </main>
 
     <footer class="fx-foot">

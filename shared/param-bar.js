@@ -52,7 +52,7 @@
       try { params = await opt.worksheet.getParametersAsync(); } catch (e) { params = []; }
       if (listen !== false) params.forEach((p) => {
         if (watched.has(p.name)) return; watched.add(p.name);
-        try { p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await read(false); draw(); }); } catch (e) { /* n/a */ }
+        try { p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await read(false); draw(); if (opt.onChange) opt.onChange(); }); } catch (e) { /* n/a */ }
       });
       return params;
     }
@@ -100,7 +100,7 @@
       if (!ok && opt.onBusy) opt.onBusy(false);
       await read(false); draw();
     }
-    return { read, draw, list: () => params.map((p) => ({ name: p.name, list: isList(p), n: isList(p) ? p.allowableValues.allowableValues.length : 0 })) };
+    return { read, draw, all: () => params, list: () => params.map((p) => ({ name: p.name, list: isList(p), n: isList(p) ? p.allowableValues.allowableValues.length : 0 })) };
   }
 
   // the Format dialog: one card per parameter (show, label, buttons / dropdown, ↑ ↓)

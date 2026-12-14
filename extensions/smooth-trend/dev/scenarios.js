@@ -225,3 +225,17 @@ MockTableau.scenario('corridors', (M) => {
     encodings: [{ id: 'date', field: M.field(columns[0]) }, { id: 'series', field: M.field(columns[1]) }, { id: 'value', field: M.field(columns[2]) }]
   };
 });
+
+// like the loans dashboard: a "Formatted Date" label field, and "Measure 1" switched by the P-Measure parameter
+MockTableau.scenario('pmeasure', (M) => {
+  const pm = M.param('P-Measure', 'Total Disbursed Amount (SAR)');
+  const base = { 'Total Disbursed Amount (SAR)': 469e6, 'Total Disbursed Loans': 9900, 'Loan Book (SAR)': 394e6 }[pm] || 1000;
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const now = new Date(); const columns = ['Formatted Date', 'AGG(Measure 1)']; const data = [];
+  for (let i = 6; i >= 0; i--) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); const lab = `${MONTHS[d.getUTCMonth()]}-${d.getUTCFullYear()}`; const v = base * (1 + (6 - i) * 0.17); data.push([M.dv(lab, lab, lab), M.dv(v, v, v.toLocaleString('en-US', { maximumFractionDigits: 2 }))]); }
+  return {
+    columns, data, types: ['string', 'float'],
+    params: [{ name: 'Date Duration', value: 'Monthly', list: ['Monthly', 'Weekly', 'Daily'] }, { name: 'P-Measure', value: 'Total Disbursed Amount (SAR)', list: ['Total Disbursed Amount (SAR)', 'Total Disbursed Loans', 'Loan Book (SAR)'] }],
+    encodings: [{ id: 'date', field: M.field('Formatted Date') }, { id: 'value', field: M.field('AGG(Measure 1)') }]
+  };
+});

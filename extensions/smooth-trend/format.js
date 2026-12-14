@@ -33,6 +33,7 @@
     cfg.refLines = Array.isArray(cfg.refLines) ? cfg.refLines.map((r) => ({ ...r })) : [];
     cfg.seriesStyles = JSON.parse(JSON.stringify(cfg.seriesStyles || {}));
     setupSeries();
+    const np = $('nameParam'); if (np) np.innerHTML = '<option value="auto">Automatic (a parameter named like Measure / Metric / KPI)</option><option value="">The field name on the sheet</option>' + (ctx.paramList || []).map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
     const plist = ParamBar.formatList($('paramList'), ctx.paramList || [], () => cfg, () => scheduleSave());
     fill();
     drawRefs();
@@ -41,6 +42,12 @@
 
     form.addEventListener('input', () => { read(); refreshUi(); scheduleSave(); });
     form.addEventListener('submit', (e) => e.preventDefault());
+    $('tabs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab]'); if (!b) return;
+      document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+      document.querySelectorAll('.fx-tab').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
+      document.querySelector('.fx-body').scrollTop = 0;
+    });
     $('ok').addEventListener('click', async () => { read(); await save(); tableau.extensions.ui.closeDialog('ok'); });
     $('cancel').addEventListener('click', async () => {
       if (original === null) tableau.extensions.settings.erase('config');

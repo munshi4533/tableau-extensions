@@ -58,3 +58,10 @@ select option:disabled { color: #b5b4ae; }
 .ref .x:hover { color: #b02a2a; }
 .ref input[type=text], .ref select { display: block; width: 100%; margin-top: 3px; padding: 5px 7px; font: inherit; border: 1px solid var(--field); border-radius: 6px; background: white; }
 #addRef { margin-top: 4px; }
+
+/* tabs */
+.fx-top { flex-wrap: wrap; }
+.fx-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; flex-basis: 100%; }
+.fx-tabs button { font: inherit; font-size: 12px; border: 1px solid #d9dce2; background: white; color: #52514e; padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+.fx-tabs button.on { background: #2a78d6; border-color: #2a78d6; color: white; font-weight: 600; }
+.fx-tab[hidden] { display: none; }

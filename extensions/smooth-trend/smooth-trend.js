@@ -11,7 +11,8 @@
 (function () {
   // ---------------------------------------------------------------- config
   const DEFAULTS = {
-    title: '',
+    title: '', // may use {Parameter name}, e.g. "{P-Measure} Trend"
+    nameParam: 'auto', // the measure's name from a parameter: auto (a parameter named like "measure" / "metric" / "kpi") | a parameter name | '' (the field name)
     icon: 'auto',
     showHeader: true,
     subtitle: 'range', // range | asof | none
@@ -104,8 +105,8 @@
 
     loadSettings();
     try { view = JSON.parse(sessionStorage.getItem(viewKey()) || '{}') || {}; } catch (e) { view = {}; }
-    pbar = ParamBar.create({ worksheet, host: () => $('params'), cfg: () => cfg, onBusy: (on) => { setUpdating(on); if (on) setTimeout(() => { if (!loading) setUpdating(false); }, 5000); } });
-    pbar.read(true).then(() => pbar.draw());
+    pbar = ParamBar.create({ worksheet, host: () => $('params'), cfg: () => cfg, onChange: () => { if (model && !model.empty && !model.error) renderHeader(window.innerHeight < 130); }, onBusy: (on) => { setUpdating(on); if (on) setTimeout(() => { if (!loading) setUpdating(false); }, 5000); } });
+    pbar.read(true).then(() => { pbar.draw(); if (model && !model.empty && !model.error) renderHeader(window.innerHeight < 130); });
     $('toolbar').addEventListener('click', onToolbar);
     document.addEventListener('click', (e) => { const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.st-dl')) mn.hidden = true; });
 
@@ -479,6 +480,7 @@
       latestYear,
       distinct,
       distinctHeld,
+      fromLabels: xType === 'time' && parsed.some((p) => p && p.label),
       rawTotals: rawAcc && !yearCompare ? [...rawAcc.values()].sort((a, b) => a.k - b.k).map((o) => ({ k: o.k, y: unit.pct ? o.y / o.n : o.y, xLabel: fmtDate(new Date(o.k), rawGrain) })) : null
     };
   }
@@ -548,7 +550,26 @@
     const s = typeof dv.value === 'string' ? dv.value : '';
     const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):?(\d{2})?)?/);
     if (m) return { t: 'time', v: new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0))) };
+    const lab = periodLabel(formatted(dv));
+    if (lab) return { t: 'time', v: lab, label: true };
     return { t: 'ordinal', v: formatted(dv) };
+  }
+  // your own period field (e.g. a "Formatted Date" calculation): June-2026, Jan-26, 2026-01, W45-2026, Q1 2026, 13 Dec 2026, 2026
+  const MON3 = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  function periodLabel (raw) {
+    const s = String(raw || '').trim(); let m;
+    const mon = (t) => MON3.indexOf(t.slice(0, 3).toLowerCase());
+    const yr = (t) => (t.length === 2 ? 2000 + +t : +t);
+    if ((m = s.match(/^([A-Za-z]{3,9})[\s\-'’,.]*(\d{4}|\d{2})$/)) && mon(m[1]) >= 0) return new Date(Date.UTC(yr(m[2]), mon(m[1]), 1));
+    if ((m = s.match(/^(\d{4})[-/](\d{1,2})$/))) return new Date(Date.UTC(+m[1], +m[2] - 1, 1));
+    if ((m = s.match(/^(?:W|Wk|Week)\s*(\d{1,2})[\s\-,/]*(\d{4}|\d{2})$/i)) || (m = s.match(/^(\d{4})[\s-]*W(\d{1,2})$/i))) {
+      const y = /^\d{4}/.test(s) ? +m[1] : yr(m[2]); const w = /^\d{4}/.test(s) ? +m[2] : +m[1];
+      const jan4 = Date.UTC(y, 0, 4); const dow = (new Date(jan4).getUTCDay() + 6) % 7; return new Date(jan4 - dow * 864e5 + (w - 1) * 7 * 864e5);
+    }
+    if ((m = s.match(/^(\d{1,2})[\s-]([A-Za-z]{3,9})[\s\-,]*(\d{4}|\d{2})$/)) && mon(m[2]) >= 0) return new Date(Date.UTC(yr(m[3]), mon(m[2]), +m[1]));
+    if ((m = s.match(/^Q([1-4])[\s-]*(\d{4})$/i))) return new Date(Date.UTC(+m[2], (+m[1] - 1) * 3, 1));
+    if ((m = s.match(/^(\d{4})[\s-]*Q([1-4])$/i))) return new Date(Date.UTC(+m[1], (+m[2] - 1) * 3, 1));
+    return null;
   }
 
   function toNumber (dv) {
@@ -663,7 +684,7 @@
     model = rangeModel(full);
     try { drawChart(chartEl); } finally { model = full; }
     const notes = [];
-    if (full.distinctHeld) notes.push(`${full.valueName} is a unique count: shown per ${full.rawGrain} (unique counts don't add up into longer periods).`);
+    if (full.distinctHeld) notes.push(`${dispName()} is a unique count: shown per ${full.rawGrain} (unique counts don't add up into longer periods).`);
     $('note').textContent = notes.join(' ');
   }
 
@@ -714,7 +735,7 @@
     let html = '';
     if (cfg.btnType) html += seg('type', vType(), [['line', TB_ICON.line, 'Line'], ['bar', TB_ICON.bar, 'Bars']]);
     if (cfg.btnStack && !model.single && visibleSeries().length > 1) html += seg('stack', vStack(), [['normal', 'Normal'], ['stacked', 'Stacked'], ['pct', '100%']]);
-    if (cfg.btnGrain && model.xType === 'time' && !model.yearCompare) {
+    if (cfg.btnGrain && model.xType === 'time' && !model.yearCompare && !model.fromLabels) {
       const from = Math.max(0, GRAIN_ORDER.indexOf(model.rawGrain));
       const gs = GRAIN_ORDER.filter((g, i) => i >= from && g !== 'year' && !(model.distinct && i > from));
       if (gs.length > 1) html += seg('grain', model.grain, gs.map((g) => [g, GRAIN_LABEL[g]]));
@@ -739,7 +760,7 @@
   // ---------------------------------------------------------------- download: the chart's data as CSV, or copied for Excel
   async function download (kind) {
     const m = rangeModel(model); const ss = visibleSeries().filter((s) => m.series.some((x) => x.name === s.name));
-    const rows = [['Period'].concat(m.single ? [m.valueName] : ss.map((s) => s.name))];
+    const rows = [['Period'].concat(m.single ? [dispName()] : ss.map((s) => s.name))];
     const pk = partialKey(m);
     m.keys.forEach((k) => {
       const any = m.series.find((s) => s.byKey.has(k)); const label = any ? any.points[any.byKey.get(k)].xLabel : String(k);
@@ -753,7 +774,7 @@
     }
     const q = (v) => (typeof v === 'number' ? String(v) : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
     const csv = '\ufeff' + rows.map((r) => r.map(q).join(',')).join('\r\n');
-    const name = (cfg.title || `${model.valueName} Trend`).replace(/[^\w\- ]+/g, '').trim() + '.csv';
+    const name = (cfg.title ? fillParams(cfg.title) : `${dispName()} Trend`).replace(/[^\w\- ]+/g, '').trim() + '.csv';
     try {
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -778,6 +799,15 @@
   }
   const size = (k, d) => +cfg[k] || d;
 
+  // the measure's name: the field's, or the current value of a parameter that switches the measure (e.g. P-Measure)
+  function nameParam () {
+    const all = pbar ? pbar.all() : [];
+    if (cfg.nameParam === '') return null;
+    if (cfg.nameParam && cfg.nameParam !== 'auto') return all.find((p) => p.name === cfg.nameParam) || null;
+    return all.find((p) => /measure|metric|kpi/i.test(p.name) && p.currentValue && p.currentValue.formattedValue) || null;
+  }
+  function dispName () { const p = nameParam(); const v = p && p.currentValue ? String(p.currentValue.formattedValue ?? p.currentValue.value ?? '') : ''; return v || model.valueName; }
+  function fillParams (txt) { const all = pbar ? pbar.all() : []; return String(txt).replace(/\{([^}]+)\}/g, (m, n) => { const p = all.find((x) => x.name.toLowerCase() === n.trim().toLowerCase()); return p && p.currentValue ? String(p.currentValue.formattedValue ?? p.currentValue.value) : m; }); }
   function renderHeader (tiny) {
     const header = $('header');
     header.hidden = !cfg.showHeader || tiny;
@@ -809,7 +839,7 @@
       setIcon('flat', 'flat');
     }
 
-    $('title').textContent = cfg.title || `${model.valueName} Trend`;
+    $('title').textContent = cfg.title ? fillParams(cfg.title) : `${dispName()} Trend`;
     let sub = '';
     if (cfg.subtitle === 'asof') sub = `Data as of ${last.xLabel}`;
     else if (cfg.subtitle === 'range') {
@@ -852,7 +882,8 @@
       const k = model.kpiShelf;
       out.value = k.value;
       out.valueText = cfg.shortNumbers ? '' : k.valueLabel;
-      out.label = ks ? `${ks.name} · ${k.name}` : k.name;
+      const kn = k.name === model.valueName ? dispName() : k.name;
+      out.label = ks ? `${ks.name} · ${kn}` : kn;
       out.tooltip = `${ks ? ks.name + ', ' : ''}${k.name} at ${last.xLabel}`;
       if (k.compare !== null) { out.base = k.compare; out.baseCaption = `vs ${k.compareName}`; }
       return out;
@@ -1575,7 +1606,7 @@
         delta = '<div class="st-tt-delta flat">First period</div>';
       }
       const share = groupTotal > 0 && hits.length > 1 ? `<em class="st-tt-share">${(Math.max(0, p.y) / groupTotal * 100).toFixed(1)}%</em>` : '';
-      return `<div class="st-tt-row"><i style="background:${color}"></i><span class="st-tt-name">${escapeHtml(model.single ? model.valueName : s.name)}${share}</span><span class="st-tt-val">${escapeHtml(p.yLabel || fmtNum(p.y, null, false))}</span>${delta}</div>`;
+      return `<div class="st-tt-row"><i style="background:${color}"></i><span class="st-tt-name">${escapeHtml(model.single ? dispName() : s.name)}${share}</span><span class="st-tt-val">${escapeHtml(p.yLabel || fmtNum(p.y, null, false))}</span>${delta}</div>`;
     }).join('');
 
     let extra = '';
