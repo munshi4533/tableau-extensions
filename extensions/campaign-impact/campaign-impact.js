@@ -53,11 +53,25 @@
     try { worksheet.addEventListener(tableau.TableauEventType.FilterChanged, refresh); } catch (e) { /* n/a */ }
     try { (await worksheet.getParametersAsync()).forEach((p) => p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await readParam(); render(); refresh(); })); } catch (e) { /* none */ }
     try { tableau.extensions.settings.addEventListener(tableau.TableauEventType.SettingsChanged, settingsChanged); } catch (e) { /* n/a */ }
-    const ro = new ResizeObserver(debounce(() => { if (model && (document.body.clientWidth !== drawn.w || document.body.clientHeight !== drawn.h)) render(); }, 60));
+    // never redraw while the mouse button is down: the first click on the zone makes Tableau resize it by a pixel,
+    // and a redraw between press and release turned that click into a click on empty space (which clears the selection)
+    const resized = () => { if (model && (document.body.clientWidth !== drawn.w || document.body.clientHeight !== drawn.h)) { if (pressing) redrawAfterPress = true; else render(); } };
+    const ro = new ResizeObserver(debounce(resized, 60));
     ro.observe(document.body);
+    // a bar is picked on release, by its data (not the element): it still works if the chart was redrawn meanwhile
+    $('chart').addEventListener('pointerdown', (e) => { if (e.button !== 0) return; pressing = true; const n = e.target.closest('[data-pick]'); pressKeys = n ? n.getAttribute('data-pick') : null; });
+    document.addEventListener('pointerup', (e) => {
+      if (e.button !== 0 || !pressing) return;
+      pressing = false;
+      const under = document.elementFromPoint(e.clientX, e.clientY); const n = under && under.closest('[data-pick]');
+      const keys = n ? n.getAttribute('data-pick') : null;
+      if (pressKeys && keys === pressKeys) { pickedAt = Date.now(); select(keys.split('\u001e'), e); }
+      pressKeys = null;
+      if (redrawAfterPress) { redrawAfterPress = false; setTimeout(resized, 0); }
+    });
     $('controls').addEventListener('click', onControl);
     $('controls').addEventListener('change', onControl);
-    document.addEventListener('click', (e) => { if (selected && !e.target.closest('[data-pick], .ci-controls')) { selected = null; sendSelection(); paintSelection(); } });
+    document.addEventListener('click', (e) => { if (Date.now() - pickedAt < 500) return; if (selected && !e.target.closest('[data-pick], .ci-controls')) { selected = null; sendSelection(); paintSelection(); } });
     // Tableau Server draws a blue focus border while the extension has the keyboard focus: hand it back after a click
     document.addEventListener('pointerup', (ev) => setTimeout(() => {
       if (ev.button !== 0 || document.querySelector('.ext-menu')) return;
@@ -465,12 +479,12 @@
   }
 
   // ================================================================ click to filter the dashboard (the rows of a period)
+  let pressing = false; let pressKeys = null; let redrawAfterPress = false; let pickedAt = 0;
   let selected = null; let liveModel = null; let sentKeys = new Set(); let selecting = Promise.resolve(); let selPending = null; let awaitingFull = 0;
   const allKeys = (mm) => { const out = []; mm.days.forEach((d) => out.push(...d.rowKeys)); return out; };
   function pick (node, p) {
     const keys = [].concat(...p.idx.map((i) => model.days[i].rowKeys));
-    node.setAttribute('data-pick', keys.join('\u001e'));
-    node.addEventListener('click', (e) => { e.stopPropagation(); select(keys, e); });
+    node.setAttribute('data-pick', keys.join('\u001e')); // picked on release (see init)
   }
   function select (keys, e) {
     if (!keys.length) return;
