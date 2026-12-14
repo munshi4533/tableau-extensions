@@ -32,6 +32,7 @@
     numFmt: 'tableau', // tableau (the workbook's number format) | compact (12.3K, 4.5M)
     metrics: {}, // per metric id: { name, color, lower, hide, group, fmt }
     durationParam: 'auto', // the Date Duration parameter: 'auto' (found by its name / values), '' (none) or its name
+    nameFind: '', nameReplace: '', // in every metric name: replace this text (e.g. "in Period") with that ("during {Date Duration}")
     valueText: {}, // how each value of that parameter reads in names, e.g. { Monthly: 'Month' } (missing = the value as is)
     groupShow: {}, // per group name: the parameter values it shows for (missing = always)
     metricOrder: [], // metric ids in the order to show them ([] = as on Metrics in Tableau)
@@ -346,7 +347,12 @@
 
   // ---------------------------------------------------------------- per-metric settings
   const mc = (m) => (cfg.metrics && cfg.metrics[m.id]) || {};
-  const mName = (m) => nameText(mc(m).name || m.raw);
+  function findReplace (s) {
+    const f = String(cfg.nameFind || '').trim(); if (!f) return s;
+    const rx = new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    return s.replace(rx, cfg.nameReplace || '');
+  }
+  const mName = (m) => nameText(mc(m).name || findReplace(m.raw));
   const mColor = (m) => mc(m).color || (mc(m).lower ? cfg.lowerColor : PALETTE[m.i % PALETTE.length]);
   const isPct = (m) => (mc(m).fmt === 'pct' ? true : mc(m).fmt === 'number' ? false : !!m.unit.pct);
   const cell = (m, bk, c) => model.cells.get(m.id + '|' + bk + '|' + c) || null;
@@ -735,6 +741,7 @@
     let saved = {};
     try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
     cfg = { ...DEFAULTS, ...saved };
+    delete cfg.renamePeriod; // 1.1.0 only
     ['metrics', 'paramStyle', 'paramLabel', 'groupShow', 'valueText'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; });
   }
   async function openFormatDialog () {
