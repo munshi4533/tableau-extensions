@@ -33,6 +33,7 @@
     cfg.refLines = Array.isArray(cfg.refLines) ? cfg.refLines.map((r) => ({ ...r })) : [];
     cfg.seriesStyles = JSON.parse(JSON.stringify(cfg.seriesStyles || {}));
     setupSeries();
+    const plist = ParamBar.formatList($('paramList'), ctx.paramList || [], () => cfg, () => scheduleSave());
     fill();
     drawRefs();
     drawSeries();
@@ -47,7 +48,7 @@
       try { await tableau.extensions.settings.saveAsync(); } catch (e) { /* ignore */ }
       tableau.extensions.ui.closeDialog('cancel');
     });
-    $('reset').addEventListener('click', () => { cfg = { ...DEFAULTS, refLines: [], seriesStyles: {} }; fill(); drawRefs(); drawSeries(); refreshUi(); scheduleSave(); });
+    $('reset').addEventListener('click', () => { cfg = { ...DEFAULTS, refLines: [], seriesStyles: {}, params: [], paramOrder: null, paramStyle: {}, paramLabel: {} }; plist.draw(); fill(); drawRefs(); drawSeries(); refreshUi(); scheduleSave(); });
     $('addRef').addEventListener('click', () => {
       const hasMeasure = (ctx.measures || []).length;
       cfg.refLines.push({ source: hasMeasure ? 'measure' : 'calc', calc: 'avg', field: hasMeasure ? ctx.measures[0].key : '', param: (ctx.params || [])[0] || '', value: '', label: '', labelPos: 'right', color: '#52514e', style: 'dashed', width: '1.5' });
@@ -149,6 +150,7 @@
     for (const el of form.elements) {
       if (!el.name) continue;
       cfg[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
+      if (el.name === 'lastN' || el.name === 'barWidth') cfg[el.name] = +el.value;
     }
   }
 
@@ -195,6 +197,8 @@
     $('aggField').hidden = !['mtd', 'qtd', 'ytd'].includes(v) && cfg.dateLevel === 'auto';
 
     $('bgColorField').hidden = cfg.background !== 'custom';
+    $('tipBgField').hidden = cfg.tipStyle !== 'custom';
+    if (window.BarStyle) BarStyle.syncFormat(cfg);
 
     // Dates
     const lv = field('dateLevel');

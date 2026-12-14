@@ -94,8 +94,8 @@ html, body {
 /* ---------- Tooltip ---------- */
 .st-tooltip {
   position: fixed; z-index: 20; pointer-events: none;
-  background: white; border: 1px solid var(--border); border-radius: 8px;
-  box-shadow: 0 6px 20px rgba(0,0,0,.10); padding: 8px 10px; min-width: 150px; max-width: 280px;
+  background: var(--tip-bg, #fff); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(16,17,20,.14); padding: 9px 12px; min-width: 170px; max-width: 300px;
   font-size: 11px; color: var(--ink-1);
 }
 .st-tooltip[hidden] { display: none; }
@@ -131,3 +131,33 @@ body.is-updating .ext-updating { display: inline-flex; }
 body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; display: grid; place-items: center; font: 12px -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #898781; background: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.035) 50%, transparent 100%) 0 0 / 200% 100%; animation: ext-shimmer 1.4s linear infinite; pointer-events: none; }
 @keyframes ext-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
+
+/* ---------- 2.0: toolbar, bars, stacks, current period ---------- */
+:root { --partial-veil: rgba(255,255,255,.45); --halo-bar: #fff; }
+.st-toolbar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; flex: none; margin: -2px 0 6px; }
+.st-toolbar:empty { display: none; }
+.st-seg { display: inline-flex; background: #f2f3f6; border-radius: 10px; padding: 3px; }
+.st-seg button { font: inherit; font-size: 11.5px; border: 0; background: none; color: var(--ink-2); padding: 4px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; }
+.st-seg button:hover { color: var(--ink-1); }
+.st-seg button.on { background: #fff; color: var(--ink-1); font-weight: 600; box-shadow: 0 1px 3px rgba(16,17,20,.12); }
+.st-seg svg { width: 15px; height: 15px; }
+.st-dl { position: relative; display: inline-flex; }
+.st-dl-btn { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 9px; background: #f2f3f6; color: var(--ink-2); cursor: pointer; }
+.st-dl-btn svg { width: 15px; height: 15px; }
+.st-dl-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; display: flex; flex-direction: column; background: #fff; border: 1px solid rgba(11,11,11,.1); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.14); padding: 5px; min-width: 220px; }
+.st-dl-menu[hidden] { display: none; }
+.st-dl-menu button { display: flex; justify-content: space-between; gap: 10px; border: 0; background: none; text-align: left; padding: 7px 9px; border-radius: 7px; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink-1); white-space: nowrap; }
+.st-dl-menu button:hover { background: #f4f5f8; }
+.st-dl-menu small { color: var(--ink-3); }
+.st-flash { position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 10px); z-index: 80; background: #101114; color: #fff; padding: 7px 13px; border-radius: 9px; font-size: 12px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
+.st-flash.on { opacity: 1; transform: translate(-50%, 0); }
+.st-note { font-size: 10.5px; color: var(--ink-3); flex: none; }
+.st-note:empty { display: none; }
+.st-chart .st-bar { cursor: crosshair; }
+.st-tt-share { font-style: normal; color: var(--ink-3); margin-left: 6px; font-size: 10.5px; }
+.st-tt-so { font-weight: 600; font-size: 10px; color: #3156d3; background: #eef2fd; border-radius: 5px; padding: 0 5px; margin-left: 4px; }
+.st-tooltip.dark { color: #fff; border-color: transparent; }
+.st-tooltip.dark .st-tt-head, .st-tooltip.dark .st-tt-val, .st-tooltip.dark .st-tt-extra b { color: #fff; }
+.st-tooltip.dark .st-tt-name, .st-tooltip.dark .st-tt-extra div { color: #c9ccd3; }
+.st-tooltip.dark .st-tt-extra { border-top-color: rgba(255,255,255,.14); }
+.st-tooltip.dark .st-tt-delta.good, .st-tooltip.dark .st-tt-yoy.good { color: #6fd39b; } .st-tooltip.dark .st-tt-delta.bad, .st-tooltip.dark .st-tt-yoy.bad { color: #ff8a80; }

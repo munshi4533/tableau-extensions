@@ -208,3 +208,20 @@ MockTableau.scenario('yoy', (M) => {
   });
   return { columns, data, encodings: [{ id: 'date', field: M.field(columns[0]) }, { id: 'series', field: M.field(columns[1]) }, { id: 'value', field: M.field(columns[2]) }] };
 });
+
+// 2.0: daily data up to today by corridor (Series), with workbook parameters
+MockTableau.scenario('corridors', (M) => {
+  const columns = ['DAY(Transfer Date)', 'Corridor', 'SUM(Transfer Amount)'];
+  const data = []; const DAY = 864e5; let seed = 5; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const now = new Date(); const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const C = { Pakistan: 1, India: 0.7, Philippines: 0.45, Egypt: 0.3 };
+  for (let t = Date.UTC(now.getUTCFullYear() - 1, 0, 1); t <= today; t += DAY) {
+    const d = new Date(t); const dom = d.getUTCDate(); const peak = dom >= 25 && dom <= 28 ? 2 : dom <= 3 ? 1.7 : 1;
+    Object.entries(C).forEach(([c, w], i) => { const v = 160000 * w * peak * (1 + 0.15 * Math.sin(t / DAY / 60 + i)) * (0.8 + r() * 0.4) * (t === today ? 0.3 : 1); data.push([M.dv(M.iso(d), d, M.fmtDay(d)), M.dv(c, c, c), M.dv(v, v, M.fmtMoney(v))]); });
+  }
+  return {
+    columns, data,
+    params: [{ name: 'Measure', value: 'Amount', list: ['Amount', 'Transfers', 'Customers'] }, { name: 'Channel', value: 'All', list: ['All', 'App', 'Web', 'Branch', 'Partner', 'API'] }],
+    encodings: [{ id: 'date', field: M.field(columns[0]) }, { id: 'series', field: M.field(columns[1]) }, { id: 'value', field: M.field(columns[2]) }]
+  };
+});

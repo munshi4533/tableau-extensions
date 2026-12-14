@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.10.1" />
+  <meta name="ext-version" content="2.0.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Smooth Trend</title>
-  <link rel="stylesheet" href="./format.css?v=1.10.1" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.10.1"></script>
-  <script src="./format.js?v=1.10.1" defer></script>
+  <link rel="stylesheet" href="./format.css?v=2.0.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=2.0.0"></script>
+  <script src="../../shared/bar-style.js?v=2.0.0"></script>
+  <script src="../../shared/param-bar.js?v=2.0.0"></script>
+  <script src="./format.js?v=2.0.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -165,6 +167,44 @@
         </div>
       </section>
 
+      <!-- Chart: type, groups, buttons -->
+      <section>
+        <h2>Chart</h2>
+        <div class="fx-grid">
+          <label class="fx-field">Start with
+            <select name="chartType"><option value="line">Line</option><option value="bar">Bars</option></select>
+          </label>
+          <label class="fx-field">Groups (Series shelf)
+            <select name="stackMode"><option value="normal">Normal (side by side / one line each)</option><option value="stacked">Stacked</option><option value="pct">100% (each group's share)</option></select>
+          </label>
+          <label class="fx-field">Show the last
+            <select name="lastN"><option value="0">All periods</option><option value="6">6 periods</option><option value="12">12 periods</option><option value="13">13 periods</option><option value="24">24 periods</option></select>
+          </label>
+        </div>
+        <p class="fx-hint">Buttons on the chart (viewers can switch for themselves; what you leave them on while editing is saved with the workbook):</p>
+        <div class="fx-grid">
+          <label class="fx-check"><input type="checkbox" name="btnType" /> Line / Bars</label>
+          <label class="fx-check"><input type="checkbox" name="btnStack" /> Normal / Stacked / 100%</label>
+          <label class="fx-check"><input type="checkbox" name="btnGrain" /> Day / Week / Month / Quarter</label>
+          <label class="fx-check"><input type="checkbox" name="btnRange" /> Last 6 / 12 / All</label>
+          <label class="fx-check"><input type="checkbox" name="btnDownload" /> Download (CSV / copy)</label>
+        </div>
+        <label class="fx-check"><input type="checkbox" name="markPartial" /> Mark the current period as not complete yet <small>(lighter bar / dotted line end, "so far")</small></label>
+        <h3 style="margin:12px 0 4px;font-size:12px">Bars</h3>
+        <div class="fx-grid">
+          <label class="fx-field">Round <select name="roundWhere"><option value="top">The top of each bar</option><option value="both">Both ends of each bar</option><option value="none">Nothing (square)</option></select></label>
+          <label class="fx-field" id="radiusField">Corner radius: <b id="radiusVal"></b><input type="range" name="cornerRadius" min="0" max="30" step="1" /></label>
+          <label class="fx-field">Bar width (%) <select name="barWidth"><option>40</option><option>50</option><option>60</option><option>70</option><option>80</option><option>90</option></select></label>
+        </div>
+      </section>
+
+      <!-- Parameters on the chart -->
+      <section>
+        <h2>Tableau parameters on the chart</h2>
+        <p class="fx-hint">Tick the parameters to show above the chart. Clicking one changes the parameter in the workbook (every sheet that uses it updates). <b>Auto</b>: up to 4 values as buttons, more as a dropdown. <b>↑ ↓</b>: the order.</p>
+        <div id="paramList"></div>
+      </section>
+
       <!-- 6. Line -->
       <section>
         <h2><span class="fx-num">6</span>Line</h2>
@@ -256,6 +296,10 @@
             <option value="off">Off</option>
           </select>
         </label>
+        <div class="fx-grid">
+          <label class="fx-field">Colors <select name="tipStyle"><option value="light">Light (white)</option><option value="dark">Dark</option><option value="custom">Custom color</option></select></label>
+          <label class="fx-color" id="tipBgField">Color <input type="color" name="tipBg" /></label>
+        </div>
       </section>
     </main>
 

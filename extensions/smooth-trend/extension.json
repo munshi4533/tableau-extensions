@@ -1,8 +1,8 @@
 {
   "name": "Smooth Trend",
   "manifestName": "SmoothTrend",
-  "version": "1.10.1",
-  "description": "Smooth line trend with a KPI header (latest, MTD, QTD, YTD or your own calculation), growth/degrowth coloring and smart tooltips.",
+  "version": "2.0.0",
+  "description": "Trend with a KPI header (latest, MTD, QTD, YTD or your own calculation): smooth line or rounded bars, with a dimension on Series as lines, side-by-side or stacked bars, stacked areas or 100% shares. Day / Week / Month / Quarter and Last 6 / 12 / All buttons, Tableau parameters as buttons, the current period marked \"so far\", growth coloring, reference lines, a light tooltip with each group's share, download.",
   "entry": "index.html",
   "icon": "icon.png",
   "formatDialog": true,

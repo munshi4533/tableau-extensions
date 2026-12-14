@@ -47,7 +47,16 @@
     refLines: [], // reference lines: { source: fixed|calc|measure|param, value, calc, field, param, label, labelPos, color, style, width }
     yAxis: 'auto', // auto | zero | fit  (auto starts at zero unless the data sits far from zero)
     animate: true,
-    tooltipMode: 'custom'
+    tooltipMode: 'custom',
+    // 2.0: chart type, stacking, toolbar, parameters
+    chartType: 'line', // line | bar
+    stackMode: 'normal', // normal | stacked | pct (100%), with a dimension on Series
+    barWidth: 70, roundWhere: 'top', cornerRadius: 4, // bars (shared/bar-style.js)
+    btnType: true, btnStack: true, btnGrain: true, btnRange: true, btnDownload: true, // buttons on the chart
+    lastN: 0, // the last N periods shown (0 = all)
+    markPartial: true, // the current period (not complete yet): lighter bar / dotted line end, "so far"
+    tipStyle: 'light', tipBg: '#ffffff', // tooltip: light | dark | custom
+    params: [], paramOrder: null, paramStyle: {}, paramLabel: {} // Tableau parameters shown on the chart (shared/param-bar.js)
   };
   // Categorical order for multiple series (validated palette, assigned in fixed order)
   const PALETTE = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
@@ -73,6 +82,9 @@
   let params = [];
   const hiddenNow = new Set(); // groups switched off by clicking the legend (this session only) // Tableau parameters (for reference lines)
   let hasAnimated = false;
+  let view = {}; // this session: type, stack, grain, range (viewers' own choices)
+  let pbar = null; // the parameter bar
+  let pressing = false; let pressKey = null; let redrawAfterPress = false; let pickedAt = 0; let hoverHit = null; let selectAt = null;
   let lastHoverTuple = 0;
   let selectedTuple = 0;
 
@@ -91,6 +103,11 @@
     if (!model) document.body.classList.add('is-first-load');
 
     loadSettings();
+    try { view = JSON.parse(sessionStorage.getItem(viewKey()) || '{}') || {}; } catch (e) { view = {}; }
+    pbar = ParamBar.create({ worksheet, host: () => $('params'), cfg: () => cfg, onBusy: (on) => { setUpdating(on); if (on) setTimeout(() => { if (!loading) setUpdating(false); }, 5000); } });
+    pbar.read(true).then(() => pbar.draw());
+    $('toolbar').addEventListener('click', onToolbar);
+    document.addEventListener('click', (e) => { const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.st-dl')) mn.hidden = true; });
 
     worksheet.addEventListener(tableau.TableauEventType.SummaryDataChanged, refresh);
     try { worksheet.addEventListener(tableau.TableauEventType.FilterChanged, refresh); } catch (e) { /* not in this host */ }
@@ -98,18 +115,30 @@
     loadParameters();
     try {
       tableau.extensions.settings.addEventListener(tableau.TableauEventType.SettingsChanged, () => {
+        const before = { ...cfg };
         loadSettings();
+        // the author changed a start setting in Format: drop viewers' own choice for it
+        for (const [k, v] of [['chartType', 'type'], ['stackMode', 'stack'], ['dateLevel', 'grain'], ['lastN', 'range']]) if (String(before[k]) !== String(cfg[k]) && view[v] !== undefined) delete view[v];
+        saveView();
         hasAnimated = true;
         rebuild();
         render();
+        if (pbar) pbar.draw();
       });
     } catch (e) { /* settings events not available in this host */ }
 
     // redraw only when the chart area really changed size (not after our own header/legend updates)
-    const ro = new ResizeObserver(debounce(() => {
-      const c = $('chart');
-      if (model && (c.clientWidth !== drawnSize.w || c.clientHeight !== drawnSize.h)) render();
-    }, 60));
+    // never redraw while the mouse button is down (the first click on the zone makes Tableau resize it a little;
+    // a redraw between press and release turned that click into a click on nothing)
+    const resized = () => { const c = $('chart'); if (model && (c.clientWidth !== drawnSize.w || c.clientHeight !== drawnSize.h)) { if (pressing) redrawAfterPress = true; else render(); } };
+    const ro = new ResizeObserver(debounce(resized, 60));
+    document.addEventListener('pointerup', (e) => {
+      if (e.button !== 0 || !pressing) return;
+      pressing = false;
+      if (hoverHit && selectAt) { const h = hoverHit(e); if (h && pressKey !== null && h.k === pressKey) { pickedAt = Date.now(); selectAt(e, h); } }
+      pressKey = null;
+      if (redrawAfterPress) { redrawAfterPress = false; setTimeout(resized, 0); }
+    });
     ro.observe(document.body); ro.observe($('chart'));
     // a sheet that loads hidden (dashboard tab, show/hide container) has no size yet: draw when it appears
     document.addEventListener('visibilitychange', () => { if (!document.hidden && model && !drawnSize.w) render(); });
@@ -277,7 +306,19 @@
       const uniq = [...new Set(parsed.filter(Boolean).map((p) => +p.v))].sort((a, b) => a - b);
       rawGrain = detectGrain(uniq).grain;
     }
-    const level = xType === 'time' && cfg.dateLevel !== 'auto' ? cfg.dateLevel : null;
+    const want = view.grain || cfg.dateLevel;
+    let level = xType === 'time' && want && want !== 'auto' ? want : null;
+    // a unique count (COUNTD) can't be added up into weeks / months: keep the sheet's own level
+    const distinct = /^(CNTD|COUNTD)\(/i.test(String(valF.name || ''));
+    const ORDER = ['day', 'week', 'month', 'quarter', 'year'];
+    let distinctHeld = false;
+    if (level && distinct && ORDER.indexOf(level) > ORDER.indexOf(rawGrain)) { level = null; distinctHeld = true; }
+    // the data before rolling it up (daily totals): MTD / QTD / YTD and "so far" compare the same days
+    let rawAcc = null;
+    if (level && xType === 'time') {
+      rawAcc = new Map();
+      rows.forEach((r, i) => { const p = parsed[i]; const y = toNumber(r[valK]); if (!p || y === null) return; const k = +p.v; const o = rawAcc.get(k) || { k, y: 0, n: 0 }; o.y += y; o.n++; rawAcc.set(k, o); });
+    }
     if (level) parsed.forEach((p) => { if (p) p.v = floorDate(p.v, level); });
 
     const ordinalOrder = [];
@@ -435,7 +476,10 @@
       valueName: cleanName(valF.name || 'Value'),
       seriesName: serF ? cleanName(serF.name) : null,
       yearCompare,
-      latestYear
+      latestYear,
+      distinct,
+      distinctHeld,
+      rawTotals: rawAcc && !yearCompare ? [...rawAcc.values()].sort((a, b) => a.k - b.k).map((o) => ({ k: o.k, y: unit.pct ? o.y / o.n : o.y, xLabel: fmtDate(new Date(o.k), rawGrain) })) : null
     };
   }
 
@@ -611,9 +655,114 @@
     $('empty').hidden = true;
 
     const tiny = window.innerHeight < 130;
-    renderHeader(tiny);
+    renderHeader(tiny); // the header always uses all the data (MTD / YTD need it)
+    renderToolbar(tiny);
     renderLegend(tiny);
-    drawChart(chartEl);
+    // the chart: the last N periods
+    const full = model;
+    model = rangeModel(full);
+    try { drawChart(chartEl); } finally { model = full; }
+    const notes = [];
+    if (full.distinctHeld) notes.push(`${full.valueName} is a unique count: shown per ${full.rawGrain} (unique counts don't add up into longer periods).`);
+    $('note').textContent = notes.join(' ');
+  }
+
+  // ---------------------------------------------------------------- 2.0: toolbar (type, stack, grain, range, download)
+  const viewKey = () => 'smoothtrend.view.' + (worksheet && worksheet.name) + '.' + location.pathname;
+  function saveView () { try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (e) { /* storage blocked */ } }
+  const authoring = () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (e) { return false; } };
+  const vType = () => view.type || cfg.chartType || 'line';
+  const vStack = () => view.stack || cfg.stackMode || 'normal';
+  const vRange = () => (view.range !== undefined ? +view.range : +cfg.lastN || 0);
+  // what you leave the buttons on while editing is saved with the workbook (what viewers see first)
+  function saveStartView () {
+    if (!authoring()) return;
+    const next = { ...cfg };
+    if (view.type) next.chartType = view.type;
+    if (view.stack) next.stackMode = view.stack;
+    if (view.grain) next.dateLevel = view.grain;
+    if (view.range !== undefined) next.lastN = view.range;
+    try { cfg = next; tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
+  }
+  function rangeModel (m) {
+    const n = vRange(); if (!n || m.keys.length <= n) return m;
+    const keys = m.keys.slice(-n); const ks = new Set(keys);
+    const series = m.series.map((s) => { const pts = s.points.filter((p) => ks.has(p.k)); return { ...s, points: pts, byKey: new Map(pts.map((p, j) => [p.k, j])) }; }).filter((s) => s.points.length);
+    return { ...m, keys, series, totals: m.totals.filter((t) => ks.has(t.k)) };
+  }
+  // the current period (contains today): not complete yet
+  function partialKey (m) {
+    if (!cfg.markPartial || m.xType !== 'time' || !m.keys.length) return null;
+    const k = m.keys[m.keys.length - 1]; const d = new Date(k); const now = new Date(); const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const g = m.grain; let end;
+    if (g === 'day') end = k; else if (g === 'week') end = k + 6 * 864e5;
+    else if (g === 'month') end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - 864e5;
+    else if (g === 'quarter') end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 3, 1) - 864e5;
+    else if (g === 'year') end = Date.UTC(d.getUTCFullYear() + 1, 0, 1) - 864e5; else return null;
+    return today >= k && today <= end ? k : null;
+  }
+  const TB_ICON = {
+    line: '<svg viewBox="0 0 16 16"><path d="M1.5 12 L5.5 7 L8.5 9 L14.5 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+    bar: '<svg viewBox="0 0 16 16"><rect x="1.5" y="7" width="3.2" height="7" rx="1" fill="currentColor"/><rect x="6.4" y="3" width="3.2" height="11" rx="1" fill="currentColor"/><rect x="11.3" y="5" width="3.2" height="9" rx="1" fill="currentColor"/></svg>',
+    dl: '<svg viewBox="0 0 16 16"><path d="M8 2.5v7.5M4.8 7.2 8 10.4l3.2-3.2M3 12.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  const GRAIN_ORDER = ['day', 'week', 'month', 'quarter', 'year'];
+  const GRAIN_LABEL = { day: 'Day', week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' };
+  function renderToolbar (tiny) {
+    const tb = $('toolbar'); if (tiny) { tb.innerHTML = ''; return; }
+    const seg = (ctl, cur, items) => `<span class="st-seg" data-ctl="${ctl}">${items.map(([v, t, title]) => `<button type="button" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}"${title ? ` title="${title}" aria-label="${title}"` : ''}>${t}</button>`).join('')}</span>`;
+    let html = '';
+    if (cfg.btnType) html += seg('type', vType(), [['line', TB_ICON.line, 'Line'], ['bar', TB_ICON.bar, 'Bars']]);
+    if (cfg.btnStack && !model.single && visibleSeries().length > 1) html += seg('stack', vStack(), [['normal', 'Normal'], ['stacked', 'Stacked'], ['pct', '100%']]);
+    if (cfg.btnGrain && model.xType === 'time' && !model.yearCompare) {
+      const from = Math.max(0, GRAIN_ORDER.indexOf(model.rawGrain));
+      const gs = GRAIN_ORDER.filter((g, i) => i >= from && g !== 'year' && !(model.distinct && i > from));
+      if (gs.length > 1) html += seg('grain', model.grain, gs.map((g) => [g, GRAIN_LABEL[g]]));
+    }
+    if (cfg.btnRange && model.keys.length > 6) {
+      const N = +cfg.lastN || 12; const ns = [...new Set([6, 12, N])].filter((k) => k > 0 && k < model.keys.length).sort((a, b) => a - b);
+      if (ns.length) html += seg('range', vRange() > 0 && vRange() < model.keys.length ? vRange() : 0, ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]));
+    }
+    if (cfg.btnDownload) html += `<span class="st-dl"><button type="button" class="st-dl-btn" id="dlBtn" title="Download">${TB_ICON.dl}</button><span class="st-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="copy">Copy the data <small>paste into Excel</small></button></span></span>`;
+    tb.innerHTML = html;
+  }
+  function onToolbar (e) {
+    if (e.target.closest('#dlBtn')) { const mn = $('dlMenu'); mn.hidden = !mn.hidden; hideTooltip(); return; }
+    const d = e.target.closest('[data-dl]'); if (d) { $('dlMenu').hidden = true; download(d.dataset.dl); return; }
+    const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
+    const ctl = g.dataset.ctl; const v = b.dataset.v;
+    view[ctl] = ctl === 'range' ? +v : v; saveView(); saveStartView();
+    hasAnimated = true;
+    if (ctl === 'grain') rebuild();
+    render();
+  }
+  // ---------------------------------------------------------------- download: the chart's data as CSV, or copied for Excel
+  async function download (kind) {
+    const m = rangeModel(model); const ss = visibleSeries().filter((s) => m.series.some((x) => x.name === s.name));
+    const rows = [['Period'].concat(m.single ? [m.valueName] : ss.map((s) => s.name))];
+    const pk = partialKey(m);
+    m.keys.forEach((k) => {
+      const any = m.series.find((s) => s.byKey.has(k)); const label = any ? any.points[any.byKey.get(k)].xLabel : String(k);
+      rows.push([label + (k === pk ? ' (so far)' : '')].concat((m.single ? m.series : ss).map((s) => { const x = m.series.find((q) => q.name === s.name); const j = x && x.byKey.get(k); return j === undefined || !x ? '' : +x.points[j].y.toFixed(6); })));
+    });
+    if (kind === 'copy') {
+      const tsv = rows.map((r) => r.join('\t')).join('\n'); let ok = false;
+      try { await navigator.clipboard.writeText(tsv); ok = true; } catch (e) { /* not allowed here */ }
+      if (!ok) { const ta = document.createElement('textarea'); ta.value = tsv; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); }
+      flash(ok ? 'Copied: paste into Excel' : 'Could not copy here'); return;
+    }
+    const q = (v) => (typeof v === 'number' ? String(v) : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
+    const csv = '\ufeff' + rows.map((r) => r.map(q).join(',')).join('\r\n');
+    const name = (cfg.title || `${model.valueName} Trend`).replace(/[^\w\- ]+/g, '').trim() + '.csv';
+    try {
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000); flash('Downloaded ' + name);
+    } catch (e) { flash('Download is blocked here: use Copy the data'); }
+  }
+  function flash (text) {
+    let f = $('flash'); if (!f) { f = document.createElement('div'); f.id = 'flash'; f.className = 'st-flash'; document.body.appendChild(f); }
+    f.textContent = text; f.classList.add('on'); clearTimeout(f.t); f.t = setTimeout(() => f.classList.remove('on'), 2200);
   }
 
   // Transparent lets the Tableau worksheet/dashboard color show through
@@ -622,6 +771,8 @@
     const root = document.documentElement.style;
     root.setProperty('--surface', bg);
     root.setProperty('--halo', bg);
+    root.setProperty('--halo-bar', bg === 'transparent' ? 'rgba(255,255,255,.9)' : bg);
+    root.setProperty('--tip-bg', cfg.tipStyle === 'custom' ? cfg.tipBg : cfg.tipStyle === 'dark' ? '#101114' : '#ffffff');
     for (const [v, k, d] of [['--title-size', 'titleSize', 14], ['--kpi-size', 'kpiSize', 20], ['--label-size', 'labelSize', 10],
       ['--x-size', 'xAxisSize', 10], ['--y-size', 'yAxisSize', 10], ['--legend-size', 'legendSize', 11]]) root.setProperty(v, size(k, d) + 'px');
   }
@@ -646,7 +797,8 @@
       const pctTxt = fmtPct(c.pct);
       pill.hidden = false;
       pill.className = 'st-pill ' + c.tone;
-      pill.textContent = `${arrow(c.dir)} ${c.dir === 'down' ? '−' : c.dir === 'up' ? '+' : ''}${pctTxt || fmtDelta(c.delta).replace(/^[+−]/, '')}`;
+      // a % KPI changes in percentage points (pp), a number in %
+      pill.textContent = `${arrow(c.dir)} ${c.dir === 'down' ? '−' : c.dir === 'up' ? '+' : ''}${(!model.unit.pct && pctTxt) || fmtDelta(c.delta).replace(/^[+−]/, '')}`;
       pill.title = `Change: ${fmtDelta(c.delta)} (from ${fmtNum(kpi.base, null, true)})`;
       $('deltaCaption').textContent = kpi.baseCaption;
       setIcon(c.dir, c.tone);
@@ -679,7 +831,7 @@
   function computeKpi () {
     const kName = cfg.kpiSeries || (model.yearCompare ? model.latestYear : '');
     const ks = !model.single && kName ? model.series.find((s0) => s0.name === kName) : null;
-    const t = ks ? ks.points.map((p) => ({ k: p.k, y: p.y, xLabel: p.xLabel })) : model.totals;
+    let t = ks ? ks.points.map((p) => ({ k: p.k, y: p.y, xLabel: p.xLabel })) : model.totals;
     // year-over-year setup: "last year" is the previous year's line on the same dates
     const py = model.yearCompare && ks ? prevYearSeries(ks) : null;
     const pyPts = py ? py.points.map((p) => ({ k: p.k, y: p.y, xLabel: p.xLabel })) : null;
@@ -706,12 +858,26 @@
       return out;
     }
 
+    // 2b) the latest period is not complete yet (e.g. December so far): compare the same days of the period before
+    const pk = partialKey(model);
+    if (mode === 'latest' && !ks && pk !== null && last.k === pk && model.rawTotals && cmp === 'previous' && ['week', 'month', 'quarter', 'year'].includes(model.grain)) {
+      const raw = model.rawTotals; const end = raw[raw.length - 1].k; const start = last.k;
+      const back = { week: (d) => new Date(+d - 7 * 864e5), month: (d) => utcAddMonths(d, -1), quarter: (d) => utcAddMonths(d, -3), year: (d) => utcAddMonths(d, -12) }[model.grain];
+      const pStart = back(new Date(start)); const pEnd = back(new Date(end));
+      out.value = aggregate(inRange(raw, start, end));
+      out.label = `${last.xLabel} · so far`;
+      out.tooltip = `${aggWord()} from ${d3.utcFormat('%-d %b %Y')(new Date(start))} to ${d3.utcFormat('%-d %b %Y')(new Date(end))}`;
+      const prev = inRange(raw, pStart, pEnd);
+      if (prev.length) { out.base = aggregate(prev); out.baseCaption = `vs ${d3.utcFormat('%-d')(pStart)}–${d3.utcFormat('%-d %b')(pEnd)} (same days)`; }
+      return out;
+    }
+
     // 2) One period: latest (max date) or the one before it
     if (mode === 'latest' || mode === 'previous') {
       const i = mode === 'latest' ? n - 1 : n - 2;
       const p = t[i];
       out.value = p.y;
-      out.label = mode === 'latest' ? p.xLabel : `${p.xLabel} · previous`;
+      out.label = mode === 'latest' ? p.xLabel + (p.k === pk ? ' · so far' : '') : `${p.xLabel} · previous`;
       out.tooltip = model.single ? p.xLabel : ks ? `${ks.name}, ${p.xLabel}` : `Total of all lines, ${p.xLabel}`;
       if (ks) out.label = `${ks.name} · ${out.label}`;
       const src = model.single ? model.series[0] : ks;
@@ -733,13 +899,15 @@
 
     // 3) Period to date: MTD / QTD / YTD, ending at the max date
     if (['mtd', 'qtd', 'ytd'].includes(mode)) {
+      if (!ks && model.rawTotals) t = model.rawTotals; // rolled up to months: the same days need the daily data
+      const lastT = t[t.length - 1];
       const unit = { mtd: 'month', qtd: 'quarter', ytd: 'year' }[mode];
-      const end = new Date(last.k);
+      const end = new Date(lastT.k);
       const start = periodStart(end, unit);
       out.value = aggregate(inRange(t, start, end));
       const y = yrText(end);
       out.label = mode === 'ytd' ? `YTD ${y}` : mode === 'qtd' ? `QTD Q${Math.floor(end.getUTCMonth() / 3) + 1} ${y}` : `MTD ${d3.utcFormat('%b')(end)} ${y}`;
-      out.tooltip = `${aggWord()} from ${d3.utcFormat(model.yearCompare ? '%d %b' : '%d %b %Y')(start)} to ${last.xLabel}${model.yearCompare && ks ? ' ' + ks.name : ''}`;
+      out.tooltip = `${aggWord()} from ${d3.utcFormat(model.yearCompare ? '%d %b' : '%d %b %Y')(start)} to ${lastT.xLabel}${model.yearCompare && ks ? ' ' + ks.name : ''}`;
       let shift = 0;
       if (cmp === 'previous') shift = unit === 'month' ? -1 : unit === 'quarter' ? -3 : -12;
       else if (cmp === 'yoy') shift = -12;
@@ -849,27 +1017,44 @@
     if (W < 60 || H < 50) return;
 
     const { keys, xType, single } = model;
-    const series = visibleSeries();
+    const series = visibleSeries().filter((s) => s.points.length);
     if (!series.length) return;
-    const refs = computeRefLines();
-    const allY = [].concat(...series.map((s) => s.points.map((p) => p.y)), ...refs.map((r) => (r.points ? r.points.map((p) => p.y) : [r.value])));
+    // 2.0: line or bars; with several groups: side by side / on top of each other (stacked) / shares (100%)
+    const type = vType(); const stack = series.length > 1 ? vStack() : 'normal';
+    const stacked = stack !== 'normal'; const pct = stack === 'pct';
+    const pk = partialKey(model);
+    const layers = new Map(); // series name → Map(k → { y0, y1 }) for a stack
+    if (stacked) {
+      const base = new Map(); const tot = new Map();
+      if (pct) keys.forEach((k) => tot.set(k, series.reduce((a, s) => { const j = s.byKey.get(k); return a + (j === undefined ? 0 : Math.max(0, s.points[j].y)); }, 0)));
+      series.forEach((s) => {
+        const mm = new Map();
+        keys.forEach((k) => { const j = s.byKey.get(k); let v = j === undefined ? 0 : Math.max(0, s.points[j].y); if (pct) v = tot.get(k) ? v / tot.get(k) : 0; const b = base.get(k) || 0; mm.set(k, { y0: b, y1: b + v }); base.set(k, b + v); });
+        layers.set(s.name, mm);
+      });
+    }
+    const topOf = (s, p) => (stacked ? layers.get(s.name).get(p.k).y1 : p.y);
+    const refs = pct ? [] : computeRefLines();
+    const allY = stacked ? [].concat(...series.map((s) => keys.map((k) => layers.get(s.name).get(k).y1)), 0) : [].concat(...series.map((s) => s.points.map((p) => p.y)), ...refs.map((r) => (r.points ? r.points.map((p) => p.y) : [r.value])));
     let [y0, y1] = d3.extent(allY);
-    // Start the value axis at zero only when that doesn't squash the line (e.g. not for -3.8M … -3.6M)
-    let includeZero = cfg.yAxis === 'zero';
-    if (!cfg.yAxis || cfg.yAxis === 'auto') { const dist = y0 > 0 ? y0 : y1 < 0 ? -y1 : 0; includeZero = y1 < 0 ? false : dist <= 1.5 * (y1 - y0); } // all-negative data: always fit
+    // Start the value axis at zero only when that doesn't squash the line (e.g. not for -3.8M … -3.6M); bars and stacks always start at zero
+    let includeZero = cfg.yAxis === 'zero' || type === 'bar' || stacked;
+    if (!includeZero && (!cfg.yAxis || cfg.yAxis === 'auto')) { const dist = y0 > 0 ? y0 : y1 < 0 ? -y1 : 0; includeZero = y1 < 0 ? false : dist <= 1.5 * (y1 - y0); } // all-negative data: always fit
+    if (pct) { y0 = 0; y1 = 1; }
     if (includeZero) { y0 = Math.min(0, y0); y1 = Math.max(0, y1); }
     if (y0 === y1) { y0 -= Math.abs(y0 || 1) * 0.1; y1 += Math.abs(y1 || 1) * 0.1; }
     const pad = (y1 - y0) * 0.06;
     if (!(includeZero && y0 === 0)) y0 -= pad;
-    if (!(includeZero && y1 === 0)) y1 += pad; // zero stays the top edge for all-negative data
+    if (!(includeZero && y1 === 0) && !pct) y1 += pad; // zero stays the top edge for all-negative data
+    const yFmt = (v) => (pct ? d3.format('.0%')(v) : fmtNum(v, null, true));
 
     const yTicksN = Math.max(2, Math.floor(H / 48));
     const yTmp = d3.scaleLinear().domain([y0, y1]).nice(yTicksN);
-    const tickLabels = yTmp.ticks(yTicksN).map((v) => fmtNum(v, null, true));
+    const tickLabels = yTmp.ticks(yTicksN).map(yFmt);
     const ys = size('yAxisSize', 10); const xs = size('xAxisSize', 10); const ls = size('labelSize', 10);
     const maxTickW = d3.max(tickLabels, (s) => s.length) * 0.62 * ys;
 
-    const endLabels = !single && series.length <= 4;
+    const endLabels = !single && series.length <= 4 && type === 'line' && !stacked;
     const endW = endLabels ? Math.min(11 * ls, d3.max(series, (s) => s.name.length) * 0.58 * ls + 12) : 0;
     const m = { top: Math.max(16, ls + 6), right: Math.max(14, endW), bottom: xs + 14, left: Math.ceil(maxTickW) + 10 };
     const iw = Math.max(10, W - m.left - m.right);
@@ -881,6 +1066,9 @@
     else if (xType === 'number') x = d3.scaleLinear().domain(d3.extent(keys)).range([0, iw]);
     else x = d3.scalePoint().domain(keys).range([0, iw]).padding(keys.length > 1 ? 0.1 : 0.5);
     if (keys.length === 1 && xType !== 'ordinal') x.range([iw / 2, iw / 2]);
+    // bars need half a slot at each end
+    const slot = iw / Math.max(1, keys.length);
+    if (type === 'bar' && keys.length > 1) { if (xType === 'ordinal') x.padding(0.5); else x.range([slot / 2, iw - slot / 2]); }
     const px = (p) => (xType === 'ordinal' ? x(p.k) : x(xType === 'time' ? new Date(p.k) : p.k));
     const keyX = (k) => (xType === 'ordinal' ? x(k) : x(xType === 'time' ? new Date(k) : k));
 
@@ -892,7 +1080,7 @@
 
     // Grid + axes
     g.append('g').attr('class', 'st-yaxis')
-      .call(d3.axisLeft(y).ticks(yTicksN).tickSize(cfg.showGrid ? -iw : 0).tickPadding(cfg.showGrid ? 8 : 6).tickFormat((v) => fmtNum(v, null, true)))
+      .call(d3.axisLeft(y).ticks(yTicksN).tickSize(cfg.showGrid ? -iw : 0).tickPadding(cfg.showGrid ? 8 : 6).tickFormat(yFmt))
       .call((a) => a.select('.domain').remove());
 
     const xAxis = d3.axisBottom(x).tickSizeOuter(0).tickSize(4).tickPadding(6);
@@ -928,15 +1116,53 @@
       return `url(#${id})`;
     };
 
-    if (single) {
+    const solid = (pts) => (pk !== null && pts.length > 1 && pts[pts.length - 1].k === pk ? pts.slice(0, -1) : pts);
+    const dottedEnd = (pts, color, w) => { // the current period, not complete yet: a light dotted piece
+      if (pk === null || pts.length < 2 || pts[pts.length - 1].k !== pk) return;
+      const a = pts[pts.length - 2]; const b = pts[pts.length - 1];
+      plot.append('path').attr('class', 'st-line').attr('d', `M${px(a)},${y(a.y)} L${px(b)},${y(b.y)}`).attr('stroke', color).attr('stroke-opacity', 0.45).attr('stroke-width', Math.max(1.5, w - 0.5)).attr('stroke-dasharray', '2 4');
+    };
+    const tint = (hex, a) => { const c = String(d3.color(hex) ? d3.color(hex).formatHex() : hex).replace('#', ''); if (c.length < 6) return hex; const ch = (k) => Math.round(parseInt(c.slice(k, k + 2), 16) + (255 - parseInt(c.slice(k, k + 2), 16)) * a); return `rgb(${ch(0)},${ch(2)},${ch(4)})`; };
+    const colorOf = (s) => (single ? cfg.lineColor : s.color);
+    if (type === 'bar') {
+      // ------------------------------------------------ bars: one per period; groups side by side, or stacked
+      const bwAll = Math.max(1, slot * Math.min(0.92, Math.max(0.2, (+cfg.barWidth || 70) / 100)));
+      const n = stacked ? 1 : series.length; const bw = Math.max(1, bwAll / n);
+      const zeroY = y(Math.max(y.domain()[0], Math.min(y.domain()[1], 0)));
+      series.forEach((s, si) => {
+        const layer = plot.append('g');
+        s.points.forEach((p, j) => {
+          const cx = px(p); const x0 = stacked ? cx - bwAll / 2 : cx - bwAll / 2 + si * bw;
+          let top; let bot;
+          if (stacked) { const L = layers.get(s.name).get(p.k); top = y(L.y1); bot = y(L.y0); } else { top = y(Math.max(0, p.y)); bot = y(Math.min(0, p.y)); if (p.y >= 0) bot = zeroY; else top = zeroY; }
+          const h = Math.max(0.5, bot - top);
+          let fill = colorOf(s);
+          if (single && cfg.colorByGrowth && j > 0) fill = toneColor(change(p.y, s.points[j - 1].y).tone);
+          if (p.k === pk) fill = tint(fill, 0.5);
+          const isTop = !stacked || si === series.length - 1 || !series.slice(si + 1).some((o) => { const L = layers.get(o.name).get(p.k); return L.y1 > L.y0; });
+          const d = BarStyle.path(x0 + (stacked || n === 1 ? 0 : 0.5), top, bw - (stacked || n === 1 ? 0 : 1), h, isTop ? cfg : { ...cfg, roundWhere: 'none' }, { negative: !stacked && p.y < 0 });
+          layer.append('path').attr('class', 'st-bar').attr('d', d).attr('fill', fill).attr('stroke', stacked ? 'var(--halo-bar)' : null).attr('stroke-width', stacked ? 1 : null);
+        });
+      });
+    } else if (stacked) {
+      // ------------------------------------------------ stacked areas (or 100%)
+      const ag = d3.area().curve(curve).x((k) => keyX(k));
+      series.forEach((s) => {
+        const L = layers.get(s.name);
+        plot.append('path').attr('class', 'st-area st-stack').attr('d', ag.y0((k) => y(L.get(k).y0)).y1((k) => y(L.get(k).y1))(keys))
+          .attr('fill', s.color).attr('fill-opacity', 0.78).attr('stroke', 'var(--halo-bar)').attr('stroke-width', 1);
+      });
+      if (pk !== null) plot.append('rect').attr('x', keyX(keys[keys.length - 2] ?? keys[0])).attr('y', 0).attr('width', Math.max(0, iw - keyX(keys[keys.length - 2] ?? keys[0]))).attr('height', ih).attr('fill', 'var(--partial-veil)').attr('pointer-events', 'none');
+    } else if (single) {
       const s = series[0];
       const pts = s.points;
       // Growth coloring needs room: on dense data (e.g. daily over 2 years) it turns into noise, so skip it
       const growth = cfg.colorByGrowth && pts.length > 1 && iw / pts.length >= 6;
       const neutral = cfg.lineColor;
       const areaFill = cfg.showArea ? gradient('st-g-base', neutral) : null;
-      if (cfg.showArea) plot.append('path').attr('class', 'st-area').attr('d', areaGen(pts)).attr('fill', areaFill);
-      plot.append('path').attr('class', 'st-line').attr('d', lineGen(pts)).attr('stroke', neutral).attr('stroke-width', lw);
+      if (cfg.showArea) plot.append('path').attr('class', 'st-area').attr('d', areaGen(solid(pts))).attr('fill', areaFill);
+      plot.append('path').attr('class', 'st-line').attr('d', lineGen(solid(pts))).attr('stroke', neutral).attr('stroke-width', lw);
+      dottedEnd(pts, neutral, lw);
 
       if (growth) {
         // Clip copies of the same smooth path into rising/falling x-ranges so the curve stays continuous
@@ -956,7 +1182,7 @@
           clips[dir].forEach(([a, b]) => cp.append('rect').attr('x', a).attr('y', -m.top).attr('width', b - a).attr('height', ih + m.top + m.bottom));
           const color = dir === 'up' ? cfg.upColor : cfg.downColor;
           const layer = plot.append('g').attr('clip-path', `url(#${id})`);
-          layer.append('path').attr('class', 'st-line').attr('d', lineGen(pts)).attr('stroke', color).attr('stroke-width', lw);
+          layer.append('path').attr('class', 'st-line').attr('d', lineGen(solid(pts))).attr('stroke', color).attr('stroke-width', lw);
         });
       }
 
@@ -969,16 +1195,17 @@
 
 
       // Last point emphasis
-      const lp = pts[pts.length - 1];
-      const lastColor = growth ? toneColor(change(lp.y, pts[pts.length - 2].y).tone) : neutral;
+      const sp = solid(pts); const lp = sp[sp.length - 1]; // the latest complete period
+      const lastColor = growth && sp.length > 1 ? toneColor(change(lp.y, sp[sp.length - 2].y).tone) : neutral;
       plot.append('circle').attr('cx', px(lp)).attr('cy', y(lp.y)).attr('r', lw + 2.5)
         .attr('fill', lastColor).attr('stroke', 'var(--halo)').attr('stroke-width', 2);
     } else {
       series.forEach((s, si) => {
         const st = sstyle(s);
         const sw = +st.width || (s.other ? Math.max(1.5, lw - 1) : lw);
-        if (st.area) plot.append('path').attr('class', 'st-area').attr('d', areaGen(s.points)).attr('fill', gradient(`st-g-s${si}`, s.color));
-        plot.append('path').attr('class', 'st-line').attr('d', lineGen(s.points))
+        if (st.area) plot.append('path').attr('class', 'st-area').attr('d', areaGen(solid(s.points))).attr('fill', gradient(`st-g-s${si}`, s.color));
+        dottedEnd(s.points, s.color, sw);
+        plot.append('path').attr('class', 'st-line').attr('d', lineGen(solid(s.points)))
           .attr('stroke', s.color).attr('stroke-width', sw)
           .attr('stroke-dasharray', s.other && st.style === 'solid' ? '4 3' : dashFor(st.style, sw))
           .attr('data-dash', dashFor(st.style, sw) || '');
@@ -993,7 +1220,7 @@
       if (endLabels) endRects = drawEndLabels(plot, series, px, y);
     }
 
-    drawValueLabels(plot, series, px, y, iw, ih, single, endRects.concat(refRects), m);
+    if (!stacked && (type === 'line' || single)) drawValueLabels(plot, series, px, y, iw, ih, single, endRects.concat(refRects), m);
 
     if (animate) {
       plot.selectAll('.st-line').each(function () {
@@ -1008,7 +1235,8 @@
       hasAnimated = true;
     }
 
-    setupHover(g, { iw, ih, px, keyX, y });
+    if (animate && type === 'bar') { plot.selectAll('.st-bar').attr('opacity', 0).transition().duration(500).attr('opacity', 1); hasAnimated = true; }
+    setupHover(g, { iw, ih, px, keyX, y, topOf, pct, partialK: pk });
   }
 
   // Ticks only on real periods of the data's grain (no in-between days for monthly data)
@@ -1249,7 +1477,8 @@
   }
 
   // ---------------------------------------------------------------- hover, tooltip & selection
-  function setupHover (g, { iw, ih, px, keyX, y }) {
+  function setupHover (g, { iw, ih, px, keyX, y, topOf, pct, partialK }) {
+    topOf = topOf || ((s, p) => p.y);
     const { keys } = model;
     const series = visibleSeries();
     const xs = keys.map(keyX);
@@ -1271,7 +1500,7 @@
         return j === undefined ? null : { s, j, p: s.points[j] };
       }).filter(Boolean);
       let nearest = null; let nd = Infinity;
-      hits.forEach((h) => { const d = Math.abs(y(h.p.y) - my); if (d < nd) { nd = d; nearest = h; } });
+      hits.forEach((h) => { const d = Math.abs(y(topOf(h.s, h.p)) - my); if (d < nd) { nd = d; nearest = h; } });
       return { k, hits, nearest };
     };
 
@@ -1283,14 +1512,14 @@
         cross.attr('x1', cx).attr('x2', cx);
         dots.style('display', (s) => (s.byKey.has(k) ? null : 'none'))
           .attr('cx', cx)
-          .attr('cy', (s) => (s.byKey.has(k) ? y(s.points[s.byKey.get(k)].y) : 0))
+          .attr('cy', (s) => (s.byKey.has(k) ? y(topOf(s, s.points[s.byKey.get(k)])) : 0))
           .attr('fill', (s) => {
             if (!model.single || !cfg.colorByGrowth) return model.single ? cfg.lineColor : s.color;
             const j = s.byKey.get(k);
             return j > 0 ? toneColor(change(s.points[j].y, s.points[j - 1].y).tone) : cfg.lineColor;
           });
 
-        if (cfg.tooltipMode === 'custom') showTooltip(event, hits);
+        if (cfg.tooltipMode === 'custom') showTooltip(event, hits, { pct, partial: k === partialK });
         else if (cfg.tooltipMode === 'tableau' && nearest && nearest.p.tupleId && nearest.p.tupleId !== lastHoverTuple) {
           lastHoverTuple = nearest.p.tupleId;
           worksheet.hoverTupleAsync(nearest.p.tupleId, { tooltipAnchorPoint: { x: event.pageX, y: event.pageY } }).catch(() => {});
@@ -1304,8 +1533,11 @@
           worksheet.hoverTupleAsync(0, { tooltipAnchorPoint: { x: 0, y: 0 } }).catch(() => {});
         }
       })
-      .on('click', (event) => {
-        const { nearest } = hitAt(event);
+      .on('pointerdown', (event) => { if (event.button !== 0) return; pressing = true; pressKey = hitAt(event).k; });
+    hoverHit = (event) => { const r = g.node().ownerSVGElement.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) return null; return hitAt(event); };
+    selectAt = (event, hit) => {
+      {
+        const { nearest } = hit;
         const id = nearest && nearest.p.tupleId;
         const ids = nearest && nearest.p.tupleIds ? nearest.p.tupleIds.filter(Boolean) : [id];
         const anchor = { tooltipAnchorPoint: { x: event.pageX, y: event.pageY } };
@@ -1317,13 +1549,17 @@
         selectedTuple = id;
         const opt = event.ctrlKey || event.metaKey ? tableau.SelectOptions.Toggle : tableau.SelectOptions.Simple;
         selfSelectAt = Date.now(); worksheet.selectTuplesAsync(ids, opt, anchor).catch(() => {});
-      });
+      }
+    };
   }
 
-  function showTooltip (event, hits) {
+  function showTooltip (event, hits, opt) {
+    opt = opt || {};
     if (!hits.length) { hideTooltip(); return; }
     const tt = $('tooltip');
-    const head = escapeHtml(hits[0].p.xLabel);
+    tt.className = 'st-tooltip ' + tipClass();
+    const head = escapeHtml(hits[0].p.xLabel) + (opt.partial ? ' <span class="st-tt-so">so far</span>' : '');
+    const groupTotal = !model.single && !model.unit.pct ? hits.reduce((a, h) => a + Math.max(0, h.p.y), 0) : 0;
     const sorted = model.single ? hits : [...hits].sort((a, b) => b.p.y - a.p.y);
     const rows = sorted.map(({ s, j, p }) => {
       let color = model.single ? cfg.lineColor : s.color;
@@ -1334,11 +1570,12 @@
         const c = change(p.y, prev.y);
         const pct = fmtPct(c.pct);
         const sign = c.delta > 0 ? '+' : c.delta < 0 ? '−' : '';
-        delta = `<div class="st-tt-delta ${c.tone}">${arrow(c.dir)} ${pct ? sign + pct + ' (' + fmtDelta(c.delta) + ')' : fmtDelta(c.delta)} vs ${escapeHtml(prev.xLabel)}</div>`;
+        delta = `<div class="st-tt-delta ${c.tone}">${arrow(c.dir)} ${pct && !model.unit.pct ? sign + pct + ' (' + fmtDelta(c.delta) + ')' : fmtDelta(c.delta)} vs ${escapeHtml(prev.xLabel)}</div>`;
       } else {
         delta = '<div class="st-tt-delta flat">First period</div>';
       }
-      return `<div class="st-tt-row"><i style="background:${color}"></i><span class="st-tt-name">${escapeHtml(model.single ? model.valueName : s.name)}</span><span class="st-tt-val">${escapeHtml(p.yLabel || fmtNum(p.y, null, false))}</span>${delta}</div>`;
+      const share = groupTotal > 0 && hits.length > 1 ? `<em class="st-tt-share">${(Math.max(0, p.y) / groupTotal * 100).toFixed(1)}%</em>` : '';
+      return `<div class="st-tt-row"><i style="background:${color}"></i><span class="st-tt-name">${escapeHtml(model.single ? model.valueName : s.name)}${share}</span><span class="st-tt-val">${escapeHtml(p.yLabel || fmtNum(p.y, null, false))}</span>${delta}</div>`;
     }).join('');
 
     let extra = '';
@@ -1377,6 +1614,13 @@
   }
 
   function hideTooltip () { const tt = $('tooltip'); if (tt) tt.hidden = true; }
+  function tipClass () {
+    if (cfg.tipStyle === 'dark') return 'dark';
+    if (cfg.tipStyle !== 'custom') return '';
+    const c = String(cfg.tipBg || '#ffffff').replace('#', ''); if (c.length < 6) return '';
+    const lum = (0.299 * parseInt(c.slice(0, 2), 16) + 0.587 * parseInt(c.slice(2, 4), 16) + 0.114 * parseInt(c.slice(4, 6), 16)) / 255;
+    return lum < 0.55 ? 'dark' : '';
+  }
 
   // ---------------------------------------------------------------- settings panel
   function loadSettings () {
@@ -1394,6 +1638,7 @@
   // Opens format.html in a Tableau dialog. The dialog saves settings itself (live preview),
   // which fires SettingsChanged here, so we only need to re-read on close.
   async function openFormatDialog () {
+    if (pbar) await pbar.read(false);
     const url = new URL('format.html' + window.location.search, window.location.href).href; // keep ?v= so the dialog isn't served from cache
     const ctx = model && !model.empty && !model.error ? {
       xType: model.xType,
@@ -1405,6 +1650,7 @@
       latestYear: model.latestYear || '',
       series: model.single ? [] : model.series.filter((s0) => !s0.other).map((s0, i) => ({ name: s0.name, color: (cfg.seriesStyles[s0.name] || {}).color || PALETTE[i % PALETTE.length] })),
       params: params.filter((p) => p.value !== null).map((p) => p.name),
+      paramList: pbar ? pbar.list() : [],
       kpiShelfNames: model.kpiShelf ? [model.kpiShelf.name, model.kpiShelf.compareName].filter(Boolean) : [],
       single: model.single,
       valueName: model.valueName,
@@ -1419,6 +1665,7 @@
     hasAnimated = true;
     rebuild();
     render();
+    if (pbar) pbar.draw();
   }
 
   // ---------------------------------------------------------------- helpers

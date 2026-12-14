@@ -16,6 +16,19 @@ Smooth line trend with a KPI header, growth/degrowth coloring and smart tooltips
 | **KPI** | your own calculation for the header number; a 2nd measure becomes the comparison | no |
 | **Tooltip** (Tableau's built-in tile) | extra fields for the smart tooltip | no |
 
+## 2.0: chart type, groups, buttons, parameters
+
+- **Line or Bars** (icons on the chart). Bars use the shared rounding (top / both ends / none, radius) and a bar width.
+- With a dimension on **Series**: **Normal** (one line per group, or bars side by side), **Stacked** (stacked areas / bars) or **100%** (each group's share). The tooltip shows each group's value and %, and the total.
+- **Day / Week / Month / Quarter** (only levels at or above the sheet's own date level; a unique count (COUNTD) stays at the sheet's level, because it can't be added up) and **Last 6 / Last 12 / All**.
+- **Tableau parameters** as buttons (up to 4 values) or dropdowns above the chart: Format → *Tableau parameters on the chart* (tick, label, ↑ ↓ order). Clicking one changes the parameter in the workbook.
+- **The current period** (e.g. December so far) is marked: a lighter bar or a dotted line end, "so far" in the tooltip. The header compares it with the **same days** of the period before (e.g. 1–14 Dec vs 1–14 Nov), and MTD / QTD / YTD use the daily data even when the chart shows months.
+- **% measures** change in percentage points (pp) in the header and tooltip.
+- **Download**: CSV (opens in Excel) or copy the chart's data.
+- **Light tooltip** by default (dark or a custom color in Format → Tooltip).
+- Clicking works on the first click, also when Tableau resizes the zone as it activates it.
+- What you leave the buttons on while editing is saved with the workbook; viewers can switch for themselves.
+
 ## Format Extension options
 
 **1. Headline number** (top right of the header)
@@ -42,6 +55,7 @@ Smooth line trend with a KPI header, growth/degrowth coloring and smart tooltips
 Click a point to select it in Tableau (drives dashboard actions). Ctrl/Cmd-click adds to the selection.
 
 ## Version history
+- **2.0.0**: Line / Bars; Normal / Stacked / 100% with a Series; Day / Week / Month / Quarter and Last 6 / 12 / All buttons; Tableau parameters on the chart (shared parameter bar); the current period marked "so far" and compared on the same days; pp for % measures; download; light tooltip; first-click fix; button choices saved when publishing. Existing dashboards keep their settings (line, no parameters shown).
 - **1.10.1**: Dashboard loading like KPI Card: "Loading…" while the dashboard opens, a small "Updating…" badge when other sheets filter the chart slowly (not after your own click), no blank flash while Tableau Server applies a filter, no redraw when nothing changed; follows parameter and filter changes reliably.
 - **1.10.0**: Year-over-year charts (dates moved onto one year, e.g. a "Date for Axis" calc, with YEAR(date) on Series) are recognised: the headline shows the latest year's latest value (not the end of the axis), dates show without the dummy year, "Same period last year" compares with the previous year's line, and the tooltip shows the year-vs-year difference instead of a total. Grouped % measures are averaged, not added up.
 - **1.9.3**: With a dimension on Series, the KPI-shelf headline is now the total of all groups (it showed one group before), or the group picked in *Headline number shows*. Understands Tableau display units like "892 Mn": totals, MTD/YTD and axis ticks print as "11,074 Mn" instead of "11,074,000,000 Mn".
