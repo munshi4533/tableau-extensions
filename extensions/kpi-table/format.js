@@ -9,7 +9,8 @@
   const form = document.getElementById('form');
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NUM = new Set(['lastN', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize']);
+  const NUM = new Set(['lastN', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize', 'nameMax']);
+  const BOOL = new Set(['wrapNames']);
   const SKIP = new Set(['metrics', 'params', 'paramStyle', 'paramLabel', 'paramOrder']);
   const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
   const pOrder = () => { const byName = ctx.params.slice().sort((a, b) => natural(a.name, b.name)); if (!Array.isArray(cfg.paramOrder)) return byName; const pos = (p) => { const i = cfg.paramOrder.indexOf(p.name); return i < 0 ? 1e6 + byName.indexOf(p) : i; }; return byName.sort((a, b) => pos(a) - pos(b)); };
@@ -29,7 +30,7 @@
       const el = e.target;
       if (el.closest('#metricList') || el.closest('#paramList')) return;
       if (el.name && el.name in DEFAULTS && !SKIP.has(el.name)) {
-        cfg[el.name] = el.type === 'checkbox' ? el.checked : (NUM.has(el.name) ? +el.value : el.value);
+        cfg[el.name] = el.type === 'checkbox' ? el.checked : BOOL.has(el.name) ? el.value === 'true' : (NUM.has(el.name) ? +el.value : el.value);
         refresh(); scheduleSave();
       }
     });
@@ -98,11 +99,12 @@
   function fillSimple () {
     for (const el of form.elements) {
       if (!el.name || !(el.name in cfg) || SKIP.has(el.name)) continue;
-      if (el.type === 'checkbox') el.checked = !!cfg[el.name]; else el.value = cfg[el.name];
+      if (el.type === 'checkbox') el.checked = !!cfg[el.name]; else el.value = String(cfg[el.name]);
     }
   }
   function refresh () {
     $('bgColorField').hidden = cfg.background !== 'custom';
+    $('nameMaxField').hidden = !cfg.wrapNames;
     $('freezeFields').hidden = cfg.background !== 'transparent';
     $('tipBgField').hidden = cfg.tipStyle !== 'custom';
     $('radiusVal').textContent = (+cfg.radius || 0) + ' px';

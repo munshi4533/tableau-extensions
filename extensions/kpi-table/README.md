@@ -24,6 +24,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.0.8**: The metric column fits the longest name (no more empty gap before the numbers); the spare width goes to the period columns. Option: wrap long names, with a maximum column width (Format → Table).
 - **1.0.7**: Parameters in order by name (Dimension 1, 2, 3), or your own order with ↑ ↓ in Format → Parameters. Breakdown rows in order: Smart (by the numbers in the labels: 3 to 9, 12 to 24, 36 to 60, 60+; else A–Z), Largest first, A–Z or as in Tableau, with Reverse; Other / Unknown / Null last (Format → Table).
 - **1.0.6**: Fixed: group headers (Customers, Transfers…) scrolled out of view when the table opened scrolled to the latest period.
 - **1.0.5**: A **Metrics** button on the table: tick the metrics to keep or remove, "only" to show one, "Show all". While editing it is saved with the workbook (same as Format → Metrics → Hide); viewers choose for themselves until they reload.

@@ -4,12 +4,12 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.7" />
+  <meta name="ext-version" content="1.0.8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Table (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.7" />
+  <link rel="stylesheet" href="./format.css?v=1.0.8" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="./format.js?v=1.0.7" defer></script>
+  <script src="./format.js?v=1.0.8" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -41,6 +41,8 @@
           <div class="fx-grid">
             <label class="fx-field">Show <select name="show"><option value="value">The value</option><option value="both">The value + the change vs the previous period</option><option value="change">The change only</option></select></label>
             <label class="fx-field">Numbers <select name="numFmt"><option value="tableau">As formatted in Tableau</option><option value="compact">Compact (12.3K, 4.5M)</option></select></label>
+            <label class="fx-field">Metric names <select name="wrapNames"><option value="false">One line (the column fits the longest name)</option><option value="true">Wrap long names</option></select></label>
+            <label class="fx-field" id="nameMaxField">Name column at most <select name="nameMax"><option>160</option><option>200</option><option>230</option><option>280</option><option>340</option></select> px</label>
             <label class="fx-field">Align <select name="align"><option value="right">Right</option><option value="center">Center</option><option value="left">Left</option></select></label>
           </div>
           <label class="fx-check"><input type="checkbox" name="btnShow" /> Value / Value + change / Change buttons on the table</label>
