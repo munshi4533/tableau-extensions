@@ -9,7 +9,7 @@
   const form = document.getElementById('form');
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NUM = new Set(['lastN', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize', 'nameMax']);
+  const NUM = new Set(['colPx', 'lastN', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize', 'nameMax']);
   const BOOL = new Set(['wrapNames']);
   const SKIP = new Set(['metrics', 'params', 'paramStyle', 'paramLabel', 'paramOrder', 'groupShow', 'valueText', 'metricOrder', 'durationParam']);
   const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
@@ -163,6 +163,7 @@
     $('freezeFields').hidden = cfg.background !== 'transparent';
     $('tipBgField').hidden = cfg.tipStyle !== 'custom';
     $('radiusVal').textContent = (+cfg.radius || 0) + ' px';
+    $('colPxField').hidden = cfg.colWidth !== 'custom'; $('colPxVal').textContent = (+cfg.colPx || 100) + ' px';
   }
   function scheduleSave () { clearTimeout(timer); timer = setTimeout(save, 250); }
   async function save () {

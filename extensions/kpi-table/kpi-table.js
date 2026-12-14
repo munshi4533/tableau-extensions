@@ -28,7 +28,8 @@
     btnDownload: true, // a download button: CSV (opens in Excel) or copy the table
     scale: 'row', // color scale: each row | each metric (all its breakdown rows together)
     align: 'right', // numbers in the cells: right | center | left
-    colWidth: 'fit', // period columns: 'fit' (as wide as the numbers), 'fill' (share the whole width) or a fixed width in px
+    colWidth: 'fit', // period columns: 'fit' (as wide as the numbers), 'fill' (share the whole width) or 'custom' (colPx)
+    colPx: 100, // the period column width for 'custom', px
     wrapNames: false, nameMax: 230, // long metric names on two lines, the column at most this wide
     numFmt: 'tableau', // tableau (the workbook's number format) | compact (12.3K, 4.5M)
     metrics: {}, // per metric id: { name, color, lower, hide, group, fmt }
@@ -416,7 +417,7 @@
     const broken = model.shownDims.length > 0; const bkeys = broken ? sortBkeys(model.bkeys, metrics, order, isPartial) : model.bkeys;
     // the scale of each row (or each metric): complete periods shown
     const range = (m, keys) => { let lo = Infinity; let hi = -Infinity; keys.forEach((bk) => order.forEach((c) => { if (isPartial(c)) return; const x = cell(m, bk, c); if (x) { lo = Math.min(lo, x.v); hi = Math.max(hi, x.v); } })); return [lo, hi]; };
-    const cls = ['kt', cfg.align === 'left' ? 'left' : cfg.align === 'center' ? 'center' : '', cfg.wrapNames ? 'wrapnames' : '', cfg.colWidth === 'fill' ? '' : cfg.colWidth === 'fit' ? 'fit' : 'fixed fit'].join(' ');
+    const cls = ['kt', cfg.align === 'left' ? 'left' : cfg.align === 'center' ? 'center' : '', cfg.wrapNames ? 'wrapnames' : '', cfg.colWidth === 'fill' ? '' : cfg.colWidth === 'custom' || +cfg.colWidth > 0 ? 'fixed fit' : 'fit'].join(' ');
     let h = `<table class="${cls}"><thead><tr><th class="m">${esc(broken ? 'Metric · ' + model.shownDims.map((d) => d.name).join(' · ') : 'Metric')}</th>`;
     order.forEach((c) => { const cur = isPartial(c); h += `<th class="${cur ? 'cur' : ''}">${esc(model.cols[c].label)}${cur ? `<small>${esc(partialTag)}</small>` : ''}</th>`; });
     if (cfg.showTrend) h += '<th class="spark">Trend</th>';
@@ -732,7 +733,7 @@
     r.setProperty('--cell-size', (+cfg.numSize || 12.5) + 'px'); r.setProperty('--name-size', (+cfg.nameSize || 12.5) + 'px'); r.setProperty('--head-size', (+cfg.headSize || 11) + 'px');
     const sz = { compact: [30, 66], comfortable: [40, 78], roomy: [48, 90] }[cfg.cellSize] || [40, 78];
     r.setProperty('--cell-h', sz[0] + 'px'); r.setProperty('--cell-w', sz[1] + 'px'); r.setProperty('--cell-r', (+cfg.radius >= 0 ? +cfg.radius : 9) + 'px');
-    r.setProperty('--col-w', (+cfg.colWidth > 0 ? +cfg.colWidth : 100) + 'px');
+    r.setProperty('--col-w', (+cfg.colWidth > 0 ? +cfg.colWidth : +cfg.colPx || 100) + 'px');
     r.setProperty('--name-max', (+cfg.nameMax || 230) + 'px');
     r.setProperty('--up', cfg.upColor); r.setProperty('--down', cfg.downColor);
     r.setProperty('--tip-bg', cfg.tipStyle === 'custom' ? cfg.tipBg : cfg.tipStyle === 'dark' ? '#101114' : '#ffffff');
