@@ -172,3 +172,5 @@ section[hidden] { display: none; }
 .fx-m.dragging { opacity: .45; }
 .fx-m.drop-a { box-shadow: 0 -2px 0 #3156d3; }
 .fx-m.drop-b { box-shadow: 0 2px 0 #3156d3; }
+.fx-grip { touch-action: none; padding: 4px 6px 4px 2px; }
+.fx-m.dragging { background: #eef2fd; }

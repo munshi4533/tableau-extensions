@@ -64,19 +64,9 @@
     const ro = new ResizeObserver(debounce(() => { if (model && (document.body.clientWidth !== drawn.w || document.body.clientHeight !== drawn.h)) render(); }, 80));
     ro.observe(document.body);
     $('controls').addEventListener('click', onControl);
-    // drag a metric in the Metrics menu to move it
-    let dragId = null;
-    const rowOf = (e) => e.target.closest && e.target.closest('.kt-mt-row');
-    const clearMarks = () => document.querySelectorAll('.kt-mt-row.drop-a, .kt-mt-row.drop-b').forEach((r) => r.classList.remove('drop-a', 'drop-b'));
-    $('controls').addEventListener('dragstart', (e) => { const r = rowOf(e); if (!r) return; dragId = model.metrics[+r.dataset.row].id; r.classList.add('dragging'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); } catch (er) { /* n/a */ } });
-    $('controls').addEventListener('dragover', (e) => { const r = rowOf(e); if (!r || !dragId) return; e.preventDefault(); clearMarks(); const b = r.getBoundingClientRect(); r.classList.add(e.clientY < b.top + b.height / 2 ? 'drop-a' : 'drop-b'); });
-    $('controls').addEventListener('dragend', () => { dragId = null; clearMarks(); document.querySelectorAll('.kt-mt-row.dragging').forEach((r) => r.classList.remove('dragging')); });
-    $('controls').addEventListener('drop', (e) => {
-      const r = rowOf(e); if (!r || !dragId) return; e.preventDefault();
-      const target = model.metrics[+r.dataset.row].id; const after = r.classList.contains('drop-b'); const id = dragId; dragId = null; clearMarks();
-      if (target === id) return;
-      const ids = orderIds().filter((x) => x !== id); ids.splice(ids.indexOf(target) + (after ? 1 : 0), 0, id); setOrder(ids);
-    });
+    // drag a metric by its ⋮⋮ in the Metrics menu (pointer events: Tableau's browser has no reliable native drag and drop)
+    PointerSort.attach($('controls'), { handle: '.kt-mt-grip', row: '.kt-mt-row', idOf: (r) => model.metrics[+r.dataset.row].id,
+      onDrop: (id, target, after) => { const ids = orderIds().filter((x) => x !== id); ids.splice(ids.indexOf(target) + (after ? 1 : 0), 0, id); setOrder(ids); } });
     $('params').addEventListener('click', onParam); $('params').addEventListener('change', onParam);
     $('controls').addEventListener('change', onParam);
     $('controls').addEventListener('click', onParam);
@@ -538,7 +528,7 @@
       if (grp && grp !== g) rows += `<span class="kt-mt-g">${esc(grp)}</span>`;
       g = grp;
       const on = !hid.has(m.id);
-      rows += `<span class="kt-mt-row" draggable="true" data-row="${m.i}"><i class="kt-mt-grip" title="Drag to move">${GRIP}</i><button type="button" class="kt-mt-item${on ? ' on' : ''}" data-mt="${m.i}"><i class="kt-mt-ck">${on ? CK : ''}</i><span class="dot" style="background:${esc(mColor(m))}"></span>${esc(mName(m))}</button><button type="button" class="kt-mt-only" data-mo="${m.i}" title="Show only this metric">only</button><span class="kt-mt-mv"><button type="button" data-mu="${m.i}" data-d="-1" ${pos ? '' : 'disabled'} title="Move up">↑</button><button type="button" data-mu="${m.i}" data-d="1" ${pos < n - 1 ? '' : 'disabled'} title="Move down">↓</button></span></span>`;
+      rows += `<span class="kt-mt-row" data-row="${m.i}"><i class="kt-mt-grip" title="Drag to move">${GRIP}</i><button type="button" class="kt-mt-item${on ? ' on' : ''}" data-mt="${m.i}"><i class="kt-mt-ck">${on ? CK : ''}</i><span class="dot" style="background:${esc(mColor(m))}"></span>${esc(mName(m))}</button><button type="button" class="kt-mt-only" data-mo="${m.i}" title="Show only this metric">only</button><span class="kt-mt-mv"><button type="button" data-mu="${m.i}" data-d="-1" ${pos ? '' : 'disabled'} title="Move up">↑</button><button type="button" data-mu="${m.i}" data-d="1" ${pos < n - 1 ? '' : 'disabled'} title="Move down">↓</button></span></span>`;
     });
     return `<span class="kt-mt"><button type="button" class="kt-mt-btn${hid.size ? ' some' : ''}" id="mtBtn" title="Choose the metrics to show">${MT}<span>Metrics</span><b>${shown}/${n}</b></button>
       <span class="kt-dl-menu kt-mt-menu" id="mtMenu" hidden><span class="kt-mt-h"><span>Show &amp; order metrics</span><span>${custom ? '<button type="button" data-mr="1">Reset order</button> · ' : ''}<button type="button" data-ma="1">Show all</button></span></span>${rows}
@@ -606,7 +596,7 @@
   }
   document.addEventListener('click', (e) => {
     const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.kt-dl')) mn.hidden = true;
-    const mm = $('mtMenu'); if (mm && !mm.hidden && !e.target.closest('.kt-mt')) { mm.hidden = true; pickerOpen = false; }
+    const mm = $('mtMenu'); if (mm && !mm.hidden && !e.target.closest('.kt-mt') && !PointerSort.justDropped()) { mm.hidden = true; pickerOpen = false; }
   });
 
   // ---------------------------------------------------------------- tooltip

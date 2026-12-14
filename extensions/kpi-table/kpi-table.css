@@ -136,3 +136,5 @@ body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; di
 .kt-dl-menu .kt-mt-mv button:hover { background: #e8ebf1; }
 .kt-dl-menu .kt-mt-mv button:disabled { opacity: .3; cursor: default; background: none; }
 .kt-mt-h > span:last-child { display: inline-flex; gap: 4px; align-items: center; }
+.kt-mt-grip { width: 18px; height: 26px; cursor: grab; touch-action: none; }
+.kt-mt-row.dragging { background: #eef2fd; opacity: .7; }

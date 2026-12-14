@@ -49,17 +49,8 @@
       const id = b.closest('[data-id]').dataset.id; const ids = mOrder().map((m) => m.id); const i = ids.indexOf(id); const j = i + +b.dataset.mm;
       if (j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; setMOrder(ids);
     });
-    let mDrag = null;
-    const mRow = (e) => e.target.closest && e.target.closest('#metricList .fx-m');
-    const mClear = () => document.querySelectorAll('#metricList .fx-m').forEach((r) => r.classList.remove('drop-a', 'drop-b', 'dragging'));
-    $('metricList').addEventListener('dragstart', (e) => { const r = mRow(e); if (!r || /INPUT|SELECT/.test(document.activeElement && document.activeElement.tagName) && r.contains(document.activeElement)) { if (r) e.preventDefault(); return; } mDrag = r.dataset.id; r.classList.add('dragging'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', mDrag); } catch (er) { /* n/a */ } });
-    $('metricList').addEventListener('dragover', (e) => { const r = mRow(e); if (!r || !mDrag) return; e.preventDefault(); document.querySelectorAll('#metricList .fx-m').forEach((x) => x.classList.remove('drop-a', 'drop-b')); const bx = r.getBoundingClientRect(); r.classList.add(e.clientY < bx.top + bx.height / 2 ? 'drop-a' : 'drop-b'); });
-    $('metricList').addEventListener('dragend', () => { mDrag = null; mClear(); });
-    $('metricList').addEventListener('drop', (e) => {
-      const r = mRow(e); if (!r || !mDrag) return; e.preventDefault();
-      const after = r.classList.contains('drop-b'); const id = mDrag; const target = r.dataset.id; mDrag = null; mClear(); if (id === target) return;
-      const ids = mOrder().map((m) => m.id).filter((x) => x !== id); ids.splice(ids.indexOf(target) + (after ? 1 : 0), 0, id); setMOrder(ids);
-    });
+    PointerSort.attach($('metricList'), { handle: '.fx-grip', row: '.fx-m', idOf: (r) => r.dataset.id,
+      onDrop: (id, target, after) => { const ids = mOrder().map((m) => m.id).filter((x) => x !== id); ids.splice(ids.indexOf(target) + (after ? 1 : 0), 0, id); setMOrder(ids); } });
     $('paramList').addEventListener('input', (e) => {
       const el = e.target; const name = el.closest('[data-p]') && el.closest('[data-p]').dataset.p; if (!name) return;
       const k = el.dataset.k;
@@ -103,7 +94,7 @@
     const list = mOrder(); const custom = list.some((m, i) => m !== ctx.metrics[i]);
     $('metricList').innerHTML = `<div class="fx-morder"><span>Order: drag ⋮⋮ or use ↑↓.</span>${custom ? '<button type="button" id="mReset">Back to Tableau order</button>' : ''}</div><div class="fx-mlist">` + list.map((m, i) => {
       const c = cfg.metrics[m.id] || {};
-      return `<div class="fx-m" data-id="${esc(m.id)}" draggable="true">
+      return `<div class="fx-m" data-id="${esc(m.id)}">
         <div class="fx-m1"><i class="fx-grip" title="Drag to move">⋮⋮</i><input type="color" data-k="color" value="${esc(c.color || (c.lower ? cfg.lowerColor : m.color))}" title="Row color"><input type="text" data-k="name" value="${esc(c.name || '')}" placeholder="${esc(m.raw)}" title="Name"><span class="fx-mv"><button type="button" data-mm="-1" ${i ? '' : 'disabled'} title="Move up">↑</button><button type="button" data-mm="1" ${i < list.length - 1 ? '' : 'disabled'} title="Move down">↓</button></span></div>
         <div class="fx-m2">
           <label>Group <input type="text" data-k="group" value="${esc(c.group || '')}" placeholder="(none)"></label>
