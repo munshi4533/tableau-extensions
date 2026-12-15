@@ -35,6 +35,10 @@
     lineSmooth: true, markers: true,
     showLegend: true, gridlines: true, showYAxis: true,
     colors: {}, // member -> color
+    // several measures on Value: each one is a series (like a Color member)
+    measureNames: {}, // measure -> the name to show
+    measureRole: {}, // measure -> 'stack' (part of the bars / area, default) | 'line' (drawn on top, not added in)
+    measureOrder: [], // measure names in the order to show them
     labelSize: 11, axisSize: 11, titleSize: 15,
     // text: font, and size / weight / color of each part
     fontFamily: 'system', // system | tableau | arial | helvetica | segoe | georgia
@@ -170,17 +174,35 @@
 
   // ================================================================ model: rows → date (or category) × member × value
   function buildModel ({ rows, columns }, enc) {
-    const dF = enc.date && enc.date[0]; const vF = enc.value && enc.value[0]; const cF = enc.color && enc.color[0];
+    const dF = enc.date && enc.date[0]; const vFs = enc.value || []; const vF = vFs[0]; const cF = enc.color && enc.color[0];
     if (!dF || !vF) return { empty: true, need: [!dF && 'a <b>Date</b>', !vF && 'a <b>Value</b> (e.g. SUM(Total Amount))'].filter(Boolean) };
     if (!rows.length) return { empty: true, noData: true };
     const names = columns.map((c) => c.fieldName);
     const taken = new Set();
     const key = (f) => { if (!f) return null; const k = resolve(f.name, names.filter((n) => !taken.has(n))) || resolve(f.name, names); if (k) taken.add(k); return k; };
-    const dK = key(dF); const vK = key(vF); const cK = key(cF);
+    const multi = vFs.length > 1; // several measures: they are the series (Color is not used)
+    const dK = key(dF); const vK = key(vF); const cK = multi ? null : key(cF);
     const members = new Map(); let sample = null;
     const recs = [];
     let allDates = true;
-    rows.forEach((r) => {
+    const units = {};
+    if (multi) {
+      const meas = []; const used = new Set();
+      vFs.forEach((f, i) => { const k = i === 0 ? vK : key(f); if (!k) return; let nm = cleanName(f.name); let n2 = nm; let c = 2; while (used.has(n2)) n2 = `${nm} (${c++})`; used.add(n2); meas.push({ k, name: n2 }); });
+      meas.forEach((m) => members.set(m.name, { name: m.name, seen: members.size }));
+      const samples = {};
+      rows.forEach((r) => {
+        const t = parseDate(r[dK]); if (t === null) allDates = false;
+        const label = formatted(r[dK]); const rk = String(r[dK] ? r[dK].value : '') + '\u001f';
+        meas.forEach((m) => {
+          const dv = r[m.k]; const v = toNumber(dv); if (v === null) return;
+          if (dv.formattedValue && (!samples[m.name] || Math.abs(v) > Math.abs(samples[m.name].y))) samples[m.name] = { text: dv.formattedValue, y: v };
+          recs.push({ t, label, member: m.name, v, tuple: r.__tupleId, rowKey: rk });
+        });
+      });
+      meas.forEach((m) => { const s0 = samples[m.name]; units[m.name] = detectUnit(s0 && s0.text, s0 && s0.y); });
+      sample = samples[meas[0] && meas[0].name] || null;
+    } else rows.forEach((r) => {
       const v = toNumber(r[vK]); if (v === null) return;
       const dv = r[vK]; if (dv.formattedValue && (!sample || Math.abs(v) > Math.abs(sample.y))) sample = { text: dv.formattedValue, y: v };
       const t = parseDate(r[dK]);
@@ -200,7 +222,8 @@
       else if (ts.every((t) => d(t).getUTCDate() === 1)) native = 'month';
       else if (hasGap(ts, 6.5) && new Set(ts.map((t) => d(t).getUTCDay())).size === 1) native = 'week';
     }
-    return { recs, members: [...members.values()], hasColor: !!cK, isDate: allDates, native, unit: detectUnit(sample && sample.text, sample && sample.y), colorName: cF ? cleanName(cF.name) : '', valueName: cleanName(vF.name) };
+    const mList = [...members.values()];
+    return { recs, members: mList, hasColor: !!cK || multi, multi, colorIgnored: multi && !!cF, units, isDate: allDates, native, unit: detectUnit(sample && sample.text, sample && sample.y), colorName: cF && !multi ? cleanName(cF.name) : '', valueName: multi ? (mList.length > 2 ? `${mList[0].name} + ${mList.length - 1} more` : mList.map((m) => m.name).join(' · ')) : cleanName(vF.name) };
   }
   function hasGap (ts, days) { for (let i = 1; i < ts.length; i++) if ((ts[i] - ts[i - 1]) / 864e5 < days) return false; return ts.length > 1; }
   // grains a viewer can pick: never finer than the data
@@ -257,26 +280,35 @@
     }
     // show values as
     const mems = model.members.map((m) => m.name);
-    const grand = list.reduce((a, p) => a + [...p.by.values()].reduce((x, c) => x + c.v, 0), 0);
+    const grand = list.reduce((a, p) => a + [...p.by.entries()].reduce((x, [m, c]) => x + (isLine(m) ? 0 : c.v), 0), 0);
     const run = new Map(); const prev = new Map();
     list.forEach((p) => {
       p.raw = new Map(mems.map((m) => [m, p.by.has(m) ? p.by.get(m).v : 0]));
-      p.total = [...p.raw.values()].reduce((a, b) => a + b, 0);
+      p.total = [...p.raw.entries()].reduce((a, [m, b]) => a + (isLine(m) ? 0 : b), 0);
       p.y = new Map();
       mems.forEach((m) => {
         const v = p.raw.get(m);
         let y = v;
-        if (cfg.showAs === 'pctPeriod') y = p.total ? v / p.total : 0;
+        if (cfg.showAs === 'pctPeriod') y = isLine(m) ? null : p.total ? v / p.total : 0;
         else if (cfg.showAs === 'pctTotal') y = grand ? v / grand : 0;
         else if (cfg.showAs === 'running') { y = (run.get(m) || 0) + v; run.set(m, y); } else if (cfg.showAs === 'diff') { y = prev.has(m) ? v - prev.get(m) : null; prev.set(m, v); }
         p.y.set(m, y);
       });
-      p.yTotal = mems.reduce((a, m) => a + (p.y.get(m) || 0), 0);
+      p.yTotal = mems.reduce((a, m) => a + (isLine(m) ? 0 : (p.y.get(m) || 0)), 0);
     });
     return list;
   }
   const isPctValue = () => cfg.showAs === 'pctPeriod' || cfg.showAs === 'pctTotal';
-  const memColor = (name, i) => (cfg.colors[name] || PALETTE[i % PALETTE.length]);
+  // several measures: the name shown, the role (stack / line) and the unit of each
+  const disp = (m) => (model && model.multi && cfg.measureNames && cfg.measureNames[m]) || m;
+  const isLine = (m) => !!(model && model.multi && cfg.measureRole && cfg.measureRole[m] === 'line' && model.members.some((x) => !(cfg.measureRole[x.name] === 'line')));
+  const unitOf = (m) => (model && model.units && model.units[m]) || model.unit;
+  function orderMeasures () {
+    const want = Array.isArray(cfg.measureOrder) ? cfg.measureOrder : [];
+    const pos = (m) => { const i = want.indexOf(m.name); return i < 0 ? 1e6 + m.seen : i; };
+    model.members.sort((a, b) => pos(a) - pos(b));
+  }
+  const memColor = (name, i) => { if (cfg.colors[name]) return cfg.colors[name]; if (model && model.multi) { const m = model.members.find((x) => x.name === name); if (m) i = m.seen; } return PALETTE[i % PALETTE.length]; }; // several measures: a measure keeps its color when moved
 
   // ================================================================ render
   let drawn = { w: 0, h: 0 }; let P = null; let drawCount = 0;
@@ -295,6 +327,7 @@
       chrome(false);
       return showEmpty(model.noData ? '<b>No data</b> for the current filters.' : `Drag ${model.need.join(' and ')} onto the Marks card.<br><span style="color:var(--ink-3)">Optional: a dimension on <b>Color</b> to split the bars (like Tableau).</span>`);
     }
+    if (model.multi) orderMeasures();
     P = periods();
     chrome(true);
     const W = box.clientWidth; const H = box.clientHeight;
@@ -327,7 +360,7 @@
     $('header').hidden = !$('title').textContent && !html;
     const lg = $('legend');
     lg.hidden = !(cfg.showLegend && model.hasColor);
-    if (!lg.hidden) lg.innerHTML = model.members.map((m, i) => `<span><i style="background:${memColor(m.name, i)}"></i>${esc(m.name)}</span>`).join('');
+    if (!lg.hidden) lg.innerHTML = model.members.map((m, i) => `<span><i${isLine(m.name) ? ' class="ln"' : ''} style="background:${memColor(m.name, i)}"></i>${esc(disp(m.name))}</span>`).join('') + (model.colorIgnored ? '<span class="tc-lg-note">Color is not used with several measures</span>' : '');
   }
   function onControl (e) {
     if (e.target.closest('[data-range-btn]')) { e.stopPropagation(); toggleRange(e.target.closest('[data-range-btn]')); return; }
@@ -451,8 +484,11 @@
     return out;
   }
   function draw (box, W, H) {
-    const type = vType(); const pct = vMode() === 'pct' && model.hasColor && model.members.length > 1; const labs = vLabels();
-    const mems = model.members.map((m) => m.name);
+    const type = vType(); const labs = vLabels();
+    // several measures: 'line' ones are drawn on top, not stacked (and left out of 100%)
+    const mems = model.members.map((m) => m.name).filter((m) => !isLine(m));
+    const pct = vMode() === 'pct' && model.hasColor && mems.length > 1;
+    const lineMems = pct ? [] : model.members.map((m) => m.name).filter(isLine);
     const n = P.length; const lab = +cfg.labelSize || 11; const ax = +cfg.axisSize || 11; const tot = +cfg.totalSize || 11;
     const lw = cfg.labelWeight || '600'; const totW = cfg.totalWeight || '700'; const axW = cfg.axisWeight || '400';
     const inkFor = (color) => (cfg.labelColorMode === 'custom' ? (cfg.labelColor || '#ffffff') : inkOn(color));
@@ -464,6 +500,7 @@
     P.forEach((p) => {
       if (stacked) { let pos = 0; let neg = 0; mems.forEach((m) => { const v = yOf(p, m) || 0; if (v >= 0) pos += v; else neg += v; }); hi = Math.max(hi, pos); lo = Math.min(lo, neg); } else mems.forEach((m) => { const v = yOf(p, m); if (v !== null) { hi = Math.max(hi, v); lo = Math.min(lo, v); } });
     });
+    P.forEach((p) => lineMems.forEach((m) => { const v = p.y.get(m); if (v !== null && v !== undefined) { hi = Math.max(hi, v); lo = Math.min(lo, v); } }));
     if (pct) { lo = 0; hi = 1; }
     const showTot = !pct && stacked && cfg.showTotal && type !== 'line' && model.hasColor && mems.length > 1;
     const ticks = pct ? (H < 200 ? [0, 0.5, 1] : H < 320 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1]) : niceTicks(lo, hi * (showTot ? 1.08 : 1.04), Math.max(2, Math.min(6, Math.floor(H / 60))));
@@ -545,6 +582,23 @@
       f.lines.forEach((t, k) => el('text', { x, y: yMid + (k - (f.lines.length - 1) / 2) * (f.fs + 2) + f.fs / 3, 'text-anchor': 'middle', 'font-size': f.fs, 'font-weight': weight || lw, fill: color, class: cls }, svg, t));
     }
     const single = !model.hasColor || mems.length === 1;
+    // measures drawn as a line on top (several measures, role 'line'); own hover targets on bars
+    function drawLines (hover) {
+      lineMems.forEach((m) => {
+        const j = model.members.findIndex((x) => x.name === m); const color = memColor(m, j);
+        const list = P.map((p, i) => { const v = p.y.get(m); return v === null || v === undefined ? null : { i, x: cx(i), y1: y(v), v }; });
+        const ok = list.filter(Boolean); if (!ok.length) return;
+        const d = cfg.lineSmooth ? smooth(ok.map((q) => [q.x, q.y1])) : 'M' + ok.map((q) => `${q.x},${q.y1}`).join(' L');
+        el('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linejoin': 'round', opacity: 0.85 }, svg);
+        el('path', { d, fill: 'none', stroke: color, 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', class: 'tc-oline' }, svg);
+        ok.forEach((q) => {
+          const p = P[q.i];
+          const dot = el('circle', { cx: q.x, cy: q.y1, r: n <= 60 ? 3.4 : 2, fill: color, stroke: '#fff', 'stroke-width': 1.5, class: 'tc-odot' }, svg);
+          if (hover) { pick(dot, p, [m]); dot.addEventListener('mousemove', (e) => showTip(e, p, m)); dot.addEventListener('mouseleave', hideTooltip); }
+          if (labs !== 'none' && n <= 40 && !showTot) { const t = isPctValue() ? fmtPct(q.v, 1) : fmtShort(q.v, unitOf(m)); const w = tw(t, lab - 1, lw); if (w <= step * 1.6 && free(q.x, q.y1 - 8, w + 4, lab + 1)) el('text', { x: q.x, y: q.y1 - 8, 'text-anchor': 'middle', 'font-size': lab - 1, 'font-weight': lw, fill: color, class: 'tc-lab tc-olab' }, svg, t); }
+        });
+      });
+    }
 
     if (type === 'bar') {
       const bw = Math.max(1, step * Math.min(0.95, Math.max(0.2, (+cfg.barWidth || 72) / 100)));
@@ -577,6 +631,7 @@
         if (showTot && pos > 0) pendingTop.push({ variants: [[isPctValue() ? fmtPct(p.yTotal, 1) : fmtShort(p.yTotal, model.unit)], [isPctValue() ? fmtPct(p.yTotal, 0) : compactNum(p.yTotal)]], w: step - 1, h: tot + 6, x: cx(i), y: (fs) => y(pos) - 5 - fs / 3 });
       });
       flushLabels();
+      drawLines(true);
     } else {
       // line / area: one path per member
       const pts = mems.map((m, j) => {
@@ -605,11 +660,12 @@
       });
       flushLabels();
       if (type === 'area' && showTot) P.forEach((p, i) => { const tot = mems.reduce((a, m) => a + Math.max(0, yOf(p, m) || 0), 0); const t = fmtShort(p.yTotal, model.unit); if (n <= 40 && tw(t, +cfg.totalSize || 11, totW) <= step + 4) el('text', { x: cx(i), y: y(tot) - 5, 'text-anchor': 'middle', 'font-size': +cfg.totalSize || 11, 'font-weight': totW, fill: cfg.totalColor || '#0b0b0b', class: 'tc-total' }, svg, t); });
+      drawLines(false);
       // one hover / click target per period
       const guide = el('line', { y1: T, y2: T + ih, class: 'tc-guide', display: 'none' }, svg);
       P.forEach((p, i) => {
         const hit = el('rect', { x: L + step * i, y: T, width: step, height: ih, fill: 'transparent', class: 'tc-hit' }, svg);
-        pick(hit, p, mems);
+        pick(hit, p, mems.concat(lineMems));
         hit.addEventListener('mousemove', (e) => { guide.setAttribute('x1', cx(i)); guide.setAttribute('x2', cx(i)); guide.removeAttribute('display'); showTip(e, p); });
         hit.addEventListener('mouseleave', () => { guide.setAttribute('display', 'none'); hideTooltip(); });
       });
@@ -634,16 +690,17 @@
   function inkOn (hex) { const c = String(hex).replace('#', ''); if (c.length < 6) return '#0b0b0b'; const r = parseInt(c.slice(0, 2), 16); const g = parseInt(c.slice(2, 4), 16); const b = parseInt(c.slice(4, 6), 16); return (0.299 * r + 0.587 * g + 0.114 * b) < 150 ? '#ffffff' : '#0b0b0b'; }
 
   function showTip (e, p, focus) {
-    const mems = model.members.map((m) => m.name);
+    const all = model.members.map((m) => m.name); const mems = all.filter((m) => !isLine(m)); const lines = all.filter(isLine);
     const showAsName = { value: '', pctPeriod: '% of period', pctTotal: '% of total', running: 'Running total', diff: 'Change vs previous' }[cfg.showAs];
     let html = `<div class="tc-tt-head">${esc(p.label)}</div>`;
     html += mems.filter((m) => p.raw.get(m) !== 0 || p.by.has(m)).map((m, j) => {
       const i = model.members.findIndex((x) => x.name === m);
       const v = p.raw.get(m); const sh = p.total ? v / p.total : null;
-      const extra = showAsName ? ` · ${showAsName} ${isPctValue() ? fmtPct(p.y.get(m), 1) : fmtShort(p.y.get(m), model.unit)}` : '';
-      return `<div class="tc-tt-row${m === focus ? ' hl' : ''}"><span>${model.hasColor ? `<i style="background:${memColor(m, i)}"></i>${esc(m)}` : esc(model.valueName)}</span><b>${esc(fmtFull(v, model.unit))}${model.hasColor && mems.length > 1 ? ' · ' + fmtPct(sh, 2) : ''}${esc(extra)}</b></div>`;
+      const extra = showAsName ? ` · ${showAsName} ${isPctValue() ? fmtPct(p.y.get(m), 1) : fmtShort(p.y.get(m), unitOf(m))}` : '';
+      return `<div class="tc-tt-row${m === focus ? ' hl' : ''}"><span>${model.hasColor ? `<i style="background:${memColor(m, i)}"></i>${esc(disp(m))}` : esc(model.valueName)}</span><b>${esc(fmtFull(v, unitOf(m)))}${model.hasColor && mems.length > 1 ? ' · ' + fmtPct(sh, 2) : ''}${esc(extra)}</b></div>`;
     }).join('');
     if (model.hasColor && mems.length > 1) html += `<div class="tc-tt-row tot"><span>Total</span><b>${esc(fmtFull(p.total, model.unit))}</b></div>`;
+    html += lines.filter((m) => p.by.has(m)).map((m) => { const i = model.members.findIndex((x) => x.name === m); return `<div class="tc-tt-row${m === focus ? ' hl' : ''}"><span><i class="ln" style="background:${memColor(m, i)}"></i>${esc(disp(m))}</span><b>${esc(fmtFull(p.raw.get(m), unitOf(m)))}</b></div>`; }).join('');
     const tt = $('tooltip'); tt.innerHTML = html; tt.hidden = false;
     const b = tt.getBoundingClientRect();
     let x = e.clientX + 14; let yy = e.clientY + 14;
@@ -746,11 +803,11 @@
     let saved = {};
     try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
     if (saved.corners && saved.cornerRadius === undefined) { saved.cornerRadius = { square: 0, slight: 3, rounded: 8, pill: 99 }[saved.corners] ?? 6; if (saved.corners === 'square') saved.roundWhere = 'none'; }
-    cfg = { ...DEFAULTS, ...saved }; cfg.colors = cfg.colors || {}; cfg.grains = Array.isArray(cfg.grains) ? cfg.grains : GRAINS.slice();
+    cfg = { ...DEFAULTS, ...saved }; cfg.colors = cfg.colors || {}; ['measureNames', 'measureRole'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; }); cfg.grains = Array.isArray(cfg.grains) ? cfg.grains : GRAINS.slice();
   }
   async function openFormatDialog () {
     const url = new URL('format.html' + window.location.search, window.location.href).href;
-    const c2 = model && model.members ? { members: model.members.map((m, i) => ({ name: m.name, color: memColor(m.name, i) })), isDate: model.isDate, native: model.native, hasColor: model.hasColor } : { members: [] };
+    const c2 = model && model.members ? { members: model.members.map((m, i) => ({ name: m.name, color: memColor(m.name, i) })), isDate: model.isDate, native: model.native, hasColor: model.hasColor, multi: !!model.multi, colorIgnored: !!model.colorIgnored } : { members: [] };
     try { await tableau.extensions.ui.displayDialogAsync(url, JSON.stringify({ ctx: c2, defaults: DEFAULTS }), { width: 540, height: 720 }); } catch (e) { if (!(tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser)) console.error(e); }
     settingsChanged();
   }

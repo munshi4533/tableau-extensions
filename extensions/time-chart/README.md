@@ -23,6 +23,7 @@ A measure over time as **bars, lines or area**, split by an optional **Color** d
 - Same loading as the other extensions: "Loading…" first, "Updating…" while filters apply, "No data for the current filters".
 
 ## Version history
+- **1.4.0**: Several measures on Value (up to 10): each measure is a series, stacked, 100% or as lines, like a Color member. Format → Measures: name, color, order, and Stack or Line (drawn on top, not added into the total, e.g. a total or target). With several measures the Color dimension is not used. One measure works exactly as before.
 - **1.3.3**: Fixed: the right-click menu (Format Extension…) closed straight away.
 - **1.3.2**: No blue focus border on Tableau Server after clicking the chart or its buttons (the focus goes back to the dashboard).
 - **1.3.1**: The **start view** is what you leave it at: while editing the dashboard (Desktop or web edit), the buttons you press (date range, Day / Week…, Bar / Line / Area, Stacked / 100%, labels) are saved, so the published dashboard opens that way instead of All dates. New start ranges in Format: Last 7 / 30 / 90 days and From – to (fixed dates). Labels: every segment gets a label whenever any form fits (as it is, shorter, value only, upright), one size and form for the whole chart.

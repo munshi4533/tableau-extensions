@@ -1,7 +1,7 @@
 {
   "name": "Time Chart",
   "manifestName": "TimeChart",
-  "version": "1.3.3",
+  "version": "1.4.0",
   "description": "A measure over time as bars, lines or area, split by an optional Color dimension like Tableau. Viewer buttons: Day / Week / Month / Quarter / Year, Bar / Line / Area, Stacked / 100%, labels. Show values as actual, % of period, % of total, running total or difference — no table calculation needed.",
   "entry": "index.html",
   "icon": "icon.png",
@@ -17,8 +17,8 @@
     {
       "id": "value", "name": "Value",
       "dataType": "numeric", "roles": ["continuous-measure"],
-      "maxCount": 1, "icon": "metric",
-      "tooltip": "The measure, e.g. SUM(Total Amount). Use sums and counts: they add up when you switch from day to month."
+      "maxCount": 10, "icon": "metric",
+      "tooltip": "The measure, e.g. SUM(Total Amount). Several measures: each one is a series, stacked or as a line (Format → Measures). Use sums and counts: they add up when you switch from day to month."
     },
     {
       "id": "color", "name": "Color",

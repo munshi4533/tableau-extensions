@@ -33,5 +33,19 @@
     MONTHS.forEach((m, i) => [['Salary transfer', A[i]], ['Other incoming', B[i]]].forEach(([g, v]) => { const x = v * 1e6; data.push([M.dv(m, m, m), M.dv(g, g, g), M.dv(x, x, v.toLocaleString('en-US', { minimumFractionDigits: 1 }) + 'M')]); }));
     return { columns, types: ['string', 'string', 'float'], data, encodings: [{ id: 'date', field: M.field(columns[0]) }, { id: 'color', field: M.field(columns[1]) }, { id: 'value', field: M.field(columns[2]) }] };
   });
+  // several measures on Value (each a series): Principal + Profit + Fee paid, and the Total as a line
+  MockTableau.scenario('measures', (M) => {
+    const rnd = rng(5);
+    const columns = ['DAY(Paid Date)', 'Product', 'SUM(Principal Paid (SAR))', 'SUM(Profit Paid (SAR))', 'SUM(Managment Fee (SAR))', 'SUM(Total Paid (SAR))'];
+    const data = [];
+    for (let t = Date.UTC(2026, 5, 1); t <= Date.UTC(2026, 11, 14); t += 864e5) {
+      const d = new Date(t); const g = 1 + ((t - Date.UTC(2026, 5, 1)) / 864e5) * 0.004;
+      const pr = 700e3 * g * (0.7 + rnd() * 0.6); const pf = pr * (0.17 + rnd() * 0.04); const fe = pr * (0.025 + rnd() * 0.01); const tot = pr + pf + fe;
+      const f = (v) => M.dv(v, v, (v / 1e6).toFixed(1) + 'M');
+      data.push([M.dv(M.iso(d), d, M.fmtDay(d)), M.dv('Personal', 'Personal', 'Personal'), f(pr), f(pf), f(fe), f(tot)]);
+    }
+    return { columns, types: ['date', 'string', 'float', 'float', 'float', 'float'], data,
+      encodings: [{ id: 'date', field: M.field(columns[0]) }, { id: 'color', field: M.field(columns[1]) }, ...columns.slice(2).map((c) => ({ id: 'value', field: M.field(c) }))] };
+  });
   MockTableau.scenario('empty', () => ({ columns: [], data: [], encodings: [] }));
 })();

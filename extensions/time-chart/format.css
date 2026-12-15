@@ -138,3 +138,12 @@ section[hidden] { display: none; }
 #presetMsg.ok { color: #006300; } #presetMsg.err { color: #b02a2a; }
 #grainList { margin: 0 0 6px 22px; }
 #grainList.off { opacity: .45; pointer-events: none; }
+
+/* several measures */
+.fx-mlist { display: grid; gap: 6px; margin-top: 8px; }
+.fx-m { display: grid; grid-template-columns: 34px 1fr 90px auto; gap: 8px; align-items: center; }
+.fx-m input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--field); border-radius: 5px; background: none; cursor: pointer; }
+.fx-m input[type=text], .fx-m select { font: inherit; padding: 5px 8px; border: 1px solid var(--field); border-radius: 7px; min-width: 0; }
+.fx-mv { display: inline-flex; gap: 3px; }
+.fx-mv button { border: 1px solid var(--field); background: #fff; border-radius: 6px; width: 24px; height: 24px; cursor: pointer; color: var(--ink-2); }
+.fx-mv button:disabled { opacity: .35; cursor: default; }
