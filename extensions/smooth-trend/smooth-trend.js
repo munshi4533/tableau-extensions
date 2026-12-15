@@ -752,7 +752,9 @@
     if (cfg.btnStack && !model.single && visibleSeries().length > 1) html += seg('stack', vStack(), [['normal', 'Normal'], ['stacked', 'Stacked'], ['pct', '100%']]);
     if (cfg.btnGrain && model.xType === 'time' && !model.yearCompare && !model.fromLabels) {
       const from = Math.max(0, GRAIN_ORDER.indexOf(model.rawGrain));
-      const gs = GRAIN_ORDER.filter((g, i) => i >= from && g !== 'year' && !(model.distinct && i > from));
+      // Year: when the data covers 2 or more years (one year would be a single point)
+      const yrs = new Set((model.rawTotals ? model.rawTotals.map((o) => o.k) : model.keys).map((k) => new Date(k).getUTCFullYear())).size;
+      const gs = GRAIN_ORDER.filter((g, i) => i >= from && (g !== 'year' || yrs >= 2 || model.grain === 'year') && !(model.distinct && i > from));
       if (gs.length > 1) html += seg('grain', model.grain, gs.map((g) => [g, GRAIN_LABEL[g]]));
     }
     if (cfg.btnRange && model.keys.length > 1) {

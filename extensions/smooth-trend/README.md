@@ -55,6 +55,7 @@ Smooth line trend with a KPI header, growth/degrowth coloring and smart tooltips
 Click a point to select it in Tableau (drives dashboard actions). Ctrl/Cmd-click adds to the selection.
 
 ## Version history
+- **2.0.5**: A Year button next to Day / Week / Month / Quarter when the data covers two years or more.
 - **2.0.4**: Show or hide the headline number at the top right, and its change (Format → Header).
 - **2.0.3**: Drop-down lists (parameters and other choices) open right under their box in Tableau Desktop too: our own list instead of the browser's, with a search box for long lists.
 - **2.0.2**: Custom dates: a calendar button next to Last 6 / 12 / All with quick ranges (this month, last month, last 3 / 6 months, YTD, last year) or From – To; saved with the workbook when picked while editing (Format → Chart → Show the last → Custom dates). Your own text colors: title, subtitle, headline number, date axis, value axis, value labels, legend (Format → Tooltip & text).
