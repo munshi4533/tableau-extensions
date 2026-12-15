@@ -11,6 +11,9 @@ html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background:
 .bl-header { display: flex; align-items: center; gap: 10px; }
 .bl-header[hidden] { display: none; }
 .bl-header.center { justify-content: center; }
+.bl-subtitle { font-size: var(--subtitle-size, 11px); color: var(--subtitle-color, #6b6a66); line-height: 1.4; white-space: pre-line; margin-top: -2px; }
+.bl-subtitle[hidden] { display: none; }
+.bl-subtitle.center { text-align: center; }
 .bl-title { font-size: var(--title-size); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bl-header:not(.center) .bl-title { flex: 1; }
 .bl-switch { display: inline-flex; margin-left: auto; padding: 2px; border-radius: 8px; background: #ecebe6; flex: none; }

@@ -13,6 +13,8 @@
   const NULL_NAMES = ['', 'null', '%null%', 'not available', 'n/a', 'na', 'unknown', '(blank)', 'none'];
   const DEFAULTS = {
     title: '', // '' = the dimension name
+    subtitle: '', // a line of text under the title (about the data); {Parameter Name} shows its value
+    subtitleSize: 11, subtitleColor: '#6b6a66',
     showTitle: true,
     titleAlign: 'center', // left | center
     kpi: '', // default KPI (measure field or 'c:<id>'); '' = first
@@ -139,9 +141,17 @@
   }
   async function watchParameters () {
     try {
-      const list = await worksheet.getParametersAsync();
-      list.forEach((p) => p.addEventListener(tableau.TableauEventType.ParameterChanged, () => { refresh(); setTimeout(refresh, 800); }));
+      const list = await worksheet.getParametersAsync(); params = list;
+      list.forEach((p) => p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { try { params = await worksheet.getParametersAsync(); } catch (e) { /* keep */ } refresh(); setTimeout(refresh, 800); }));
     } catch (e) { /* parameters not available */ }
+  }
+  // the subtitle: the text as typed, a {Parameter Name} replaced by its value
+  let params = [];
+  function subtitleText () {
+    return String(cfg.subtitle || '').replace(/\{([^{}]+)\}/g, (all, n) => {
+      const p = params.find((x) => x.name.toLowerCase() === n.trim().toLowerCase()); const c = p && p.currentValue;
+      return c ? String(c.formattedValue ?? c.value) : all;
+    }).trim();
   }
   function rebuild () { if (lastData) { try { model = buildModel(lastData, lastEnc); } catch (e) { model = { error: e.message }; } } }
   async function getRows () {
@@ -347,11 +357,11 @@
     hideTooltip(); applyStyle();
     const box = $('rows'); box.innerHTML = '';
     if (!model) return;
-    if (model.error) { $('header').hidden = true; return showEmpty('<b>Something went wrong.</b><br>' + esc(model.error)); }
-    if (model.noData) { $('header').hidden = true; $('legend').hidden = true; return showEmpty('<b>No data</b> for the current filters.'); }
-    if (model.empty) { $('header').hidden = true; return showEmpty(`Drag ${[model.needCat && 'a <b>Category</b> (dimension)', model.needMeasures && 'one or more <b>Measures</b>'].filter(Boolean).join(' and ')} onto the Marks card.`); }
+    if (model.error) { $('header').hidden = true; $('subtitle').hidden = true; return showEmpty('<b>Something went wrong.</b><br>' + esc(model.error)); }
+    if (model.noData) { $('header').hidden = true; $('subtitle').hidden = true; $('legend').hidden = true; return showEmpty('<b>No data</b> for the current filters.'); }
+    if (model.empty) { $('header').hidden = true; $('subtitle').hidden = true; return showEmpty(`Drag ${[model.needCat && 'a <b>Category</b> (dimension)', model.needMeasures && 'one or more <b>Measures</b>'].filter(Boolean).join(' and ')} onto the Marks card.`); }
     const k = currentKpi();
-    if (!k) { $('header').hidden = true; return showEmpty('<b>No data</b> for the current filters.'); }
+    if (!k) { $('header').hidden = true; $('subtitle').hidden = true; return showEmpty('<b>No data</b> for the current filters.'); }
     if (k.kind === 'calc' && formulaProblem(k.c.formula)) return showEmpty('<b>' + esc(kpiName(k)) + '</b>: ' + esc(formulaProblem(k.c.formula)));
     $('empty').hidden = true;
     syncExpanded();
@@ -490,6 +500,8 @@
       sw.onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; viewerKpi = b.dataset.k; render(); };
     }
     $('title').textContent = cfg.showTitle ? (cfg.title || model.catName) : '';
+    const st = $('subtitle'); const sub = subtitleText();
+    st.textContent = sub; st.hidden = !sub;
     // drill-down: Expand all / Collapse all
     const tb = $('treeBtns'); const showTree = model.levels > 1 && cfg.expandButtons;
     tb.hidden = !showTree;
@@ -499,6 +511,7 @@
       tb.onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { e.stopPropagation(); expandAll(b.dataset.t === '1'); } };
     }
     $('header').classList.toggle('center', cfg.titleAlign === 'center' && !showSw && !showTree);
+    $('subtitle').classList.toggle('center', $('header').classList.contains('center') || (cfg.titleAlign === 'center' && !cfg.showTitle)); // lined up with the title
     $('header').hidden = !showSw && !cfg.showTitle && !showTree;
   }
   function renderLegend () {
@@ -714,7 +727,7 @@
     const bg = cfg.background === 'white' ? '#ffffff' : cfg.background === 'custom' ? (cfg.bgColor || '#ffffff') : 'transparent';
     const r = document.documentElement.style;
     r.setProperty('--surface', bg);
-    r.setProperty('--label-size', (+cfg.labelSize || 11) + 'px'); r.setProperty('--value-size', (+cfg.valueSize || 11) + 'px'); r.setProperty('--title-size', (+cfg.titleSize || 14) + 'px');
+    r.setProperty('--label-size', (+cfg.labelSize || 11) + 'px'); r.setProperty('--value-size', (+cfg.valueSize || 11) + 'px'); r.setProperty('--title-size', (+cfg.titleSize || 14) + 'px'); r.setProperty('--subtitle-size', (+cfg.subtitleSize || 11) + 'px'); r.setProperty('--subtitle-color', cfg.subtitleColor || '#6b6a66');
     r.setProperty('--label-color', cfg.labelColor || '#0b0b0b'); r.setProperty('--value-color', cfg.valueColor || '#0b0b0b'); r.setProperty('--value-weight', cfg.valueWeight || '400');
   }
   function hideTooltip () { const t = $('tooltip'); if (t) t.hidden = true; }

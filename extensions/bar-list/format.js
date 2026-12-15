@@ -13,7 +13,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const opts = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
   // ---- presets: the look only (never KPIs, formulas, Top N, sort or title text)
-  const STYLE_KEYS = ['thickness', 'barSize', 'corners', 'track', 'colorMode', 'barColor', 'barColor2', 'gradientSpan',
+  const STYLE_KEYS = ['subtitleSize', 'subtitleColor', 'thickness', 'barSize', 'corners', 'track', 'colorMode', 'barColor', 'barColor2', 'gradientSpan',
     'labelContent', 'labelPos', 'labelAlign', 'longNames', 'labelSize', 'valueSize', 'valueWeight', 'labelColor', 'valueColor',
     'titleSize', 'titleAlign', 'showTitle', 'nullLast', 'background', 'bgColor', 'subShade'];
   // Team presets: built into the extension, the same for everyone (send a style code to add one)
@@ -82,7 +82,7 @@
     });
   }
 
-  const NUM = new Set(['topN', 'expandLevel', 'childTopN', 'labelSize', 'valueSize', 'titleSize', 'barSize']);
+  const NUM = new Set(['subtitleSize', 'topN', 'expandLevel', 'childTopN', 'labelSize', 'valueSize', 'titleSize', 'barSize']);
 
   const verMeta = document.querySelector('meta[name="ext-version"]');
   if (verMeta) { const h = document.querySelector('.fx-top p'); if (h) h.textContent += ` · v${verMeta.content}`; }

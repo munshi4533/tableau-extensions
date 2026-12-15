@@ -136,3 +136,4 @@ section[hidden] { display: none; }
 .preset-row input[type=text] { flex: 1; font: inherit; padding: 6px 8px; border: 1px solid var(--field); border-radius: 6px; }
 #presetCode { width: 100%; font: 11px ui-monospace, Menlo, Consolas, monospace; padding: 6px 8px; border: 1px solid var(--field); border-radius: 6px; margin-top: 6px; resize: vertical; }
 #presetMsg.ok { color: #006300; } #presetMsg.err { color: #b02a2a; }
+.fx-field textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; padding: 6px 9px; border: 1px solid var(--field); border-radius: 8px; resize: vertical; }
