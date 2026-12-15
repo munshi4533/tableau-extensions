@@ -65,3 +65,4 @@ select option:disabled { color: #b5b4ae; }
 .fx-tabs button { font: inherit; font-size: 12px; border: 1px solid #d9dce2; background: white; color: #52514e; padding: 5px 11px; border-radius: 999px; cursor: pointer; }
 .fx-tabs button.on { background: #2a78d6; border-color: #2a78d6; color: white; font-weight: 600; }
 .fx-tab[hidden] { display: none; }
+.fx-check.fx-sub { margin-left: 22px; }

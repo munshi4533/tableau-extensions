@@ -4,14 +4,14 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="2.0.3" />
+  <meta name="ext-version" content="2.0.4" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Smooth Trend (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=2.0.3" />
+  <link rel="stylesheet" href="./format.css?v=2.0.4" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="../../shared/bar-style.js?v=2.0.3"></script>
-  <script src="../../shared/param-bar.js?v=2.0.3"></script>
-  <script src="./format.js?v=2.0.3" defer></script>
+  <script src="../../shared/bar-style.js?v=2.0.4"></script>
+  <script src="../../shared/param-bar.js?v=2.0.4"></script>
+  <script src="./format.js?v=2.0.4" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -30,6 +30,8 @@
         <h2>Header</h2>
         <label class="fx-check"><input type="checkbox" name="showHeader" /> Show header</label>
         <div class="fx-dep" data-dep="showHeader">
+          <label class="fx-check"><input type="checkbox" name="showKpi" /> Headline number at the top right</label>
+          <label class="fx-check fx-sub"><input type="checkbox" name="showKpiDelta" /> with its change (▲ % vs the period before)</label>
           <label class="fx-field">Title
             <input type="text" name="title" placeholder="Automatic (measure name + Trend)" />
           </label>

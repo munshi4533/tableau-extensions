@@ -55,6 +55,7 @@ Smooth line trend with a KPI header, growth/degrowth coloring and smart tooltips
 Click a point to select it in Tableau (drives dashboard actions). Ctrl/Cmd-click adds to the selection.
 
 ## Version history
+- **2.0.4**: Show or hide the headline number at the top right, and its change (Format → Header).
 - **2.0.3**: Drop-down lists (parameters and other choices) open right under their box in Tableau Desktop too: our own list instead of the browser's, with a search box for long lists.
 - **2.0.2**: Custom dates: a calendar button next to Last 6 / 12 / All with quick ranges (this month, last month, last 3 / 6 months, YTD, last year) or From – To; saved with the workbook when picked while editing (Format → Chart → Show the last → Custom dates). Your own text colors: title, subtitle, headline number, date axis, value axis, value labels, legend (Format → Tooltip & text).
 - **2.0.1**: The measure's name follows a parameter that switches it (e.g. P-Measure → "Total Disbursed Amount (SAR) Trend"; Format → Header → *Measure name from a parameter*, automatic for a parameter named like Measure / Metric / KPI; {Parameter} in the title). Period labels from your own date field (June-2026, Jan-26, W45-2026, Q1 2026, 13 Dec 2026) are read as dates: date axis, MTD / QTD / YTD, the current month marked "so far". Format dialog in tabs: Header, Chart, Dates, Growth, Reference lines, Parameters, Tooltip & text.

@@ -182,3 +182,4 @@ body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; di
 .st-chart .st-yaxis .tick text { fill: var(--y-color, var(--ink-3)); }
 .st-chart .st-annot, .st-chart .st-vlabel, .st-chart .st-endlabel { fill: var(--label-color, var(--ink-2)); }
 .st-legend { color: var(--legend-color, var(--ink-2)); }
+.st-kpi[hidden], .st-kpi-delta[hidden] { display: none; }

@@ -15,6 +15,7 @@
     nameParam: 'auto', // the measure's name from a parameter: auto (a parameter named like "measure" / "metric" / "kpi") | a parameter name | '' (the field name)
     icon: 'auto',
     showHeader: true,
+    showKpi: true, showKpiDelta: true, // the headline number at the top right, and its change pill under it
     subtitle: 'range', // range | asof | none
     kpiValue: 'auto', // auto | latest | previous | mtd | qtd | ytd | total | average | shelf
     kpiCompare: 'previous', // previous | yoy | first | peak | none
@@ -864,6 +865,7 @@
     const header = $('header');
     header.hidden = !cfg.showHeader || tiny;
     if (header.hidden) return;
+    $('kpiBox').hidden = cfg.showKpi === false; $('kpiDelta').hidden = cfg.showKpiDelta === false;
 
     const t = model.totals;
     const last = t[t.length - 1];
