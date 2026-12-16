@@ -12,5 +12,6 @@ A crosstab with a trend, made premium — like Tableau's text table of dates × 
 Whatever is picked on the table while editing the workbook is where everyone starts; a viewer's choice lasts until they reload.
 
 ## Version history
+- **1.0.2**: Order of each Rows field (Format → Rows): as in Tableau, your own order (drag or ↑↓), largest / smallest first, or A–Z.
 - **1.0.1**: 📅 your own dates (this / last week, MTD, last month, last 3 months, YTD, or From – To), saved with the workbook when picked while editing. Show or hide the parameters (Format → Parameters).
 - **1.0.0**: First version.

@@ -30,7 +30,9 @@
     partial: 'auto', // auto (the period that holds today) | yes (always the last) | no
     subtotals: true, grandTotal: true, // add up groups / everything (measures that add up only)
     totalCol: true, avgCol: false, showTrend: true,
-    sort: 'data', // data | largest | smallest | az
+    sort: 'data', // data (each Rows field as set below) | largest | smallest | az — for every level
+    rowSort: {}, // per Rows field: 'data' (as in Tableau) | 'custom' (rowOrder) | 'largest' | 'smallest' | 'az'
+    rowOrder: {}, // per Rows field: its values in your order
     // buttons on the table
     btnMeasure: true, btnShow: true, btnColor: true, btnGrain: true, btnRange: true, btnSort: true, btnSearch: true, btnDownload: true, btnCollapse: true,
     measures: {}, // per measure name: { name, fmt, lower, color, additive }
@@ -382,13 +384,20 @@
     }
     let tree = depth ? group(leafList, 0) : leafList.map((lf) => ({ ...lf, name: mName(m), level: 0, leaf: true }));
     // sort
-    const sortBy = vSort(); const refCol = nc - 1 - (partial && nc > 1 ? 1 : 0);
-    const sorter = (a, b) => {
-      if (sortBy === 'az') return natural(a.name, b.name);
-      if (sortBy === 'largest' || sortBy === 'smallest') { const d = (b.v[refCol] ?? -Infinity) - (a.v[refCol] ?? -Infinity); return sortBy === 'largest' ? d : -d; }
-      return a.seen - b.seen;
+    const refCol = nc - 1 - (partial && nc > 1 ? 1 : 0);
+    // the order of each level: the button on the table (largest / A–Z …) for all, or each Rows field as set in Format
+    const levelSort = (level) => { const s = vSort(); if (s !== 'data') return s; const d = model.dims[level]; return (d && cfg.rowSort && cfg.rowSort[d.name]) || 'data'; };
+    const makeSorter = (level) => {
+      const how = levelSort(level); const d = model.dims[level];
+      const own = how === 'custom' && d && cfg.rowOrder && Array.isArray(cfg.rowOrder[d.name]) ? cfg.rowOrder[d.name] : null;
+      return (a, b) => {
+        if (own) { const ia = own.indexOf(a.name); const ib = own.indexOf(b.name); if (ia !== ib) return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib); return a.seen - b.seen; }
+        if (how === 'az') return natural(a.name, b.name);
+        if (how === 'largest' || how === 'smallest') { const dd = (b.v[refCol] ?? -Infinity) - (a.v[refCol] ?? -Infinity); return how === 'largest' ? dd : -dd; }
+        return a.seen - b.seen;
+      };
     };
-    const sortTree = (nodes) => { nodes.sort(sorter); nodes.forEach((x) => { if (x.kids) sortTree(x.kids); }); };
+    const sortTree = (nodes) => { if (!nodes.length) return; nodes.sort(makeSorter(nodes[0].level)); nodes.forEach((x) => { if (x.kids) sortTree(x.kids); }); };
     sortTree(tree);
     const grand = { name: 'Grand Total', v: sumArr(leafList.map((x) => x.v)), keys: keysArr(leafList) };
     return { m, g, pers, partial, nc, tree, grand, leafCount: leafList.length, recCount: recs.length, refCol, mixed };
@@ -555,7 +564,7 @@
       if (model.isDate) items.push(['custom', cb ? `📅 ${fmtD(cb.from)} – ${fmtD(cb.to)}` : '📅']);
       if (items.length > 1) html += seg('range', r === 'custom' ? 'custom' : r > 0 && r < total ? r : 0, items);
     }
-    if (cfg.btnSort && model.dims.length) html += `<select class="tt-sel" data-ctl="sort" title="Sort the rows">${[['data', 'Rows: as in Tableau'], ['largest', 'Rows: largest first'], ['smallest', 'Rows: smallest first'], ['az', 'Rows: A–Z']].map(([v, t]) => `<option value="${v}" ${vSort() === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    if (cfg.btnSort && model.dims.length) html += `<select class="tt-sel" data-ctl="sort" title="Sort the rows">${[['data', 'Rows: as set'], ['largest', 'Rows: largest first'], ['smallest', 'Rows: smallest first'], ['az', 'Rows: A–Z']].map(([v, t]) => `<option value="${v}" ${vSort() === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
     if (cfg.btnSearch && model.dims.length) html += `<input class="tt-search" data-ctl="q" type="search" placeholder="Search rows…" value="${esc(view.q || '')}">`;
     if (cfg.btnCollapse && model.dims.length > 1) html += `<span class="tt-seg"><button type="button" data-all="open" title="Open every group">+ All</button><button type="button" data-all="close" title="Close every group">− All</button></span>`;
     if (cfg.btnDownload) html += `<span class="tt-dl"><button type="button" class="tt-dl-btn" id="dlBtn" title="Download">${DL}</button><span class="tt-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="copy">Copy the table <small>paste into Excel</small></button></span></span>`;
@@ -809,7 +818,7 @@
     let saved = {};
     try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
     cfg = { ...DEFAULTS, ...saved };
-    ['measures', 'paramStyle', 'paramLabel'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; });
+    ['measures', 'paramStyle', 'paramLabel', 'rowSort', 'rowOrder'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; });
   }
   async function openFormatDialog () {
     const url = new URL('format.html' + window.location.search, window.location.href).href;
@@ -817,6 +826,7 @@
     const c2 = {
       measures: model && model.meas ? model.meas.map((m) => ({ id: m.id, pct: !!m.unit.pct, distinct: !!m.distinct, color: PALETTE[m.i % PALETTE.length] })) : [],
       native: model && model.native, isDate: !!(model && model.isDate), dims: model && model.dims ? model.dims.map((d) => d.name) : [],
+      dimValues: model && model.dims ? model.dims.map((d, j) => { const s = []; const seen = new Set(); model.recs.forEach((r) => { const v = r.path[j]; if (!seen.has(v)) { seen.add(v); s.push(v); } }); return s; }) : [],
       paramList: pbar ? pbar.list() : []
     };
     try { await tableau.extensions.ui.displayDialogAsync(url, JSON.stringify({ ctx: c2, defaults: DEFAULTS }), { width: 580, height: 740 }); } catch (e) { if (!(tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser)) console.error(e); }

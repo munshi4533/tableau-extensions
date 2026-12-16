@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.1" />
+  <meta name="ext-version" content="1.0.2" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Trend Table</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.1" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.1"></script>
-  <script src="../../shared/param-bar.js?v=1.0.1"></script>
-  <script src="./format.js?v=1.0.1" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.0.2" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.2"></script>
+  <script src="../../shared/param-bar.js?v=1.0.2"></script>
+  <script src="../../shared/pointer-sort.js?v=1.0.2"></script>
+  <script src="./format.js?v=1.0.2" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -18,6 +19,7 @@
       <nav class="fx-tabs" id="tabs">
         <button type="button" data-tab="table" class="on">Table</button>
         <button type="button" data-tab="measures">Measures</button>
+        <button type="button" data-tab="rows">Rows</button>
         <button type="button" data-tab="buttons">Buttons</button>
         <button type="button" data-tab="params">Parameters</button>
         <button type="button" data-tab="look">Look</button>
@@ -57,7 +59,7 @@
           <div class="fx-grid">
             <label class="fx-field">Show <select name="showAs"><option value="value">Value</option><option value="both">Value + change</option><option value="change">Change</option></select></label>
             <label class="fx-field">Color <select name="color"><option value="heat">Heat map (each row on its own)</option><option value="updown">Up / down vs the period before</option><option value="off">Off</option></select></label>
-            <label class="fx-field">Rows <select name="sort"><option value="data">As in Tableau</option><option value="largest">Largest first (latest complete period)</option><option value="smallest">Smallest first</option><option value="az">A–Z</option></select></label>
+            <label class="fx-field">Rows <select name="sort"><option value="data">Each field as set in Rows</option><option value="largest">Largest first (latest complete period)</option><option value="smallest">Smallest first</option><option value="az">A–Z</option></select></label>
             <label class="fx-field">Numbers <select name="numFmt"><option value="auto">Full (1,220,497)</option><option value="compact">Compact (1.2M)</option><option value="tableau">As in Tableau</option><option value="dec1">1 decimal</option><option value="dec2">2 decimals</option></select></label>
           </div>
         </section>
@@ -71,6 +73,13 @@
         </section>
       </div>
 
+      <div class="fx-tab" data-pane="rows" hidden>
+        <section>
+          <h2>Order of each Rows field</h2>
+          <p class="fx-hint">For each field on <b>Rows</b> (e.g. Transaction Type, then Sub Type): as in Tableau, your own order (drag ⋮⋮ or ↑↓), largest / smallest first, or A–Z. The inner field is ordered inside each group. The "Rows" button on the table can still switch everything to largest / A–Z for a viewer.</p>
+          <div id="rowList"></div>
+        </section>
+      </div>
       <div class="fx-tab" data-pane="buttons" hidden>
         <section>
           <h2>Buttons on the table</h2>
