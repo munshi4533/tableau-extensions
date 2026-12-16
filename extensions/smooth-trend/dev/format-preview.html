@@ -4,14 +4,14 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="2.0.5" />
+  <meta name="ext-version" content="2.1.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Smooth Trend (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=2.0.5" />
+  <link rel="stylesheet" href="./format.css?v=2.1.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="../../shared/bar-style.js?v=2.0.5"></script>
-  <script src="../../shared/param-bar.js?v=2.0.5"></script>
-  <script src="./format.js?v=2.0.5" defer></script>
+  <script src="../../shared/bar-style.js?v=2.1.0"></script>
+  <script src="../../shared/param-bar.js?v=2.1.0"></script>
+  <script src="./format.js?v=2.1.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -20,7 +20,7 @@
         <h1>Format Smooth Trend</h1>
         <p>Changes preview live on the sheet.</p>
       </div>
-      <nav class="fx-tabs" id="tabs"><button type="button" data-tab="header" class="on">Header</button><button type="button" data-tab="chart">Chart</button><button type="button" data-tab="dates">Dates</button><button type="button" data-tab="growth">Growth</button><button type="button" data-tab="refs">Reference lines</button><button type="button" data-tab="params">Parameters</button><button type="button" data-tab="tooltip">Tooltip & text</button></nav>
+      <nav class="fx-tabs" id="tabs"><button type="button" data-tab="header" class="on">Header</button><button type="button" data-tab="chart">Chart</button><button type="button" data-tab="dates">Dates</button><button type="button" data-tab="growth">Growth</button><button type="button" data-tab="refs">Reference lines</button><button type="button" data-tab="meas">Measures & filters</button><button type="button" data-tab="params">Parameters</button><button type="button" data-tab="tooltip">Tooltip & text</button></nav>
     </header>
 
     <main class="fx-body">
@@ -184,8 +184,7 @@
           </label>
           <label class="fx-color" id="bgColorField">Color <input type="color" name="bgColor" /></label>
         </div>
-          <label class="fx-check"><input type="checkbox" name="animate" /> Draw-in animation</label>
-        </div>
+        <label class="fx-check"><input type="checkbox" name="animate" /> Draw-in animation</label>
         <div class="fx-grid">
           <label class="fx-field">Value axis
             <select name="yAxis">
@@ -268,6 +267,19 @@
         <div id="refs"></div>
         <button type="button" id="addRef" class="fx-btn ghost">+ Add reference line</button>
       </section>
+      </div>
+      <div class="fx-tab" data-pane="meas" hidden>
+        <section>
+          <h2>Measures</h2>
+          <p class="fx-hint">Put several measures on <b>Value</b> (e.g. Transaction Amount, Transactions, Customers): buttons on the chart switch between them. <b>Adds up</b>: untick for a distinct count or a % — it is never rolled up to week / month (Tableau's own numbers are shown).</p>
+          <label class="fx-check"><input type="checkbox" name="btnMeasure" /> Measure buttons on the chart</label>
+          <div id="measList"></div>
+        </section>
+        <section>
+          <h2>Filters on the chart</h2>
+          <p class="fx-hint">Drag dimensions onto <b>Detail</b> (e.g. Transaction Type, Channel), then tick them here: each becomes a drop-down above the chart. A distinct count needs one value picked in each (it can't be added up across them).</p>
+          <div id="filterList"></div>
+        </section>
       </div>
       <div class="fx-tab" data-pane="params" hidden>
       <!-- Parameters on the chart -->

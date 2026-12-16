@@ -239,3 +239,18 @@ MockTableau.scenario('pmeasure', (M) => {
     encodings: [{ id: 'date', field: M.field('Formatted Date') }, { id: 'value', field: M.field('AGG(Measure 1)') }]
   };
 });
+
+// several measures (Amount, Transactions, CNTD Customers) and dimensions on Detail to filter the chart
+MockTableau.scenario('multi', (M) => {
+  let seed = 9; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const cols = ['DAY(effective_dt)', 'Transaction Type', 'Channel', 'SUM(Transaction Amount)', 'SUM(Transactions)', 'CNTD(Customers)'];
+  const data = []; const end = Date.UTC(2026, 11, 15);
+  for (let t = end - 200 * 864e5; t <= end; t += 864e5) {
+    const d = new Date(t);
+    [['Mada', 1], ['Visa', 0.4], ['Transfers', 0.7]].forEach(([ty, f]) => [['App', 0.8], ['Web', 0.2]].forEach(([ch, g]) => {
+      const n = Math.round(9000 * f * g * (0.8 + rnd() * 0.4) * (1 + (t - end) / 864e5 / 600)); const a = n * 310 * (0.9 + rnd() * 0.2); const c = Math.round(n * 0.6);
+      data.push([M.dv(M.iso(d), d, M.fmtDay(d)), M.dv(ty, ty, ty), M.dv(ch, ch, ch), M.dv(a, a, 'SAR ' + Math.round(a).toLocaleString('en-US')), M.dv(n, n, n.toLocaleString('en-US')), M.dv(c, c, c.toLocaleString('en-US'))]);
+    }));
+  }
+  return { columns: cols, types: ['date', 'string', 'string', 'float', 'float', 'float'], data, encodings: [{ id: 'date', field: M.field(cols[0]) }, { id: 'value', field: M.field(cols[3]) }, { id: 'value', field: M.field(cols[4]) }, { id: 'value', field: M.field(cols[5]) }] };
+});

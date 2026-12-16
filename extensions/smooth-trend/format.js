@@ -40,6 +40,21 @@
     drawSeries();
     refreshUi();
 
+    cfg.measures = cfg.measures && typeof cfg.measures === 'object' && !Array.isArray(cfg.measures) ? JSON.parse(JSON.stringify(cfg.measures)) : {};
+    cfg.filterFields = Array.isArray(cfg.filterFields) ? cfg.filterFields.slice() : [];
+    drawMeas(); drawFilterFields();
+    $('measList').addEventListener('input', (e) => {
+      const el = e.target; const n = el.dataset.m; if (n === undefined) return; e.stopPropagation();
+      const m = cfg.measures[n] = { ...(cfg.measures[n] || {}) }; const dm = ((ctx.valueMeasures || []).find((x) => x.name === n) || {}).distinct;
+      if (el.dataset.k === 'name') { if (el.value.trim()) m.name = el.value.trim(); else delete m.name; } else if (el.checked === !dm) delete m.additive; else m.additive = el.checked;
+      if (!Object.keys(m).length) delete cfg.measures[n];
+      scheduleSave();
+    }, true);
+    $('filterList').addEventListener('change', (e) => {
+      const el = e.target; const n = el.dataset.ff; if (n === undefined) return; e.stopPropagation();
+      cfg.filterFields = (ctx.dimCols || []).filter((c) => (c === n ? el.checked : cfg.filterFields.includes(c)));
+      scheduleSave();
+    }, true);
     form.addEventListener('input', () => { read(); refreshUi(); scheduleSave(); });
     form.addEventListener('submit', (e) => e.preventDefault());
     $('tabs').addEventListener('click', (e) => {
@@ -143,6 +158,18 @@
         <p class="fx-hint">Use {value} in the label to place the number, e.g. "Target {value}".</p>
       </div>`;
     }).join('');
+  }
+
+  // ------------------------------------------------------------ measures + filters on the chart
+  function drawMeas () {
+    const ms = ctx.valueMeasures || [];
+    if (ms.length < 1) { $('measList').innerHTML = '<p class="fx-hint">Put measures on <b>Value</b> first.</p>'; return; }
+    $('measList').innerHTML = '<div class="fx-mlist">' + ms.map((m) => { const c = cfg.measures[m.name] || {}; const on = c.additive !== undefined ? c.additive !== false : !m.distinct;
+      return `<div class="fx-mrow"><input type="text" data-m="${esc(m.name)}" data-k="name" value="${esc(c.name || '')}" placeholder="${esc(m.name)}"><label class="fx-check"><input type="checkbox" data-m="${esc(m.name)}" data-k="additive" ${on ? 'checked' : ''}> Adds up${m.distinct ? ' <small>(distinct count)</small>' : ''}</label></div>`; }).join('') + '</div>';
+  }
+  function drawFilterFields () {
+    const cols = ctx.dimCols || [];
+    $('filterList').innerHTML = cols.length ? cols.map((c) => `<label class="fx-check"><input type="checkbox" data-ff="${esc(c)}" ${cfg.filterFields.includes(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('') : '<p class="fx-hint">No dimensions on Detail yet.</p>';
   }
 
   // ------------------------------------------------------------ form <-> cfg

@@ -66,3 +66,8 @@ select option:disabled { color: #b5b4ae; }
 .fx-tabs button.on { background: #2a78d6; border-color: #2a78d6; color: white; font-weight: 600; }
 .fx-tab[hidden] { display: none; }
 .fx-check.fx-sub { margin-left: 22px; }
+.fx-mlist { display: grid; gap: 6px; margin-top: 6px; }
+.fx-mrow { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.fx-mrow input[type=text] { font: inherit; padding: 5px 8px; border: 1px solid var(--field, #d6d5cf); border-radius: 7px; }
+.fx-mrow .fx-check { margin: 0; white-space: nowrap; }
+.fx-mrow small { color: #8c9099; }

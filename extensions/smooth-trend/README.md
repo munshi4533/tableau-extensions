@@ -55,6 +55,7 @@ Smooth line trend with a KPI header, growth/degrowth coloring and smart tooltips
 Click a point to select it in Tableau (drives dashboard actions). Ctrl/Cmd-click adds to the selection.
 
 ## Version history
+- **2.1.0**: Several measures on Value with buttons to switch (each: name, adds up — a distinct count like Customers is never rolled up to week / month). Filters on the chart: dimensions on Detail become drop-downs (Format → Measures & filters). Click a point to filter the dashboard and click it again or anywhere off the chart to clear; the picked point stays marked and the chart keeps all its periods (one dashboard-wide filter action, this sheet included).
 - **2.0.5**: A Year button next to Day / Week / Month / Quarter when the data covers two years or more.
 - **2.0.4**: Show or hide the headline number at the top right, and its change (Format → Header).
 - **2.0.3**: Drop-down lists (parameters and other choices) open right under their box in Tableau Desktop too: our own list instead of the browser's, with a search box for long lists.

@@ -1,35 +1,57 @@
 {
   "name": "Smooth Trend",
   "manifestName": "SmoothTrend",
-  "version": "2.0.5",
+  "version": "2.1.0",
   "description": "Trend with a KPI header (latest, MTD, QTD, YTD or your own calculation): smooth line or rounded bars, with a dimension on Series as lines, side-by-side or stacked bars, stacked areas or 100% shares. Day / Week / Month / Quarter and Last 6 / 12 / All buttons, Tableau parameters as buttons, the current period marked \"so far\", growth coloring, reference lines, a light tooltip with each group's share, download.",
   "entry": "index.html",
   "icon": "icon.png",
   "formatDialog": true,
-  "previewPages": ["index.html", "format.html"],
+  "previewPages": [
+    "index.html",
+    "format.html"
+  ],
   "encodings": [
     {
-      "id": "date", "name": "Date",
-      "roles": ["continuous-dimension", "discrete-dimension"],
-      "maxCount": 1, "icon": "letter-x",
+      "id": "date",
+      "name": "Date",
+      "roles": [
+        "continuous-dimension",
+        "discrete-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "letter-x",
       "tooltip": "A date or period. Continuous MONTH(Date) works best; discrete periods like Q1 2025 also work. MTD/QTD/YTD need a real date."
     },
     {
-      "id": "value", "name": "Value",
-      "dataType": "numeric", "roles": ["continuous-measure"],
-      "maxCount": 1, "icon": "letter-y",
-      "tooltip": "The measure to trend, e.g. SUM(Sales)."
+      "id": "value",
+      "name": "Value",
+      "dataType": "numeric",
+      "roles": [
+        "continuous-measure"
+      ],
+      "maxCount": 10,
+      "icon": "letter-y",
+      "tooltip": "The measure, e.g. SUM(Transaction Amount). Several measures: buttons on the chart switch between them (Format → Measures & filters; a distinct count is never rolled up to week / month)."
     },
     {
-      "id": "series", "name": "Series",
-      "roles": ["discrete-dimension"],
-      "maxCount": 1, "icon": "color",
+      "id": "series",
+      "name": "Series",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "color",
       "tooltip": "Optional. A dimension that splits the trend into several lines (up to 8; the rest are grouped as Other), like the Color shelf. Style each line in Format → Lines by group."
     },
     {
-      "id": "kpi", "name": "KPI",
-      "dataType": "numeric", "roles": ["continuous-measure"],
-      "maxCount": 2, "icon": "metric",
+      "id": "kpi",
+      "name": "KPI",
+      "dataType": "numeric",
+      "roles": [
+        "continuous-measure"
+      ],
+      "maxCount": 2,
+      "icon": "metric",
       "tooltip": "Optional. Your own calculation for the header number (e.g. MTD Sales). Add a second measure to compare against it (e.g. Last Month Sales). Its value at the latest date is used."
     }
   ]

@@ -55,6 +55,9 @@
     stackMode: 'normal', // normal | stacked | pct (100%), with a dimension on Series
     barWidth: 70, roundWhere: 'top', cornerRadius: 4, // bars (shared/bar-style.js)
     btnType: true, btnStack: true, btnGrain: true, btnRange: true, btnDownload: true, // buttons on the chart
+    btnMeasure: true, measure: '', // several measures on Value: buttons switch between them; the one to start with
+    measures: {}, // per measure name: { name, additive } (additive false = a distinct count: never rolled up to week / month)
+    filterFields: [], filters: {}, // dimensions on Detail used as drop-downs on the chart; the values left out of each
     lastN: 0, // the last N periods shown (0 = all, 'custom' = rangeFrom – rangeTo)
     rangeFrom: '', rangeTo: '', // custom dates, yyyy-mm-dd
     textColors: false, titleColor: '#0b0b0b', subColor: '#898781', kpiColor: '#0b0b0b', xAxisColor: '#898781', yAxisColor: '#898781', labelColor: '#52514e', legendColor: '#52514e', // your own text colors
@@ -91,6 +94,29 @@
   let pressing = false; let pressKey = null; let redrawAfterPress = false; let pickedAt = 0; let hoverHit = null; let selectAt = null;
   let lastHoverTuple = 0;
   let selectedTuple = 0;
+  // click a point: filter the dashboard; click it again or anywhere off the chart: clear (one dashboard-wide action works,
+  // this sheet included — the chart keeps all its periods while its own click filters it)
+  let selKeys = null; let selPeriods = new Set(); let sentKeys = new Set(); let liveData = null; let selPending = null; let paintSelNow = () => {};
+  function rowKeyOf (r) {
+    if (!r || !lastData) return null;
+    return lastData.columns.filter((c) => !/^(float|int|integer|real|number)$/i.test(String(c.dataType || ''))).map((c) => { const dv = r[c.fieldName]; return dv ? String(dv.value) : ''; }).join('\u001f');
+  }
+  const rowKeyIn = (r, cols) => cols.filter((c) => !/^(float|int|integer|real|number)$/i.test(String(c.dataType || ''))).map((c) => { const dv = r[c.fieldName]; return dv ? String(dv.value) : ''; }).join('\u001f');
+  function isSelfFilter (data) {
+    if (!selKeys || !lastData || !data.rows.length || data.rows.length >= lastData.rows.length) return false;
+    return data.rows.every((r) => { const k = rowKeyIn(r, data.columns); return selKeys.has(k) || sentKeys.has(k); });
+  }
+  function sendSelection (ev) {
+    selfSelectAt = Date.now();
+    const anchor = { tooltipAnchorPoint: { x: ev ? ev.pageX : 0, y: ev ? ev.pageY : 0 } };
+    if (!selKeys) { worksheet.selectTuplesAsync([], tableau.SelectOptions.Simple, anchor).catch(() => {}); return; }
+    const src = liveData || lastData;
+    const byKey = new Map(); src.rows.forEach((r) => { const k = rowKeyIn(r, src.columns); (byKey.get(k) || byKey.set(k, []).get(k)).push(r.__tupleId); });
+    if (liveData && ![...selKeys].every((k) => byKey.has(k))) { selPending = ev || {}; worksheet.selectTuplesAsync([], tableau.SelectOptions.Simple, anchor).catch(() => {}); setTimeout(refresh, 3000); return; }
+    sentKeys = liveData ? new Set([...sentKeys, ...selKeys]) : new Set(selKeys);
+    worksheet.selectTuplesAsync([].concat(...[...selKeys].map((k) => byKey.get(k) || [])), tableau.SelectOptions.Simple, anchor).catch(() => {});
+  }
+  function clearSelection (ev) { selKeys = null; selPeriods = new Set(); sendSelection(ev); paintSelNow(); }
 
   const $ = (id) => document.getElementById(id);
 
@@ -111,7 +137,8 @@
     pbar = ParamBar.create({ worksheet, host: () => $('params'), cfg: () => cfg, onChange: () => { if (model && !model.empty && !model.error) renderHeader(window.innerHeight < 130); }, onBusy: (on) => { setUpdating(on); if (on) setTimeout(() => { if (!loading) setUpdating(false); }, 5000); } });
     pbar.read(true).then(() => { pbar.draw(); if (model && !model.empty && !model.error) renderHeader(window.innerHeight < 130); });
     $('toolbar').addEventListener('click', onToolbar);
-    document.addEventListener('click', (e) => { const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.st-dl')) mn.hidden = true; if (!e.target.closest('.st-cal, [data-ctl=range]')) closeCalendar(); });
+    $('filters').addEventListener('click', onFilterClick);
+    document.addEventListener('click', (e) => { if (selKeys && Date.now() - pickedAt > 400 && !e.target.closest('.st-overlay, #toolbar, #params, #filters, .st-pop, .st-cal, .ext-menu, .st-legend')) clearSelection(e); if ($('fPop') && !e.target.closest('.st-pop, .st-fbtn')) closeFilterPop(); const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.st-dl')) mn.hidden = true; if (!e.target.closest('.st-cal, [data-ctl=range]')) closeCalendar(); });
 
     worksheet.addEventListener(tableau.TableauEventType.SummaryDataChanged, refresh);
     try { worksheet.addEventListener(tableau.TableauEventType.FilterChanged, refresh); } catch (e) { /* not in this host */ }
@@ -190,7 +217,11 @@
         }
         emptyTries = 0;
         const sig = signature(data, enc);
-        if (sig !== lastSig || !model || model.error) { lastSig = sig; lastData = data; lastEnc = enc; model = buildModel(data, enc); changed = true; }
+        if (sig !== lastSig || !model || model.error) {
+          lastSig = sig;
+          if (isSelfFilter(data)) liveData = data; // our own click filtered this sheet: keep every period on the chart
+          else { liveData = null; lastData = data; lastEnc = enc; model = makeModel(data, enc); changed = true; if (selKeys && !data.rows.some((r) => selKeys.has(rowKeyIn(r, data.columns)))) { selKeys = null; selPeriods = new Set(); } }
+        }
         break;
       } catch (e) {
         console.error(e);
@@ -203,6 +234,7 @@
     document.body.classList.remove('is-first-load');
     if (!waiting) setUpdating(false);
     if (changed) render();
+    if (selPending && !liveData) { const ev = selPending; selPending = null; sendSelection(ev); }
     if (loadAgain) load();
   }
   // quick fingerprint of the data (fields + every value) to skip redraws when nothing changed
@@ -238,7 +270,7 @@
 
   function rebuild () {
     if (!lastData || !lastEnc) return;
-    try { model = buildModel(lastData, lastEnc); } catch (e) { console.error(e); model = { error: e.message || String(e) }; }
+    try { model = makeModel(lastData, lastEnc); } catch (e) { console.error(e); model = { error: e.message || String(e) }; }
   }
 
   // ---------------------------------------------------------------- data access
@@ -276,6 +308,29 @@
     return map;
   }
 
+  // ---------------------------------------------------------------- several measures, filters on the chart
+  let EXCLUDE_COLS = []; let MEAS = []; let FILTERS = []; // [{ name, k, values }]
+  const measName = (f) => cleanName(f && f.name ? f.name : 'Value');
+  const measureAdds = (f) => { const o = (cfg.measures || {})[measName(f)]; return o && o.additive !== undefined ? o.additive !== false : !/^(CNTD|COUNTD)\(/i.test(String(f && f.name || '')); };
+  const measureLabel = (f) => ((cfg.measures || {})[measName(f)] || {}).name || measName(f);
+  const activeIndex = () => { const want = view.measure || cfg.measure; const i = MEAS.findIndex((m) => m.name === want); return i < 0 ? 0 : i; };
+  const excludedVals = () => { const f = view.filters !== undefined ? view.filters : cfg.filters; return f && typeof f === 'object' ? f : {}; };
+  // the measure picked (one of the measures on Value) and the rows the drop-downs leave in
+  function makeModel (data, enc) {
+    const vals = enc.value || [];
+    const names = data.columns.map((c) => c.fieldName);
+    MEAS = vals.map((f) => ({ name: measName(f), field: f, k: resolveColumn(f, names) }));
+    const act = vals.length ? [vals[activeIndex()]] : [];
+    // filter fields: dimensions on Detail (any column picked in Format)
+    const ff = Array.isArray(cfg.filterFields) ? cfg.filterFields : [];
+    FILTERS = ff.map((n) => { const k = names.find((c) => c === n) || names.find((c) => cleanName(c) === cleanName(n)); if (!k) return null; const set = new Set(); data.rows.forEach((r) => set.add(formatted(r[k]) || 'Null')); return { name: cleanName(n), k, values: [...set].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true })) }; }).filter(Boolean);
+    EXCLUDE_COLS = MEAS.map((m) => m.k).concat(FILTERS.map((x) => x.k));
+    const ex = excludedVals();
+    const rows = FILTERS.length ? data.rows.filter((r) => FILTERS.every((x) => !(ex[x.name] || []).includes(formatted(r[x.k]) || 'Null'))) : data.rows;
+    const m = buildModel({ rows, columns: data.columns }, { ...enc, value: act });
+    return m;
+  }
+
   // ---------------------------------------------------------------- model
   function buildModel ({ rows, columns }, enc) {
     const dateF = enc.date && enc.date[0];
@@ -292,11 +347,11 @@
     const serK = serF ? key(serF) : null;
     // Extra tooltip fields = whatever sits on Tableau's built-in Tooltip (or Detail) tile,
     // i.e. every summary-data column not used by our own shelves.
-    const used = new Set([dateK, valK, serK, ...kpiF.map(key)].filter(Boolean));
+    const used = new Set([dateK, valK, serK, ...kpiF.map(key), ...EXCLUDE_COLS].filter(Boolean));
     const ttNamed = ttF.map((f) => ({ name: f.name, k: key(f) })).filter((t) => t.k);
     const ttK = ttNamed.length ? ttNamed : colNames.filter((c) => !used.has(c)).map((c) => ({ name: c, k: c }));
     const kpiK = kpiF.map((f) => ({ name: cleanName(f.name), k: key(f) })).filter((t) => t.k);
-    let kpiRows = null; // rows of the KPI shelf at the latest date (one per group when Series is used)
+    let kpiRows = null; let mixedDistinct = false; // rows of the KPI shelf at the latest date (one per group when Series is used)
     const measMaps = new Map(); // extra numeric fields (Detail / Tooltip) per period, for reference lines
 
     // Decide the x type from the data
@@ -313,7 +368,7 @@
     const want = view.grain || cfg.dateLevel;
     let level = xType === 'time' && want && want !== 'auto' ? want : null;
     // a unique count (COUNTD) can't be added up into weeks / months: keep the sheet's own level
-    const distinct = /^(CNTD|COUNTD)\(/i.test(String(valF.name || ''));
+    const distinct = !measureAdds(valF);
     const ORDER = ['day', 'week', 'month', 'quarter', 'year'];
     let distinctHeld = false;
     if (level && distinct && ORDER.indexOf(level) > ORDER.indexOf(rawGrain)) { level = null; distinctHeld = true; }
@@ -357,6 +412,7 @@
       const pts = seriesMap.get(sName);
       if (pts.has(k)) { // same period twice (rolled-up dates, or a dimension on Detail) -> combine
         const p = pts.get(k);
+        if (distinct) mixedDistinct = true;
         p.y += y;
         p.n++;
         p.yLabel = null;
@@ -442,6 +498,7 @@
     }).filter(Boolean);
 
     if (!totals.length) return { empty: true, noData: true };
+    if (mixedDistinct && (cfg.filterFields || []).length) return { empty: true, mixedDistinct: true, valueName: measureLabel(valF) };
 
     let kpiShelf = null;
     if (kpiRows) {
@@ -477,7 +534,7 @@
       allNegative: series.every((s0) => s0.points.every((p) => p.y <= 0)) && series.some((s0) => s0.points.some((p) => p.y < 0)),
       kpiShelf,
       measures: [...measMaps.entries()].map(([key, v]) => ({ key, name: v.name, byKey: v.byKey, unit: detectUnit(v.sample, v.sampleY) })),
-      valueName: cleanName(valF.name || 'Value'),
+      valueName: measureLabel(valF),
       seriesName: serF ? cleanName(serF.name) : null,
       yearCompare,
       latestYear,
@@ -669,6 +726,7 @@
     if (model.error) { $('header').hidden = true; $('legend').hidden = true; showEmpty('<b>Something went wrong.</b><br>' + escapeHtml(model.error)); return; }
     if (model.empty) {
       $('header').hidden = true; $('legend').hidden = true;
+      if (model.mixedDistinct) { $('empty').hidden = true; renderToolbar(false); renderFilters(); chartEl.innerHTML = `<div class="st-inline-msg"><div><b>${escapeHtml(model.valueName)}</b> is a distinct count: it can't be added up over ${escapeHtml(FILTERS.map((x) => x.name).join(', '))}.<br>Pick one value in ${FILTERS.length > 1 ? 'each filter' : 'the filter'} above, or switch measure.</div></div>`; return; }
       if (model.noData) showEmpty('<b>No data to plot.</b><br>Check filters or null values.');
       else {
         const need = [model.needDate && '<b>Date</b> (a date or period field)', model.needValue && '<b>Value</b> (a measure)'].filter(Boolean).join(' and ');
@@ -681,6 +739,7 @@
     const tiny = window.innerHeight < 130;
     renderHeader(tiny); // the header always uses all the data (MTD / YTD need it)
     renderToolbar(tiny);
+    renderFilters();
     renderLegend(tiny);
     // the chart: the last N periods
     const full = model;
@@ -707,6 +766,7 @@
     if (!authoring()) return;
     const next = { ...cfg };
     if (view.type) next.chartType = view.type;
+    if (view.measure) next.measure = view.measure;
     if (view.stack) next.stackMode = view.stack;
     if (view.grain) next.dateLevel = view.grain;
     if (view.range !== undefined) { next.lastN = view.range; if (view.range === 'custom') { next.rangeFrom = view.from; next.rangeTo = view.to; } }
@@ -748,6 +808,8 @@
     const tb = $('toolbar'); if (tiny) { tb.innerHTML = ''; return; }
     const seg = (ctl, cur, items) => `<span class="st-seg" data-ctl="${ctl}">${items.map(([v, t, title]) => `<button type="button" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}"${title ? ` title="${title}" aria-label="${title}"` : ''}>${t}</button>`).join('')}</span>`;
     let html = '';
+    if (cfg.btnMeasure && MEAS.length > 1) html += seg('measure', MEAS[activeIndex()].name, MEAS.map((mm) => [escapeHtml(mm.name), escapeHtml(measureLabel(mm.field))]));
+    if (model.empty) { tb.innerHTML = html; return; } // e.g. a distinct count over several filter values: only the measure buttons
     if (cfg.btnType) html += seg('type', vType(), [['line', TB_ICON.line, 'Line'], ['bar', TB_ICON.bar, 'Bars']]);
     if (cfg.btnStack && !model.single && visibleSeries().length > 1) html += seg('stack', vStack(), [['normal', 'Normal'], ['stacked', 'Stacked'], ['pct', '100%']]);
     if (cfg.btnGrain && model.xType === 'time' && !model.yearCompare && !model.fromLabels) {
@@ -775,7 +837,7 @@
     if (ctl === 'range' && v === 'custom') { openCalendar(b); return; }
     view[ctl] = ctl === 'range' ? +v : v; saveView(); saveStartView();
     hasAnimated = true;
-    if (ctl === 'grain') rebuild();
+    if (ctl === 'grain' || ctl === 'measure') rebuild();
     render();
   }
   // ---------------------------------------------------------------- custom dates: quick ranges, or From – To
@@ -1066,6 +1128,54 @@
     if (cfg.icon === 'none') { el.innerHTML = ''; return; }
     el.innerHTML = cfg.icon === 'auto' ? ICONS[dir] : (ICONS[cfg.icon] || ICONS.chart);
     el.style.setProperty('--icon-color', cfg.icon === 'auto' ? toneColor(tone) : cfg.lineColor);
+  }
+
+  // ---------------------------------------------------------------- filters on the chart (dimensions on Detail, picked in Format)
+  const FILTER_ICON = '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.3 8.6v3.6l-2.6 1.3V8.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  function renderFilters () {
+    const fl = $('filters'); if (!fl) return;
+    fl.hidden = !FILTERS.length; if (!FILTERS.length) { fl.innerHTML = ''; return; }
+    const ex = excludedVals();
+    fl.innerHTML = FILTERS.map((d, j) => {
+      const off = (ex[d.name] || []).filter((v) => d.values.includes(v));
+      const txt = !off.length ? 'All' : d.values.length - off.length === 1 ? d.values.find((v) => !off.includes(v)) : `${d.values.length - off.length} of ${d.values.length}`;
+      return `<span class="st-f"><span class="st-fl">${escapeHtml(d.name)}</span><button type="button" class="st-fbtn${off.length ? ' some' : ''}" data-f="${j}">${FILTER_ICON}<span>${escapeHtml(txt)}</span></button></span>`;
+    }).join('') + (Object.values(ex).some((a) => a && a.length) ? '<button type="button" class="st-fclear" data-fclear="1">Clear filters</button>' : '');
+  }
+  function closeFilterPop () { const p = $('fPop'); if (p) p.remove(); }
+  function setExcluded (exNew) {
+    const clean = {}; Object.keys(exNew).forEach((k) => { if (exNew[k] && exNew[k].length) clean[k] = exNew[k]; });
+    if (authoring()) { cfg = { ...cfg, filters: clean }; delete view.filters; try { tableau.extensions.settings.set('config', JSON.stringify(cfg)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ } } else view.filters = clean;
+    saveView(); hasAnimated = true; rebuild(); render();
+  }
+  function onFilterClick (e) {
+    if (e.target.closest('[data-fclear]')) { setExcluded({}); return; }
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    if ($('fPop') && $('fPop').dataset.f === b.dataset.f) { closeFilterPop(); return; }
+    openFilterPop(b, +b.dataset.f);
+  }
+  function openFilterPop (btn, j) {
+    closeFilterPop(); hideTooltip();
+    const d = FILTERS[j]; const all = d.values; const off = new Set(excludedVals()[d.name] || []);
+    const pop = document.createElement('div'); pop.id = 'fPop'; pop.className = 'st-pop'; pop.dataset.f = String(j);
+    pop.innerHTML = `<div class="st-pop-h"><b>${escapeHtml(d.name)}</b><span><button type="button" data-pa="all">All</button> · <button type="button" data-pa="none">None</button></span></div>
+      ${all.length > 8 ? '<input class="st-pop-q" type="search" placeholder="Search…">' : ''}
+      <div class="st-pop-list">${all.map((v) => `<label class="st-pop-i"><input type="checkbox" data-pv="${escapeHtml(v)}" ${off.has(v) ? '' : 'checked'}><span>${escapeHtml(v)}</span><button type="button" class="only" data-only="${escapeHtml(v)}">only</button></label>`).join('')}</div>
+      <div class="st-pop-f">${authoring() ? 'Saved with the workbook.' : 'For you only, until you reload.'}</div>`;
+    document.body.appendChild(pop);
+    const r = btn.getBoundingClientRect(); const w = pop.offsetWidth;
+    pop.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left)) + 'px';
+    const below = innerHeight - r.bottom - 10; pop.style.top = (below > 160 ? r.bottom + 6 : Math.max(6, r.top - pop.offsetHeight - 6)) + 'px';
+    pop.querySelector('.st-pop-list').style.maxHeight = Math.max(110, Math.min(300, (below > 160 ? below : r.top) - 90)) + 'px';
+    const apply = (offSet) => { const exn = { ...excludedVals() }; exn[d.name] = [...offSet]; if (exn[d.name].length >= all.length) return; setExcluded(exn); const nb = document.querySelector(`.st-fbtn[data-f="${j}"]`); if (nb) openFilterPop(nb, j); };
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pa = e.target.closest('[data-pa]'); if (pa) { apply(pa.dataset.pa === 'all' ? new Set() : new Set(all.slice(1))); return; }
+      const on = e.target.closest('[data-only]'); if (on) { e.preventDefault(); apply(new Set(all.filter((v) => v !== on.dataset.only))); }
+    });
+    pop.addEventListener('change', (e) => { const cb = e.target.closest('[data-pv]'); if (!cb) return; const st = new Set(excludedVals()[d.name] || []); if (cb.checked) st.delete(cb.dataset.pv); else st.add(cb.dataset.pv); apply(st); });
+    const q = pop.querySelector('.st-pop-q');
+    if (q) { q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); pop.querySelectorAll('.st-pop-i').forEach((l) => { l.hidden = !!t && !l.textContent.toLowerCase().includes(t); }); }); setTimeout(() => q.focus(), 0); }
   }
 
   function renderLegend (tiny) {
@@ -1624,21 +1734,31 @@
       .on('pointerdown', (event) => { if (event.button !== 0) return; pressing = true; pressKey = hitAt(event).k; });
     hoverHit = (event) => { const r = g.node().ownerSVGElement.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) return null; return hitAt(event); };
     selectAt = (event, hit) => {
-      {
-        const { nearest } = hit;
-        const id = nearest && nearest.p.tupleId;
-        const ids = nearest && nearest.p.tupleIds ? nearest.p.tupleIds.filter(Boolean) : [id];
-        const anchor = { tooltipAnchorPoint: { x: event.pageX, y: event.pageY } };
-        if (!id || (id === selectedTuple && !(event.ctrlKey || event.metaKey))) {
-          selectedTuple = 0;
-          selfSelectAt = Date.now(); worksheet.selectTuplesAsync([], tableau.SelectOptions.Simple, anchor).catch(() => {});
-          return;
-        }
-        selectedTuple = id;
-        const opt = event.ctrlKey || event.metaKey ? tableau.SelectOptions.Toggle : tableau.SelectOptions.Simple;
-        selfSelectAt = Date.now(); worksheet.selectTuplesAsync(ids, opt, anchor).catch(() => {});
-      }
+      const { nearest, k } = hit;
+      const ids = nearest ? (nearest.p.tupleIds || [nearest.p.tupleId]).filter(Boolean) : [];
+      if (!ids.length || !lastData) return;
+      const keys = ids.map((id) => rowKeyOf(lastData.rows[id - 1])).filter((x) => x !== null);
+      const multi = event.ctrlKey || event.metaKey;
+      const same = selKeys && !multi && keys.length === selKeys.size && keys.every((x) => selKeys.has(x));
+      if (same) { clearSelection(event); return; }
+      if (multi && selKeys) { const next = new Set(selKeys); const allIn = keys.every((x) => next.has(x)); keys.forEach((x) => (allIn ? next.delete(x) : next.add(x))); selKeys = next.size ? next : null; if (allIn) selPeriods.delete(k); else selPeriods.add(k); } else { selKeys = new Set(keys); selPeriods = new Set([k]); }
+      if (!selKeys) selPeriods = new Set();
+      sendSelection({ pageX: event.pageX, pageY: event.pageY });
+      paintSel();
     };
+    // the picked periods stay marked (a soft band and dots); other periods fade a little
+    const selG = g.insert('g', ':first-child').attr('class', 'st-selband-g');
+    const paintSel = () => {
+      selG.selectAll('*').remove();
+      g.classed('has-sel', selPeriods.size > 0);
+      selPeriods.forEach((k) => {
+        if (!keys.includes(k)) return;
+        const cx = keyX(k); const w = Math.max(10, Math.min(40, iw / Math.max(1, keys.length) * 0.9));
+        selG.append('rect').attr('class', 'st-selband').attr('x', cx - w / 2).attr('y', -4).attr('width', w).attr('height', ih + 8).attr('rx', 6);
+      });
+    };
+    paintSelNow = paintSel;
+    paintSel();
   }
 
   function showTooltip (event, hits, opt) {
@@ -1721,6 +1841,8 @@
     if (saved.showMinMax === false && !saved.valueLabels) saved.valueLabels = 'none'; // v1.3 settings
     if (saved.yZero !== undefined && !saved.yAxis) saved.yAxis = saved.yZero ? 'auto' : 'fit'; // v1.6 settings
     cfg = { ...DEFAULTS, ...saved };
+    ['measures', 'filters'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' && !Array.isArray(cfg[k]) ? cfg[k] : {}; });
+    if (!Array.isArray(cfg.filterFields)) cfg.filterFields = [];
   }
 
   // Opens format.html in a Tableau dialog. The dialog saves settings itself (live preview),
@@ -1734,6 +1856,8 @@
       rawGrain: model.rawGrain,
       hasKpiShelf: !!model.kpiShelf,
       measures: (model.measures || []).map((mm) => ({ key: mm.key, name: mm.name })),
+      valueMeasures: MEAS.map((mm) => ({ name: mm.name, distinct: /^(CNTD|COUNTD)\(/i.test(String(mm.field.name || '')) })),
+      dimCols: lastData ? lastData.columns.filter((c) => !/^(float|int|integer|real|number|date|date-time|datetime)$/i.test(String(c.dataType || '')) && !(lastEnc.date || []).concat(lastEnc.series || []).some((f) => resolveColumn(f, lastData.columns.map((x) => x.fieldName)) === c.fieldName)).map((c) => c.fieldName) : [],
       yearCompare: !!model.yearCompare,
       latestYear: model.latestYear || '',
       series: model.single ? [] : model.series.filter((s0) => !s0.other).map((s0, i) => ({ name: s0.name, color: (cfg.seriesStyles[s0.name] || {}).color || PALETTE[i % PALETTE.length] })),
