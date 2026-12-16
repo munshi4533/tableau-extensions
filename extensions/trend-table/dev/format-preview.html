@@ -4,14 +4,14 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.3" />
+  <meta name="ext-version" content="1.0.4" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Trend Table (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.3" />
+  <link rel="stylesheet" href="./format.css?v=1.0.4" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="../../shared/param-bar.js?v=1.0.3"></script>
-  <script src="../../shared/pointer-sort.js?v=1.0.3"></script>
-  <script src="./format.js?v=1.0.3" defer></script>
+  <script src="../../shared/param-bar.js?v=1.0.4"></script>
+  <script src="../../shared/pointer-sort.js?v=1.0.4"></script>
+  <script src="./format.js?v=1.0.4" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -40,6 +40,7 @@
           <p class="fx-hint" id="dateHint"></p>
           <div class="fx-grid">
             <label class="fx-field">Start at <select name="grain"><option value="auto">As on the sheet</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option></select></label>
+            <label class="fx-field">Date format <select name="dateFmt"><option value="dmy2">DD-MMM-YY (16-Dec-26)</option><option value="dmy4">DD-MMM-YYYY (16-Dec-2026)</option><option value="dm">D MMM (16 Dec)</option><option value="dmyNum">DD/MM/YYYY</option><option value="mdyNum">MM/DD/YYYY</option><option value="tableau">As on the sheet</option></select></label>
             <label class="fx-field">Week starts on <select name="weekStart"><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></label>
             <label class="fx-field">Show the last <select name="lastN"><option value="0">All periods</option><option value="custom">My own dates (below)</option><option>7</option><option>14</option><option>15</option><option>30</option><option>6</option><option>12</option><option>13</option><option>24</option></select></label>
             <label class="fx-field">Current period (not complete) <select name="partial"><option value="auto">Marked when it holds today</option><option value="yes">Always mark the last one</option><option value="no">Never mark</option></select></label>

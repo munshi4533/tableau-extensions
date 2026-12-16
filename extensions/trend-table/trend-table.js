@@ -23,6 +23,7 @@
     color: 'heat', // heat (per row) | updown | off
     grain: 'auto', // auto (as on the sheet) | day | week | month | quarter | year
     grains: ['day', 'week', 'month', 'quarter', 'year'], // grain buttons offered
+    dateFmt: 'dmy2', // dmy2 (16-Dec-26) | dmy4 (16-Dec-2026) | dm (16 Dec) | dmyNum (16/12/2026) | mdyNum (12/16/2026) | tableau (as on the sheet)
     weekStart: 0, // 0 = Sunday, 1 = Monday, 6 = Saturday
     lastN: 0, // the last N periods (0 = all, 'custom' = rangeFrom – rangeTo)
     rangeFrom: '', rangeTo: '', // custom dates, yyyy-mm-dd
@@ -267,12 +268,24 @@
     if (g === 'year') return Date.UTC(y + 1, 0, 1) - DAY;
     return t;
   }
+  const pad = (n) => String(n).padStart(2, '0');
+  // a day in the format picked in Format → Table → Dates
+  function dayText (t, fmt) {
+    const d = new Date(t); const dd = pad(d.getUTCDate()); const mmm = MON[d.getUTCMonth()]; const y = d.getUTCFullYear();
+    switch (fmt || cfg.dateFmt) {
+      case 'dmy4': return `${dd}-${mmm}-${y}`;
+      case 'dm': return `${d.getUTCDate()} ${mmm}`;
+      case 'dmyNum': return `${dd}/${pad(d.getUTCMonth() + 1)}/${y}`;
+      case 'mdyNum': return `${pad(d.getUTCMonth() + 1)}/${dd}/${y}`;
+      default: return `${dd}-${mmm}-${String(y).slice(2)}`;
+    }
+  }
   function periodLabel (t, g) {
     const d = new Date(t);
-    if (g === model.native && model.nativeLabel.has(t)) return model.nativeLabel.get(t); // as Tableau shows it
-    if (g === 'day') return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
-    if (g === 'week') return `W/c ${d.getUTCDate()} ${MON[d.getUTCMonth()]}`;
-    if (g === 'month') return `${MON[d.getUTCMonth()]}-${d.getUTCFullYear()}`;
+    if (cfg.dateFmt === 'tableau' && g === model.native && model.nativeLabel.has(t)) return model.nativeLabel.get(t); // as Tableau shows it
+    if (g === 'day') return dayText(t);
+    if (g === 'week') return `W/c ${dayText(t)}`;
+    if (g === 'month') return cfg.dateFmt === 'dmy2' ? `${MON[d.getUTCMonth()]}-${String(d.getUTCFullYear()).slice(2)}` : `${MON[d.getUTCMonth()]}-${d.getUTCFullYear()}`;
     if (g === 'quarter') return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}`;
     return String(d.getUTCFullYear());
   }
@@ -311,7 +324,7 @@
   const vFromTo = () => (view.range === 'custom' ? [view.from, view.to] : [cfg.rangeFrom, cfg.rangeTo]);
   const parseIso = (s) => { const mm = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return mm ? Date.UTC(+mm[1], +mm[2] - 1, +mm[3]) : null; };
   const isoDate = (t) => new Date(t).toISOString().slice(0, 10);
-  const fmtD = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+  const fmtD = (t) => dayText(t, cfg.dateFmt === 'tableau' || cfg.dateFmt === 'dm' ? 'dmy2' : cfg.dateFmt);
   function customBounds () { if (vN() !== 'custom') return null; const [a, b] = vFromTo().map(parseIso); if (a === null || b === null) return null; return { from: Math.min(a, b), to: Math.max(a, b) }; }
   const vSort = () => view.sort || cfg.sort;
   function grainsOffered () {
