@@ -58,6 +58,7 @@
     btnMeasure: true, measure: '', // several measures on Value: buttons switch between them; the one to start with
     measures: {}, // per measure name: { name, additive } (additive false = a distinct count: never rolled up to week / month)
     filters: {}, // per filter (a dimension on the Filters shelf): the values left out
+    relevantOnly: true, // each filter lists only the values left by the other filters
     measureOrder: [], // the measure buttons, in this order
     filterOrder: [], // the filter drop-downs, in this order
     filterSort: {}, // per filter: how its values are listed — data | az | za | largest | custom
@@ -344,6 +345,11 @@
     }).filter(Boolean).sort((a, b) => { const ia = fo.indexOf(a.name); const ib = fo.indexOf(b.name); return (ia < 0 ? 1e6 + a.seen : ia) - (ib < 0 ? 1e6 + b.seen : ib); });
     EXCLUDE_COLS = MEAS.map((m) => m.k).concat(FILTERS.map((x) => x.k));
     const ex = excludedVals();
+    // relevant values: each list shows only the values left by the other filters (pick Incoming Funds → only its sub types)
+    if (cfg.relevantOnly !== false && FILTERS.length > 1) {
+      const pass = (r, skip) => FILTERS.every((x, j) => j === skip || !(ex[x.name] || []).includes(formatted(r[x.k]) || 'Null'));
+      FILTERS.forEach((x, j) => { const rel = new Set(); data.rows.forEach((r) => { if (pass(r, j)) rel.add(formatted(r[x.k]) || 'Null'); }); x.allValues = x.values; x.values = x.values.filter((v) => rel.has(v)); });
+    }
     const rows = FILTERS.length ? data.rows.filter((r) => FILTERS.every((x) => !(ex[x.name] || []).includes(formatted(r[x.k]) || 'Null'))) : data.rows;
     return buildModel({ rows, columns: data.columns }, { ...enc, value: act });
   }
@@ -1188,11 +1194,11 @@
     pop.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left)) + 'px';
     const below = innerHeight - r.bottom - 10; pop.style.top = (below > 160 ? r.bottom + 6 : Math.max(6, r.top - pop.offsetHeight - 6)) + 'px';
     pop.querySelector('.st-pop-list').style.maxHeight = Math.max(110, Math.min(300, (below > 160 ? below : r.top) - 90)) + 'px';
-    const apply = (offSet) => { const exn = { ...excludedVals() }; exn[d.name] = [...offSet]; if (exn[d.name].length >= all.length) return; setExcluded(exn); const nb = document.querySelector(`.st-fbtn[data-f="${j}"]`); if (nb) openFilterPop(nb, j); };
+    const full = d.allValues || all; const apply = (offSet) => { if (all.every((v) => offSet.has(v))) return; const exn = { ...excludedVals() }; exn[d.name] = [...offSet]; setExcluded(exn); const nb = document.querySelector(`.st-fbtn[data-f="${j}"]`); if (nb) openFilterPop(nb, j); };
     pop.addEventListener('click', (e) => {
       e.stopPropagation();
-      const pa = e.target.closest('[data-pa]'); if (pa) { apply(pa.dataset.pa === 'all' ? new Set() : new Set(all.slice(1))); return; }
-      const on = e.target.closest('[data-only]'); if (on) { e.preventDefault(); apply(new Set(all.filter((v) => v !== on.dataset.only))); }
+      const pa = e.target.closest('[data-pa]'); if (pa) { apply(pa.dataset.pa === 'all' ? new Set() : new Set(full.filter((v) => v !== all[0]))); return; }
+      const on = e.target.closest('[data-only]'); if (on) { e.preventDefault(); apply(new Set(full.filter((v) => v !== on.dataset.only))); }
     });
     pop.addEventListener('change', (e) => { const cb = e.target.closest('[data-pv]'); if (!cb) return; const st = new Set(excludedVals()[d.name] || []); if (cb.checked) st.delete(cb.dataset.pv); else st.add(cb.dataset.pv); apply(st); });
     const q = pop.querySelector('.st-pop-q');

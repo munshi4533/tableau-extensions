@@ -41,5 +41,6 @@
   });
   // no row dimension: one row
   MockTableau.scenario('one', (M) => { const r = retail(M, {}); r.encodings = r.encodings.filter((e) => e.id !== 'rows'); return r; });
+  MockTableau.scenario('cascade', (M) => { const r = retail(M, {}); r.encodings = r.encodings.filter((e) => e.id !== 'rows').concat([{ id: 'filters', field: M.field('Transaction Type') }, { id: 'filters', field: M.field('Transaction Sub Type') }]); return r; });
   MockTableau.scenario('empty', () => ({ columns: [], data: [], encodings: [] }));
 })();

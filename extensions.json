@@ -119,7 +119,7 @@
   {
     "id": "trend-explorer",
     "name": "Trend Explorer",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "description": "A smooth trend chart with the Trend Table options: several measures with buttons (in your order; a distinct count like Customers stays daily), filters on the chart (up to 10 dimensions, in your order, values sorted as you like), lines by group, headline number, Last N / calendar, click a point to filter the dashboard and click again or off the chart to clear.",
     "manifestName": "TrendExplorer",
     "trex": "manifests/TrendExplorer.trex",
@@ -128,7 +128,7 @@
   {
     "id": "trend-table",
     "name": "Trend Table",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "description": "A trend table like a Tableau crosstab, but premium: rows by up to 3 dimensions (with subtotals and a grand total), one column per day / week / month, soft heat-map cells per row, the change vs the previous period, the current period marked, a trend per row, Total / Avg columns, filters on the table itself (up to 10 dimensions), several measures with a switch, and your Tableau parameters as buttons.",
     "manifestName": "TrendTable",
     "trex": "manifests/TrendTable.trex",

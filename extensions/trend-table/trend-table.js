@@ -28,6 +28,7 @@
     lastN: 0, // the last N periods (0 = all, 'custom' = rangeFrom – rangeTo)
     rangeFrom: '', rangeTo: '', // custom dates, yyyy-mm-dd
     showParams: true, // the Tableau parameters above the table
+    relevantOnly: true, // each filter lists only the values left by the other filters
     partial: 'auto', // auto (the period that holds today) | yes (always the last) | no
     subtotals: true, grandTotal: true, // add up groups / everything (measures that add up only)
     totalCol: true, avgCol: false, showTrend: true,
@@ -626,7 +627,7 @@
     const ex = excluded();
     fl.hidden = !model.fdims.length;
     fl.innerHTML = model.fdims.map((d, j) => {
-      const all = model.fvals[j]; const off = (ex[d.name] || []).filter((v) => all.includes(v));
+      const all = relevantVals(j); const off = (ex[d.name] || []).filter((v) => all.includes(v));
       const txt = !off.length ? 'All' : all.length - off.length === 1 ? all.find((v) => !off.includes(v)) : `${all.length - off.length} of ${all.length}`;
       return `<span class="tt-f"><span class="tt-fl">${esc(d.name)}</span><button type="button" class="tt-fbtn${off.length ? ' some' : ''}" data-f="${j}">${FILTER}<span>${esc(txt)}</span></button></span>`;
     }).join('') + (Object.values(ex).some((a) => a && a.length) ? '<button type="button" class="tt-fclear" data-fclear="1">Clear filters</button>' : '');
@@ -709,9 +710,17 @@
     if (authoring()) { cfg = { ...cfg, filters: clean }; delete view.filters; persist(); } else view.filters = clean;
     saveView(); render();
   }
+  // relevant values: each list shows only the values left by the other filters (pick Incoming Funds → only its sub types)
+  function relevantVals (j) {
+    const all = model.fvals[j];
+    if (cfg.relevantOnly === false || model.fdims.length < 2) return all;
+    const ex = excluded(); const rel = new Set();
+    model.recs.forEach((r) => { if (model.fdims.every((d, i) => i === j || !(ex[d.name] || []).includes(r.fv[i]))) rel.add(r.fv[j]); });
+    return all.filter((v) => rel.has(v));
+  }
   function openFilterPop (btn, j) {
     closeFilterPop(); hideTooltip();
-    const d = model.fdims[j]; const all = model.fvals[j].slice().sort(natural); const off = new Set(excluded()[d.name] || []);
+    const d = model.fdims[j]; const all = relevantVals(j).slice().sort(natural); const off = new Set(excluded()[d.name] || []);
     const pop = document.createElement('div'); pop.id = 'fPop'; pop.className = 'tt-pop'; pop.dataset.f = String(j);
     pop.innerHTML = `<div class="tt-pop-h"><b>${esc(d.name)}</b><span><button type="button" data-pa="all">All</button> · <button type="button" data-pa="none">None</button></span></div>
       ${all.length > 8 ? '<input class="tt-pop-q" type="search" placeholder="Search…">' : ''}
@@ -722,11 +731,11 @@
     pop.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left)) + 'px';
     const below = innerHeight - r.bottom - 10; pop.style.top = (below > 160 ? r.bottom + 6 : Math.max(6, r.top - pop.offsetHeight - 6)) + 'px';
     pop.querySelector('.tt-pop-list').style.maxHeight = Math.max(120, Math.min(320, (below > 160 ? below : r.top) - 90)) + 'px';
-    const apply = (offSet) => { const ex = { ...excluded() }; ex[d.name] = [...offSet]; if (ex[d.name].length >= all.length) return; setExcluded(ex); const nb = document.querySelector(`.tt-fbtn[data-f="${j}"]`); if (nb) openFilterPop(nb, j); };
+    const full = model.fvals[j]; const apply = (offSet) => { if (all.every((v) => offSet.has(v))) return; const ex = { ...excluded() }; ex[d.name] = [...offSet]; setExcluded(ex); const nb = document.querySelector(`.tt-fbtn[data-f="${j}"]`); if (nb) openFilterPop(nb, j); };
     pop.addEventListener('click', (e) => {
       e.stopPropagation();
-      const pa = e.target.closest('[data-pa]'); if (pa) { apply(pa.dataset.pa === 'all' ? new Set() : new Set(all.slice(1))); return; }
-      const on = e.target.closest('[data-only]'); if (on) { e.preventDefault(); apply(new Set(all.filter((v) => v !== on.dataset.only))); }
+      const pa = e.target.closest('[data-pa]'); if (pa) { apply(pa.dataset.pa === 'all' ? new Set() : new Set(full.filter((v) => v !== all[0]))); return; }
+      const on = e.target.closest('[data-only]'); if (on) { e.preventDefault(); apply(new Set(full.filter((v) => v !== on.dataset.only))); }
     });
     pop.addEventListener('change', (e) => { const cb = e.target.closest('[data-pv]'); if (!cb) return; const s = new Set(excluded()[d.name] || []); if (cb.checked) s.delete(cb.dataset.pv); else s.add(cb.dataset.pv); apply(s); });
     const q = pop.querySelector('.tt-pop-q');

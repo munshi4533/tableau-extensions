@@ -11,5 +11,6 @@ The Smooth Trend chart with the Trend Table's options:
 For a distinct count, filter with Tableau's own filters / actions (Tableau then counts customers exactly); with a Filters field left on All the chart asks you to pick one value.
 
 ## Version history
+- **1.0.2**: Relevant values: each filter lists only the values left by the other filters (pick Incoming Funds → only its sub types). Format → Measures & filters to turn it off.
 - **1.0.1**: "Adds up" unticked: the measure is shown by day only (no Week / Month / Year), one value per day — an already aggregated number repeated on each row is taken once; the headline shows the latest day.
 - **1.0.0**: First version (from Smooth Trend 2.1.0).

@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.1.0" />
+  <meta name="ext-version" content="1.1.1" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Trend Table</title>
-  <link rel="stylesheet" href="./format.css?v=1.1.0" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.1.0"></script>
-  <script src="../../shared/param-bar.js?v=1.1.0"></script>
-  <script src="../../shared/pointer-sort.js?v=1.1.0"></script>
-  <script src="./format.js?v=1.1.0" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.1.1" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.1.1"></script>
+  <script src="../../shared/param-bar.js?v=1.1.1"></script>
+  <script src="../../shared/pointer-sort.js?v=1.1.1"></script>
+  <script src="./format.js?v=1.1.1" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -96,6 +96,7 @@
           <label class="fx-check"><input type="checkbox" name="btnSearch" /> Search rows</label>
           <label class="fx-check"><input type="checkbox" name="btnCollapse" /> Open / close groups (− +)</label>
           <label class="fx-check"><input type="checkbox" name="btnDownload" /> Download (CSV / copy)</label>
+          <label class="fx-check"><input type="checkbox" name="relevantOnly" /> Filters: only relevant values (each lists the values left by the others)</label>
           <p class="fx-hint">What you pick on the table while editing (measure, grain, last N, open / closed groups, filters) is where everyone starts. A viewer's choice is theirs until they reload.</p>
         </section>
       </div>
