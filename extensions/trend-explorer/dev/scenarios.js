@@ -273,3 +273,11 @@ MockTableau.scenario('cascade', (M) => {
   for (let t = end - 60 * 864e5; t <= end; t += 864e5) { const d = new Date(t); Object.entries(T).forEach(([ty, subs]) => subs.forEach((s, i) => { const a = (i + 1) * 1e6; data.push([M.dv(M.iso(d), d, M.fmtDay(d)), M.dv(ty, ty, ty), M.dv(s, s, s), M.dv(a, a, String(a))]); })); }
   return { columns: cols, types: ['date', 'string', 'string', 'float'], data, encodings: [{ id: 'date', field: M.field(cols[0]) }, { id: 'value', field: M.field(cols[3]) }, { id: 'filters', field: M.field(cols[1]) }, { id: 'filters', field: M.field(cols[2]) }] };
 });
+
+// breakdown: Type and Sub Type on Breakdown (one line until one is picked), both also filters
+MockTableau.scenario('breakdown', (M) => {
+  const T = { 'Incoming Funds': ['Topup', 'IPS Transfer', 'RTGS Transfer'], 'Mada Card': ['ATM Withdrawal', 'POS Purchase'], 'Sadad': ['Bill Payment'] };
+  const cols = ['DAY(effective_dt)', 'Transaction Type', 'Transaction Sub Type', 'SUM(Transaction Amount)']; const data = []; const end = Date.UTC(2026, 11, 15); let seed = 3; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  for (let t = end - 90 * 864e5; t <= end; t += 864e5) { const d = new Date(t); Object.entries(T).forEach(([ty, subs], j) => subs.forEach((s, i) => { const a = (3 - j) * (i + 1) * 1e6 * (0.8 + rnd() * 0.4); data.push([M.dv(M.iso(d), d, M.fmtDay(d)), M.dv(ty, ty, ty), M.dv(s, s, s), M.dv(a, a, 'SAR ' + Math.round(a).toLocaleString('en-US'))]); })); }
+  return { columns: cols, types: ['date', 'string', 'string', 'float'], data, encodings: [{ id: 'date', field: M.field(cols[0]) }, { id: 'value', field: M.field(cols[3]) }, { id: 'series', field: M.field(cols[1]) }, { id: 'series', field: M.field(cols[2]) }, { id: 'filters', field: M.field(cols[1]) }] };
+});

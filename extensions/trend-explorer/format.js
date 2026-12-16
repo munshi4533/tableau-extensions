@@ -46,6 +46,7 @@
     cfg.filterSort = cfg.filterSort && typeof cfg.filterSort === 'object' ? { ...cfg.filterSort } : {};
     cfg.filterValOrder = cfg.filterValOrder && typeof cfg.filterValOrder === 'object' ? JSON.parse(JSON.stringify(cfg.filterValOrder)) : {};
     drawMeas(); drawFilterFields();
+    $('breakdownSel').innerHTML = '<option value="">None (one line)</option>' + (ctx.breakDims || []).map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join(''); $('breakdownSel').value = cfg.breakdown || '';
     $('measList').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mmv]'); if (!b) return;
       const list = measOrder().map((m) => m.name); const i = list.indexOf(b.dataset.n); const j = i + +b.dataset.mmv; if (j < 0 || j >= list.length) return;

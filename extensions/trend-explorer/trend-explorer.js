@@ -58,6 +58,8 @@
     btnMeasure: true, measure: '', // several measures on Value: buttons switch between them; the one to start with
     measures: {}, // per measure name: { name, additive } (additive false = a distinct count: never rolled up to week / month)
     filters: {}, // per filter (a dimension on the Filters shelf): the values left out
+    breakdown: '', // the Breakdown field the chart starts with ('' = one line, the total)
+    btnBreakdown: true,
     relevantOnly: true, // each filter lists only the values left by the other filters
     measureOrder: [], // the measure buttons, in this order
     filterOrder: [], // the filter drop-downs, in this order
@@ -142,6 +144,7 @@
     pbar = ParamBar.create({ worksheet, host: () => $('params'), cfg: () => cfg, onChange: () => { if (model && !model.empty && !model.error) renderHeader(window.innerHeight < 130); }, onBusy: (on) => { setUpdating(on); if (on) setTimeout(() => { if (!loading) setUpdating(false); }, 5000); } });
     pbar.read(true).then(() => { pbar.draw(); if (model && !model.empty && !model.error) renderHeader(window.innerHeight < 130); });
     $('toolbar').addEventListener('click', onToolbar);
+    $('toolbar').addEventListener('change', (e) => { const el = e.target; if (el.dataset && el.dataset.ctl === 'breakdown') { view.breakdown = el.value; saveView(); saveStartView(); hasAnimated = true; rebuild(); render(); } });
     $('filters').addEventListener('click', onFilterClick);
     document.addEventListener('click', (e) => { if (selKeys && Date.now() - pickedAt > 400 && !e.target.closest('.st-overlay, #toolbar, #params, #filters, .st-pop, .st-cal, .ext-menu, .st-legend')) clearSelection(e); if ($('fPop') && !e.target.closest('.st-pop, .st-fbtn')) closeFilterPop(); const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.st-dl')) mn.hidden = true; if (!e.target.closest('.st-cal, [data-ctl=range]')) closeCalendar(); });
 
@@ -314,7 +317,7 @@
   }
 
   // ---------------------------------------------------------------- several measures, filters on the chart
-  let EXCLUDE_COLS = []; let MEAS = []; let FILTERS = []; // [{ name, k, values }]
+  let EXCLUDE_COLS = []; let MEAS = []; let FILTERS = []; let BREAKS = []; // [{ name, k, values }]
   const measName = (f) => cleanName(f && f.name ? f.name : 'Value');
   const measureAdds = (f) => { const o = (cfg.measures || {})[measName(f)]; return o && o.additive !== undefined ? o.additive !== false : !/^(CNTD|COUNTD)\(/i.test(String(f && f.name || '')); };
   const measureLabel = (f) => ((cfg.measures || {})[measName(f)] || {}).name || measName(f);
@@ -329,6 +332,10 @@
     MEAS = vals.map((f, i) => ({ name: measName(f), field: f, k: resolveColumn(f, names), seen: i }))
       .sort((a, b) => { const ia = mo.indexOf(a.name); const ib = mo.indexOf(b.name); return (ia < 0 ? 1e6 + a.seen : ia) - (ib < 0 ? 1e6 + b.seen : ib); });
     const act = MEAS.length ? [MEAS[activeIndex()].field] : [];
+    // breakdown: the fields on the Breakdown shelf; one line (total) until one is picked
+    BREAKS = (enc.series || []).map((f) => ({ name: cleanName(f.name), field: f, k: resolveColumn(f, names) }));
+    const bWant = view.breakdown !== undefined ? view.breakdown : cfg.breakdown;
+    const bAct = BREAKS.find((x) => x.name === bWant) || null;
     // the filters (Filters shelf), in your order; each one's values sorted as set in Format
     const fo = Array.isArray(cfg.filterOrder) ? cfg.filterOrder : [];
     const actK = MEAS.length ? MEAS[activeIndex()].k : null;
@@ -343,7 +350,7 @@
       else if (how === 'custom') { const own = ((cfg.filterValOrder || {})[name] || []).filter((v) => seen.has(v)); values = own.concat(values.filter((v) => !own.includes(v))); }
       return { name, k, values, seen: i };
     }).filter(Boolean).sort((a, b) => { const ia = fo.indexOf(a.name); const ib = fo.indexOf(b.name); return (ia < 0 ? 1e6 + a.seen : ia) - (ib < 0 ? 1e6 + b.seen : ib); });
-    EXCLUDE_COLS = MEAS.map((m) => m.k).concat(FILTERS.map((x) => x.k));
+    EXCLUDE_COLS = MEAS.map((m) => m.k).concat(FILTERS.map((x) => x.k)).concat(BREAKS.filter((x) => x !== bAct).map((x) => x.k));
     const ex = excludedVals();
     // relevant values: each list shows only the values left by the other filters (pick Incoming Funds → only its sub types)
     if (cfg.relevantOnly !== false && FILTERS.length > 1) {
@@ -351,7 +358,7 @@
       FILTERS.forEach((x, j) => { const rel = new Set(); data.rows.forEach((r) => { if (pass(r, j)) rel.add(formatted(r[x.k]) || 'Null'); }); x.allValues = x.values; x.values = x.values.filter((v) => rel.has(v)); });
     }
     const rows = FILTERS.length ? data.rows.filter((r) => FILTERS.every((x) => !(ex[x.name] || []).includes(formatted(r[x.k]) || 'Null'))) : data.rows;
-    return buildModel({ rows, columns: data.columns }, { ...enc, value: act });
+    return buildModel({ rows, columns: data.columns }, { ...enc, value: act, series: bAct ? [bAct.field] : [] });
   }
 
   // ---------------------------------------------------------------- model
@@ -524,7 +531,7 @@
     }).filter(Boolean);
 
     if (!totals.length) return { empty: true, noData: true };
-    if (mixedDistinct && FILTERS.length) return { empty: true, mixedDistinct: true, valueName: measureLabel(valF) };
+    if (mixedDistinct && (FILTERS.length || BREAKS.length)) return { empty: true, mixedDistinct: true, valueName: measureLabel(valF) };
 
     let kpiShelf = null;
     if (kpiRows) {
@@ -752,7 +759,7 @@
     if (model.error) { $('header').hidden = true; $('legend').hidden = true; showEmpty('<b>Something went wrong.</b><br>' + escapeHtml(model.error)); return; }
     if (model.empty) {
       $('header').hidden = true; $('legend').hidden = true;
-      if (model.mixedDistinct) { $('empty').hidden = true; renderToolbar(false); renderFilters(); chartEl.innerHTML = `<div class="st-inline-msg"><div><b>${escapeHtml(model.valueName)}</b> is a distinct count: it can't be added up over ${escapeHtml(FILTERS.map((x) => x.name).join(', '))}.<br>Pick one value in ${FILTERS.length > 1 ? 'each filter' : 'the filter'} above, or switch measure.</div></div>`; return; }
+      if (model.mixedDistinct) { $('empty').hidden = true; renderToolbar(false); renderFilters(); chartEl.innerHTML = `<div class="st-inline-msg"><div><b>${escapeHtml(model.valueName)}</b> doesn't add up over ${escapeHtml(FILTERS.map((x) => x.name).concat(BREAKS.map((x) => x.name)).filter((v, i, a) => a.indexOf(v) === i).join(', '))}.<br>Pick ${BREAKS.length ? 'a Breakdown, or ' : ''}one value in ${FILTERS.length > 1 ? 'each filter' : 'the filter'} above, or switch measure.</div></div>`; return; }
       if (model.noData) showEmpty('<b>No data to plot.</b><br>Check filters or null values.');
       else {
         const need = [model.needDate && '<b>Date</b> (a date or period field)', model.needValue && '<b>Value</b> (a measure)'].filter(Boolean).join(' and ');
@@ -793,6 +800,7 @@
     const next = { ...cfg };
     if (view.type) next.chartType = view.type;
     if (view.measure) next.measure = view.measure;
+    if (view.breakdown !== undefined) next.breakdown = view.breakdown;
     if (view.stack) next.stackMode = view.stack;
     if (view.grain) next.dateLevel = view.grain;
     if (view.range !== undefined) { next.lastN = view.range; if (view.range === 'custom') { next.rangeFrom = view.from; next.rangeTo = view.to; } }
@@ -835,6 +843,7 @@
     const seg = (ctl, cur, items) => `<span class="st-seg" data-ctl="${ctl}">${items.map(([v, t, title]) => `<button type="button" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}"${title ? ` title="${title}" aria-label="${title}"` : ''}>${t}</button>`).join('')}</span>`;
     let html = '';
     if (cfg.btnMeasure && MEAS.length > 1) html += seg('measure', MEAS[activeIndex()].name, MEAS.map((mm) => [escapeHtml(mm.name), escapeHtml(measureLabel(mm.field))]));
+    if (cfg.btnBreakdown && BREAKS.length) { const cur = view.breakdown !== undefined ? view.breakdown : cfg.breakdown; html += `<label class="st-bd"><span>Breakdown by</span><select class="st-sel" data-ctl="breakdown"><option value="">None (one line)</option>${BREAKS.map((x) => `<option value="${escapeHtml(x.name)}" ${x.name === cur ? 'selected' : ''}>${escapeHtml(x.name)}</option>`).join('')}</select></label>`; }
     if (model.empty) { tb.innerHTML = html; return; } // e.g. a distinct count over several filter values: only the measure buttons
     if (cfg.btnType) html += seg('type', vType(), [['line', TB_ICON.line, 'Line'], ['bar', TB_ICON.bar, 'Bars']]);
     if (cfg.btnStack && !model.single && visibleSeries().length > 1) html += seg('stack', vStack(), [['normal', 'Normal'], ['stacked', 'Stacked'], ['pct', '100%']]);
@@ -1884,6 +1893,7 @@
       hasKpiShelf: !!model.kpiShelf,
       measures: (model.measures || []).map((mm) => ({ key: mm.key, name: mm.name })),
       valueMeasures: MEAS.map((mm) => ({ name: mm.name, distinct: /^(CNTD|COUNTD)\(/i.test(String(mm.field.name || '')) })),
+      breakDims: BREAKS.map((x) => x.name),
       filterDims: FILTERS.map((x) => ({ name: x.name, values: lastData ? [...new Set(lastData.rows.map((r) => formatted(r[x.k]) || 'Null'))] : [] })),
       yearCompare: !!model.yearCompare,
       latestYear: model.latestYear || '',

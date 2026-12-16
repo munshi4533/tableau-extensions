@@ -1,7 +1,7 @@
 {
   "name": "Trend Explorer",
   "manifestName": "TrendExplorer",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "A smooth trend chart with the Trend Table options: several measures with buttons (in your order; a distinct count like Customers stays daily), filters on the chart (up to 10 dimensions, in your order, values sorted as you like), lines by group, headline number, Last N / calendar, click a point to filter the dashboard and click again or off the chart to clear.",
   "entry": "index.html",
   "icon": "icon.png",
@@ -35,13 +35,13 @@
     },
     {
       "id": "series",
-      "name": "Series",
+      "name": "Breakdown",
       "roles": [
         "discrete-dimension"
       ],
-      "maxCount": 1,
+      "maxCount": 3,
       "icon": "color",
-      "tooltip": "Optional. A dimension that splits the trend into several lines (up to 8; the rest are grouped as Other), like the Color shelf. Style each line in Format → Lines by group."
+      "tooltip": "Optional: up to 3 dimensions (e.g. Transaction Type, Sub Type). The chart starts as one line; viewers pick \"Breakdown by\" to split it into a line per value."
     },
     {
       "id": "filters",
