@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="../" />
+  <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
+  <meta charset="utf-8" />
+  <meta name="ext-version" content="1.0.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Trend Explorer (preview)</title>
+  <link rel="stylesheet" href="./trend-explorer.css?v=1.0.0" />
+  <!-- Vendored libraries (no CDN, so it also works on locked-down Tableau Server networks) -->
+  <script src="../../shared/lib/d3.v7.min.js?v=1.0.0"></script>
+  <script src="../../shared/dev/mock-tableau.js"></script>
+  <script src="dev/scenarios.js"></script>
+  <script src="../../shared/context-menu.js?v=1.0.0"></script>
+  <script src="../../shared/select-menu.js?v=1.0.0"></script>
+  <script src="../../shared/bar-style.js?v=1.0.0"></script>
+  <script src="../../shared/param-bar.js?v=1.0.0"></script>
+  <script src="./trend-explorer.js?v=1.0.0" defer></script>
+</head>
+<body>
+  <div id="app" class="st-root">
+    <header id="header" class="st-header" hidden>
+      <div class="st-head-left">
+        <div id="icon" class="st-icon" aria-hidden="true"></div>
+        <div class="st-titles">
+          <div id="title" class="st-title"></div>
+          <div id="subtitle" class="st-subtitle"></div>
+        </div>
+      </div>
+      <div id="kpiBox" class="st-kpi">
+        <div id="kpiLabel" class="st-kpi-label"></div>
+        <div id="kpiValue" class="st-kpi-value"></div>
+        <div id="kpiDelta" class="st-kpi-delta">
+          <span id="deltaPill" class="st-pill"></span>
+          <span id="deltaCaption" class="st-pill-caption"></span>
+        </div>
+      </div>
+    </header>
+    <div id="toolbar" class="st-toolbar"></div>
+    <div id="params"></div>
+    <div id="filters" class="st-filters" hidden></div>
+    <div id="legend" class="st-legend" hidden></div>
+    <div id="chart" class="st-chart"></div>
+    <div id="note" class="st-note"></div>
+    <div id="empty" class="st-empty" hidden></div>
+    <div id="tooltip" class="st-tooltip" role="tooltip" hidden></div>
+  </div>
+</body>
+</html>

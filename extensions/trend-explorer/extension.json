@@ -1,0 +1,57 @@
+{
+  "name": "Trend Explorer",
+  "manifestName": "TrendExplorer",
+  "version": "1.0.0",
+  "description": "A smooth trend chart with the Trend Table options: several measures with buttons (in your order; a distinct count like Customers stays daily), filters on the chart (up to 10 dimensions, in your order, values sorted as you like), lines by group, headline number, Last N / calendar, click a point to filter the dashboard and click again or off the chart to clear.",
+  "entry": "index.html",
+  "icon": "icon.png",
+  "formatDialog": true,
+  "previewPages": [
+    "index.html",
+    "format.html"
+  ],
+  "encodings": [
+    {
+      "id": "date",
+      "name": "Date",
+      "roles": [
+        "continuous-dimension",
+        "discrete-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "letter-x",
+      "tooltip": "A date or period. Continuous MONTH(Date) works best; discrete periods like Q1 2025 also work. MTD/QTD/YTD need a real date."
+    },
+    {
+      "id": "value",
+      "name": "Value",
+      "dataType": "numeric",
+      "roles": [
+        "continuous-measure"
+      ],
+      "maxCount": 10,
+      "icon": "letter-y",
+      "tooltip": "The measure, e.g. SUM(Transaction Amount). Several measures: buttons on the chart switch between them (Format → Measures & filters; a distinct count is never rolled up to week / month)."
+    },
+    {
+      "id": "series",
+      "name": "Series",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "color",
+      "tooltip": "Optional. A dimension that splits the trend into several lines (up to 8; the rest are grouped as Other), like the Color shelf. Style each line in Format → Lines by group."
+    },
+    {
+      "id": "filters",
+      "name": "Filters",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 10,
+      "icon": "grid",
+      "tooltip": "Optional: up to 10 dimensions, a drop-down each above the chart (order and sorting in Format → Measures & filters). A distinct count (Customers) needs one value picked in each, or use Tableau's own filters."
+    }
+  ]
+}
