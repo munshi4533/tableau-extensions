@@ -150,3 +150,7 @@ body.is-updating #table { opacity: .55; transition: opacity .2s; }
 /* Change only: the change is the number, at the full size */
 .tt.chgonly .tt-c small { font-size: var(--cell-size); font-weight: 650; }
 .tt.chgonly .tt-c small.so { font-size: calc(var(--cell-size) - 1px); font-weight: 500; }
+.tt .mn { font-weight: 500; color: var(--ink-2); }
+.tt tr.mleaf + tr.mleaf td { border-top: 0; }
+.tt.mrows tr.leaf.first td { border-top: 1px solid var(--line); }
+.tt.mrows tr.sub + tr.sub:not(.first) td { border-top: 0; }

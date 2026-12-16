@@ -35,7 +35,8 @@
     rowSort: {}, // per Rows field: 'data' (as in Tableau) | 'custom' (rowOrder) | 'largest' | 'smallest' | 'az'
     rowOrder: {}, // per Rows field: its values in your order
     // buttons on the table
-    btnMeasure: true, btnShow: true, btnColor: true, btnGrain: true, btnRange: true, btnSort: true, btnSearch: true, btnDownload: true, btnCollapse: true,
+    layout: 'one', // one (a measure at a time, buttons switch) | rows (every measure as a row under each row)
+    btnLayout: true, btnMeasure: true, btnShow: true, btnColor: true, btnGrain: true, btnRange: true, btnSort: true, btnSearch: true, btnDownload: true, btnCollapse: true,
     measures: {}, // per measure name: { name, fmt, lower, color, additive }
     numFmt: 'auto', // auto | tableau | compact | full | dec1 | dec2
     heatColor: '#3156d3', upColor: '#1a7f37', downColor: '#c92a2a',
@@ -97,7 +98,7 @@
   }
 
   // what each setting is called in the viewer's choices: changing it in Format drops the viewer's own choice
-  const VIEW_OF = { showAs: 'show', color: 'color', grain: 'grain', lastN: 'range', sort: 'sort' };
+  const VIEW_OF = { layout: 'layout', showAs: 'show', color: 'color', grain: 'grain', lastN: 'range', sort: 'sort' };
   async function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
@@ -337,7 +338,7 @@
   function currentGrain () {
     if (!model.isDate) return null;
     const gs = grainsOffered(); const m = vMeasure();
-    if (!adds(m)) return model.native; // a distinct count or a %: never rolled up
+    if (!adds(m) && !rowsLayout()) return model.native; // a distinct count or a %: never rolled up
     const want = view.grain || (cfg.grain === 'auto' ? model.native : cfg.grain);
     return gs.includes(want) ? want : model.native;
   }
@@ -345,8 +346,9 @@
   const closedSet = () => new Set(Array.isArray(view.closed) ? view.closed : Array.isArray(cfg.closed) ? cfg.closed : []);
 
   // ================================================================ the table: periods × row tree
-  function computeTable () {
-    const m = vMeasure(); const mi = m.i; const g = currentGrain();
+  function computeTable (mArg, gArg) {
+    const m = mArg || vMeasure(); const mi = m.i; const g = gArg !== undefined ? gArg : currentGrain();
+    const blocked = !adds(m) && model.isDate && g !== model.native; // a distinct count can't be rolled up: its cells stay empty
     // filters on the table
     const ex = excluded();
     const cb = customBounds(); // your own dates (calendar)
@@ -374,7 +376,7 @@
       const k = model.isDate ? periodStart(r.t, g) : r.label; const c = colOf.get(k); if (c === undefined) return;
       const pk = r.path.join('\u001f');
       let lf = leaves.get(pk); if (!lf) { lf = { path: r.path, v: new Array(nc).fill(null), text: new Array(nc).fill(''), n: new Array(nc).fill(0), keys: Array.from({ length: nc }, () => []), seen: leaves.size }; leaves.set(pk, lf); }
-      const v = r.vals[mi]; if (v === null) return;
+      const v = blocked ? null : r.vals[mi]; if (v === null) { lf.keys[c].push(r.rowKey); return; }
       if (adds(m)) lf.v[c] = (lf.v[c] || 0) + v; else { lf.v[c] = lf.n[c] ? lf.v[c] : v; } // not additive: the one value of that cell (the data is at that grain)
       lf.n[c]++; lf.text[c] = lf.n[c] === 1 ? r.texts[mi] : ''; lf.keys[c].push(r.rowKey);
     });
@@ -416,7 +418,7 @@
     const sortTree = (nodes) => { if (!nodes.length) return; nodes.sort(makeSorter(nodes[0].level)); nodes.forEach((x) => { if (x.kids) sortTree(x.kids); }); };
     sortTree(tree);
     const grand = { name: 'Grand Total', v: sumArr(leafList.map((x) => x.v)), keys: keysArr(leafList) };
-    return { m, g, pers, partial, startFrom, nc, tree, grand, leafCount: leafList.length, recCount: recs.length, refCol, mixed };
+    return { m, g, blocked, pers, partial, startFrom, nc, tree, grand, leafCount: leafList.length, recCount: recs.length, refCol, mixed };
   }
 
   // ================================================================ render
@@ -433,24 +435,27 @@
   function renderInner (scroll) {
     if (model.error) { chrome(false); return showEmpty('<b>Something went wrong.</b><br>' + esc(model.error)); }
     if (model.empty) { chrome(false); return showEmpty(model.noData ? '<b>No data</b> for the current filters.' : `Drag ${model.need.join(' and ')} onto the Marks card.<br><span style="color:var(--ink-3)">Then up to 3 dimensions on <b>Rows</b> (e.g. Transaction Type, Sub Type), and optional <b>Filters</b>.</span>`); }
-    T = computeTable();
+    T = computeAll();
     chrome(true);
     if (!T.nc) { $('table').innerHTML = ''; showEmpty('<b>No data</b> for the filters picked on the table.'); return; }
-    const m = T.m; const show = vShow(); const col = vColor(); const nc = T.nc; const depth = Math.max(1, model.dims.length);
-    const closed = closedSet(); const canSum = adds(m);
+    const rows = !!T.rowsLayout; const show = vShow(); const col = vColor(); const nc = T.nc;
+    const depth = rows ? model.dims.length + 1 : Math.max(1, model.dims.length);
+    const mOf = (node) => node.m || T.m;
+    const closed = closedSet();
     const isPart = (i) => T.partial && i === nc - 1;
     const isStart = (i) => T.startFrom !== null && i === 0 && nc > 1; // the first period, only partly in the data
-    const hc = mColor(m);
-    const dimHead = model.dims.length ? model.dims.map((d, j) => `<th class="d d${j}" data-d="${j}">${esc(d.name)}</th>`).join('') : `<th class="d d0" data-d="0">${esc(mName(m))}</th>`;
-    let h = `<table class="tt ${cfg.colWidth === 'fill' ? '' : cfg.colWidth === 'custom' ? 'fixed fit' : 'fit'}${show === 'change' ? ' chgonly' : ''}"><thead><tr>${dimHead}`;
+    let dimHead = model.dims.map((d, j) => `<th class="d d${j}" data-d="${j}">${esc(d.name)}</th>`).join('');
+    if (rows) dimHead += `<th class="d d${depth - 1}" data-d="${depth - 1}">Measure</th>`; else if (!model.dims.length) dimHead = `<th class="d d0" data-d="0">${esc(mName(T.m))}</th>`;
+    let h = `<table class="tt ${cfg.colWidth === 'fill' ? '' : cfg.colWidth === 'custom' ? 'fixed fit' : 'fit'}${show === 'change' ? ' chgonly' : ''}${rows ? ' mrows' : ''}"><thead><tr>${dimHead}`;
     T.pers.forEach((p, i) => { h += `<th class="${isPart(i) ? 'cur' : isStart(i) ? 'start' : ''}">${esc(p.label)}${isPart(i) ? `<small>${esc(T.g ? TAG[T.g] : 'so far')}</small>` : isStart(i) ? `<small>from ${esc(dayText(T.startFrom))}</small>` : ''}</th>`; });
-    const totCol = cfg.totalCol && canSum; const avgCol = cfg.avgCol;
+    const totCol = cfg.totalCol && (rows ? model.meas.some(adds) : adds(T.m)); const avgCol = cfg.avgCol;
     if (totCol) h += '<th class="agg">Total</th>';
     if (avgCol) h += `<th class="${totCol ? '' : 'agg'}">Avg</th>`;
     if (cfg.showTrend) h += '<th class="spark">Trend</th>';
     h += '</tr></thead><tbody>';
     const complete = (v) => v.filter((x, i) => !isPart(i) && !isStart(i) && x !== null);
     const cellHtml = (node, i, kind, lo, hi) => {
+      const m = mOf(node); const hc = mColor(m);
       const v = node.v[i]; const part = isPart(i);
       if (v === null || v === undefined) return '<td><div class="tt-c empty"></div></td>';
       let prev = null; for (let j = i - 1; j >= 0; j--) if (node.v[j] !== null) { prev = isStart(j) ? null : node.v[j]; break; }
@@ -461,72 +466,98 @@
         if (col === 'heat' && hi > lo) { const a = (v - lo) / (hi - lo); bg = tint(hc, 0.07 + a * 0.5); } else if (col === 'heat') bg = tint(hc, 0.12);
         else if (col === 'updown' && g !== null && Math.abs(g) > 0.0005) bg = tint(isGood(m, g) ? cfg.upColor : cfg.downColor, Math.min(0.3, 0.08 + Math.abs(g) * (isPct(m) ? 4 : 0.8)));
       }
-      const main = show === 'change' ? (chg || '<span class="na">–</span>') : `<span>${esc(valText(m, v, kind === 'leaf' ? node.text[i] : ''))}</span>${show === 'both' ? chg : ''}`;
+      const main = show === 'change' ? (chg || '<span class="na">–</span>') : `<span>${esc(valText(m, v, kind === 'leaf' && node.text ? node.text[i] : ''))}</span>${show === 'both' ? chg : ''}`;
       return `<td><div class="tt-c${part ? ' partial' : ''}${isStart(i) ? ' startp' : ''}"${bg ? ` style="background:${bg}"` : ''} data-n="${node.__id}" data-i="${i}">${main}</div></td>`;
     };
     const aggCells = (node) => {
-      let s = '';
+      const m = mOf(node); let s = '';
       const done = complete(node.v);
-      if (totCol) s += `<td class="agg"><div class="tt-c tot">${esc(valText(m, node.v.reduce((a, x) => a + (x || 0), 0)))}</div></td>`;
+      if (totCol) s += adds(m) ? `<td class="agg"><div class="tt-c tot">${esc(valText(m, node.v.reduce((a, x) => a + (x || 0), 0)))}</div></td>` : '<td class="agg"></td>';
       if (avgCol) s += `<td class="${totCol ? '' : 'agg'}"><div class="tt-c tot">${done.length ? esc(valText(m, done.reduce((a, x) => a + x, 0) / done.length)) : '–'}</div></td>`;
       return s;
     };
+    const blankCells = () => T.pers.map(() => '<td></td>').join('') + (totCol ? '<td></td>' : '') + (avgCol ? '<td></td>' : '') + (cfg.showTrend ? '<td class="spark"></td>' : '');
     const nodes = []; // id → node (tooltip / click)
     const reg = (node) => { node.__id = nodes.length; nodes.push(node); return node.__id; };
     const nameCells = (labels, cls) => labels.map((t, j) => `<td class="d d${j} ${cls || ''}">${t}</td>`).join('');
+    const sparkCell = (node) => (cfg.showTrend ? `<td class="spark">${spark(node.v, mColor(mOf(node)))}</td>` : '');
+    const blank = () => { const l = []; for (let j = 0; j < depth; j++) l.push(''); return l; };
+    const takePending = (labels, parents) => parents.forEach((p, j) => { if (p.firstPending) { labels[j] = p.firstPending; p.firstPending = ''; } });
+    // one total row (a group total, or the grand total) for one measure
+    const totalRow = (s, labels, cls) => { reg(s); h += `<tr class="${cls}">${nameCells(labels)}${s.v.map((_, i) => cellHtml(s, i, cls.includes('grand') ? 'grand' : 'sub')).join('')}${aggCells(s)}${sparkCell(s)}</tr>`; };
     function emit (node, parents) {
       if (node.leaf) {
         reg(node);
         const done = complete(node.v); const lo = Math.min(...done); const hi = Math.max(...done);
-        const labels = []; for (let j = 0; j < depth; j++) labels.push(j === depth - 1 ? `<span class="nm">${esc(node.name)}</span>` : '');
-        parents.forEach((p, j) => { if (p.firstPending) { labels[j] = p.firstPending; p.firstPending = ''; } });
-        h += `<tr class="leaf${parents.some((p) => p.startRow) ? ' first' : ''}">${nameCells(labels)}${node.v.map((_, i) => cellHtml(node, i, 'leaf', lo, hi)).join('')}${aggCells(node)}${cfg.showTrend ? `<td class="spark">${spark(node.v, hc)}</td>` : ''}</tr>`;
+        const labels = blank(); labels[depth - 1] = `<span class="nm${node.m && rows ? ' mn' : ''}">${esc(node.name)}</span>`;
+        takePending(labels, parents);
+        h += `<tr class="leaf${parents.some((p) => p.startRow) ? ' first' : ''}${rows && node.m ? ' mleaf' : ''}">${nameCells(labels)}${node.v.map((_, i) => cellHtml(node, i, 'leaf', lo, hi)).join('')}${aggCells(node)}${sparkCell(node)}</tr>`;
         parents.forEach((p) => { p.startRow = false; });
         return;
       }
-      const id = reg(node); const key = node.path.join('\u001f'); const isClosed = closed.has(key);
+      reg(node);
+      if (node.isMeas) { // all measures as rows: the row's name, then a row per measure
+        node.firstPending = `<b>${esc(node.name)}</b>`; node.startRow = true;
+        node.kids.forEach((k) => emit(k, parents.concat(node)));
+        return;
+      }
+      const key = node.path.join('\u001f'); const isClosed = closed.has(key);
       const tog = cfg.btnCollapse ? `<span class="tog" data-tog="${esc(key)}" title="${isClosed ? 'Open' : 'Close'}">${isClosed ? '+' : '−'}</span>` : '';
       const head = `${tog}<b>${esc(node.name)}</b>`;
-      const showSub = canSum && (cfg.subtotals || isClosed);
+      const subs = rows ? (node.sub || []) : (adds(T.m) ? [node] : []);
+      const totLabel = (s, k, closedRow) => { const l = blank(); if (closedRow && k === 0) { takePending(l, parents); l[node.level] = head; } const tl = closedRow ? `Total <i>(${countLeaves(node)})</i>` : 'Total'; if (rows) { if (k === 0) l[Math.min(node.level + 1, depth - 2)] = `<span class="tot-l">${tl}</span>`; l[depth - 1] = `<span class="tot-l mn">${esc(mName(s.m))}</span>`; } else l[node.level + 1 < depth ? node.level + 1 : depth - 1] = `<span class="tot-l">${tl}</span>`; if (closedRow && k === 0 && node.level === depth - 1) l[node.level] = head; return l; };
       if (isClosed) {
-        const labels = []; for (let j = 0; j < depth; j++) labels.push('');
-        parents.forEach((p, j) => { if (p.firstPending) { labels[j] = p.firstPending; p.firstPending = ''; } });
-        labels[node.level] = head; labels[depth - 1] = node.level === depth - 1 ? head : `<span class="tot-l">Total <i>(${countLeaves(node)})</i></span>`;
-        h += `<tr class="sub closed first lv${node.level}">${nameCells(labels)}${canSum ? node.v.map((_, i) => cellHtml(node, i, 'sub')).join('') + aggCells(node) : T.pers.map(() => '<td></td>').join('') + (totCol ? '<td></td>' : '') + (avgCol ? '<td></td>' : '')}${cfg.showTrend ? `<td class="spark">${canSum ? spark(node.v, hc) : ''}</td>` : ''}</tr>`;
+        if (!subs.length) { const l = blank(); takePending(l, parents); l[node.level] = head; h += `<tr class="sub closed first lv${node.level}">${nameCells(l)}${blankCells()}</tr>`; return; }
+        subs.forEach((s, k) => totalRow(s, totLabel(s, k, true), `sub closed lv${node.level}${k === 0 ? ' first' : ''}`));
         return;
       }
       node.firstPending = head; node.startRow = true;
       node.kids.forEach((k) => emit(k, parents.concat(node)));
-      if (showSub && node.kids.length > 1) {
-        const labels = []; for (let j = 0; j < depth; j++) labels.push('');
-        labels[node.level + 1 < depth ? node.level + 1 : depth - 1] = `<span class="tot-l">Total</span>`;
-        h += `<tr class="sub lv${node.level}">${nameCells(labels)}${node.v.map((_, i) => cellHtml(node, i, 'sub')).join('')}${aggCells(node)}${cfg.showTrend ? `<td class="spark">${spark(node.v, hc)}</td>` : ''}</tr>`;
-      }
-      void id;
+      if (cfg.subtotals && countLeaves(node) > 1) subs.forEach((s, k) => totalRow(s, totLabel(s, k, false), `sub lv${node.level}`));
     }
     T.tree.forEach((node) => emit(node, []));
-    if (cfg.grandTotal && canSum && T.leafCount > 1) {
-      reg(T.grand);
-      const labels = []; for (let j = 0; j < depth; j++) labels.push(''); labels[0] = '<b>Grand Total</b>';
-      h += `<tr class="grand first">${nameCells(labels)}${T.grand.v.map((_, i) => cellHtml(T.grand, i, 'grand')).join('')}${aggCells(T.grand)}${cfg.showTrend ? `<td class="spark">${spark(T.grand.v, hc)}</td>` : ''}</tr>`;
-    }
+    if (cfg.grandTotal && T.leafCount > 1) T.grands.forEach((gn, k) => { const l = blank(); l[0] = k === 0 ? '<b>Grand Total</b>' : ''; if (rows) l[depth - 1] = `<b class="mn">${esc(mName(gn.m))}</b>`; totalRow(gn, l, `grand${k === 0 ? ' first' : ''}`); });
     h += '</tbody></table>';
     T.nodes = nodes;
     const wrap = $('table'); wrap.innerHTML = h;
     stickLeft();
     // keep the reader's scroll while it is the same table; else open at the latest period
-    const colsKey = T.pers.map((p) => p.label).join('|') + '#' + model.dims.length;
+    const colsKey = T.pers.map((p) => p.label).join('|') + '#' + depth;
     if (colsKey === lastColsKey) { wrap.scrollLeft = scroll.l; wrap.scrollTop = scroll.t; } else wrap.scrollLeft = wrap.scrollWidth;
     lastColsKey = colsKey;
     const notes = [];
-    if (!canSum && (cfg.subtotals || cfg.grandTotal || cfg.totalCol)) notes.push(`${mName(m)} does not add up (a % or a distinct count): no totals, no week / month roll-up.`);
-    if (T.mixed) notes.push(`Some ${mName(m)} cells are empty: the sheet has several rows for them (e.g. a Filters field) and a distinct count can't be added up. Pick one value in the filter, or remove the field.`);
+    if (!rows && !adds(T.m) && (cfg.subtotals || cfg.grandTotal || cfg.totalCol)) notes.push(`${mName(T.m)} does not add up (a % or a distinct count): no totals, no week / month roll-up.`);
+    if (rows && T.blocked.length) notes.push(`${T.blocked.join(', ')}: hidden at ${GRAIN_NAME[T.g].toLowerCase()} level (a distinct count can't be added up); back at ${GRAIN_NAME[model.native].toLowerCase()} level.`);
+    if (rows && model.meas.some((x) => !adds(x) && !T.blocked.includes(mName(x)))) notes.push(`${model.meas.filter((x) => !adds(x)).map(mName).join(', ')}: no totals (does not add up).`);
+    if (T.mixed) notes.push('Some distinct-count cells are empty: the sheet has several rows for them (e.g. a Filters field). Pick one value in the filter, or remove the field.');
     if (view.q) notes.push(`Search: "${view.q}" · ${T.leafCount} rows`);
     $('note').textContent = notes.join('   ');
     paintSelection();
   }
+  // every measure as rows (Type › Sub Type › Measure): one table per measure, joined on the row
+  const rowsLayout = () => !!(model && model.meas && model.meas.length > 1 && (view.layout || cfg.layout) === 'rows');
+  function computeAll () {
+    if (!rowsLayout()) { const t = computeTable(); t.grands = adds(t.m) ? [{ ...t.grand, m: t.m }] : []; return t; }
+    const g = currentGrain();
+    const tabs = model.meas.map((mm) => computeTable(mm, g));
+    const base = tabs[0]; const nc = base.nc;
+    const maps = tabs.map((t) => { const mp = new Map(); const walk = (n) => { mp.set((n.path || []).join('\u001f') + (n.leaf ? '\u0002' : ''), n); if (n.kids) n.kids.forEach(walk); }; t.tree.forEach(walk); return mp; });
+    const empty = () => ({ v: new Array(nc).fill(null), text: new Array(nc).fill(''), keys: Array.from({ length: nc }, () => []) });
+    let tree;
+    if (!model.dims.length) tree = tabs.filter((t) => !t.blocked).map((t) => [t, model.meas.indexOf(t.m)]).map(([t, j]) => ({ ...(t.tree[0] || empty()), name: mName(model.meas[j]), m: model.meas[j], level: 0, leaf: true, seen: j }));
+    else {
+      const conv = (n) => {
+        const key = n.path.join('\u001f');
+        if (n.leaf) return { name: n.name, level: n.level, path: n.path, isMeas: true, seen: n.seen, kids: tabs.map((t, j) => { if (t.blocked) return null; const x = maps[j].get(key + '\u0002') || empty(); return { leaf: true, name: mName(model.meas[j]), level: n.level + 1, path: n.path, m: model.meas[j], v: x.v, text: x.text, keys: x.keys }; }).filter(Boolean) };
+        return { name: n.name, level: n.level, path: n.path, seen: n.seen, kids: n.kids.map(conv), sub: tabs.map((t, j) => { const mm = model.meas[j]; if (!adds(mm)) return null; const x = maps[j].get(key) || empty(); return { name: 'Total', path: n.path, m: mm, v: x.v, keys: x.keys }; }).filter(Boolean) };
+      };
+      tree = base.tree.map(conv);
+    }
+    const grands = tabs.map((t, j) => (adds(model.meas[j]) ? { ...t.grand, m: model.meas[j] } : null)).filter(Boolean);
+    return { ...base, m: model.meas[0], tree, grands, rowsLayout: true, blocked: tabs.filter((t) => t.blocked).map((t) => mName(t.m)), mixed: tabs.some((t) => t.mixed) };
+  }
   let lastColsKey = '';
-  function countLeaves (node) { return node.kids ? node.kids.reduce((a, k) => a + countLeaves(k), 0) : 1; }
+  function countLeaves (node) { return node.kids && !node.isMeas ? node.kids.reduce((a, k) => a + countLeaves(k), 0) : 1; }
   // the row-name columns stay on the left while the table scrolls: each one starts where the one before ends
   function stickLeft () {
     const tb = document.querySelector('table.tt'); if (!tb) return;
@@ -558,7 +589,7 @@
   function heading () {
     const hd = $('heading');
     if (!cfg.showTitle || !model || model.empty || model.error || !T) { hd.innerHTML = ''; return; }
-    const m = T.m; const t = cfg.title ? fillParams(cfg.title) : mName(m);
+    const m = T.m; const t = cfg.title ? fillParams(cfg.title) : T.rowsLayout ? model.meas.map(mName).join(' · ') : mName(m);
     const range = T.pers.length ? `${T.pers[0].label} – ${T.pers[T.pers.length - 1].label} · ${T.pers.length} ${T.g ? GRAIN_NAME[T.g].toLowerCase() + (T.pers.length === 1 ? '' : 's') : 'periods'}` : '';
     const sub = cfg.subtitle ? fillParams(cfg.subtitle) : range;
     hd.innerHTML = `<span class="tt-ico">${ICON}</span><div class="tt-titles"><div class="tt-title">${esc(t)}</div>${sub ? `<div class="tt-sub">${esc(sub)}</div>` : ''}</div>`;
@@ -569,9 +600,10 @@
     if (!on) { ctl.innerHTML = ''; fl.innerHTML = ''; fl.hidden = true; $('note').textContent = ''; return; }
     const seg = (name, cur, items) => `<span class="tt-seg" data-ctl="${name}">${items.map(([v, t, ic]) => `<button type="button" data-v="${esc(v)}" class="${String(v) === String(cur) ? 'on' : ''}${ic ? ' ic' : ''}"${ic ? ' title="Pick dates"' : ''}>${ic || ''}${t ? `<span>${esc(t)}</span>` : ''}</button>`).join('')}</span>`;
     let html = '';
-    if (cfg.btnMeasure && model.meas.length > 1) html += seg('measure', vMeasure().id, model.meas.map((m) => [m.id, mName(m)]));
+    if (cfg.btnLayout && model.meas.length > 1) html += seg('layout', rowsLayout() ? 'rows' : 'one', [['one', 'One measure'], ['rows', 'All measures']]);
+    if (cfg.btnMeasure && model.meas.length > 1 && !rowsLayout()) html += seg('measure', vMeasure().id, model.meas.map((m) => [m.id, mName(m)]));
     const gs = grainsOffered();
-    if (cfg.btnGrain && gs.length > 1 && adds(vMeasure())) html += seg('grain', currentGrain(), gs.map((g) => [g, GRAIN_NAME[g]]));
+    if (cfg.btnGrain && gs.length > 1 && (rowsLayout() || adds(vMeasure()))) html += seg('grain', currentGrain(), gs.map((g) => [g, GRAIN_NAME[g]]));
     if (cfg.btnShow) html += seg('show', vShow(), [['value', 'Value'], ['both', 'Value + change'], ['change', 'Change']]);
     if (cfg.btnColor) html += seg('color', vColor(), [['heat', 'Heat'], ['updown', 'Up / down'], ['off', 'Off']]);
     if (cfg.btnRange) {
@@ -703,16 +735,20 @@
 
   // ---------------------------------------------------------------- download
   function tableRows () {
-    const m = T.m; const depth = Math.max(1, model.dims.length);
-    const head = (model.dims.length ? model.dims.map((d) => d.name) : ['Row']).concat(T.pers.map((p, i) => p.label + (T.partial && i === T.nc - 1 ? ` (${T.g ? TAG[T.g] : 'so far'})` : '')));
+    const rows = !!T.rowsLayout; const depth = model.dims.length;
+    const num = (v) => (v === null || v === undefined ? '' : +v.toFixed(6));
+    const head = (depth ? model.dims.map((d) => d.name) : []).concat(rows || !depth ? ['Measure'] : []).concat(T.pers.map((p, i) => p.label + (T.partial && i === T.nc - 1 ? ` (${T.g ? TAG[T.g] : 'so far'})` : '')));
     const out = [head];
+    const pad = (names) => { const a = names.slice(0, depth); while (a.length < depth) a.push(''); return a; };
+    const line = (names, m, v) => out.push(pad(names).concat(rows || !depth ? [mName(m)] : []).concat(v.map(num)));
     const walk = (node) => {
-      if (node.leaf) { const names = node.path.length ? node.path.slice(0, depth) : [node.name]; out.push(names.concat(node.v.map((v) => (v === null ? '' : +v.toFixed(6))))); return; }
+      if (node.leaf) { line(node.path, node.m || T.m, node.v); return; }
       node.kids.forEach(walk);
-      if (adds(m) && cfg.subtotals && node.kids.length > 1) { const names = node.path.concat(['Total']); while (names.length < depth) names.push(''); out.push(names.slice(0, depth).concat(node.v.map((v) => (v === null ? '' : +v.toFixed(6))))); }
+      if (node.isMeas || !cfg.subtotals || countLeaves(node) < 2) return;
+      (rows ? node.sub || [] : adds(T.m) ? [node] : []).forEach((sn) => line(node.path.concat(['Total']), sn.m || T.m, sn.v));
     };
     T.tree.forEach(walk);
-    if (adds(m) && cfg.grandTotal) { const names = ['Grand Total']; while (names.length < depth) names.push(''); out.push(names.concat(T.grand.v.map((v) => (v === null ? '' : +v.toFixed(6))))); }
+    if (cfg.grandTotal) T.grands.forEach((gn) => line(['Grand Total'], gn.m, gn.v));
     return out;
   }
   async function download (kind) {
@@ -741,15 +777,18 @@
   // ---------------------------------------------------------------- tooltip
   document.addEventListener('mousemove', (e) => {
     const c = e.target.closest && e.target.closest('.tt-c[data-n]'); if (!c || !T || !T.nodes) { hideTooltip(); return; }
-    const node = T.nodes[+c.dataset.n]; const i = +c.dataset.i; const m = T.m; const v = node.v[i]; if (v === null || v === undefined) return;
+    const node = T.nodes[+c.dataset.n]; const i = +c.dataset.i; const m = node.m || T.m; const v = node.v[i]; if (v === null || v === undefined) return;
+    const gTot = T.grands.find((x) => x.m === m); const isGrand = T.grands.includes(node);
     const part = T.partial && i === T.nc - 1;
     const row = (l, r) => `<div class="tt-tt-row"><span>${l}</span>${r}</div>`;
-    const name = node === T.grand ? 'Grand Total' : node.leaf ? (node.path.length ? node.path.join(' › ') : mName(m)) : node.path.join(' › ') + ' · Total';
+    const name = isGrand ? 'Grand Total' : node.leaf ? (node.path.length ? node.path.join(' › ') : mName(m)) : node.path.join(' › ') + ' · Total';
     let html = `<div class="tt-tt-head">${esc(name)}</div><div class="tt-tt-sub">${esc(T.pers[i].label)}${part ? ` (${esc(T.g ? TAG[T.g] : 'so far')}, not complete)` : ''}${T.startFrom !== null && i === 0 && T.nc > 1 ? ` (from ${esc(dayText(T.startFrom))}, where the data starts)` : ''} · ${esc(mName(m))}</div>`;
-    html += row('Value', `<b>${esc(valText(m, v, node.leaf ? node.text[i] : ''))}</b>`);
+    html += row('Value', `<b>${esc(valText(m, v, node.leaf && node.text ? node.text[i] : ''))}</b>`);
     let pj = -1; for (let j = i - 1; j >= 0; j--) if (node.v[j] !== null) { pj = T.startFrom !== null && j === 0 ? -1 : j; break; }
     if (pj >= 0) { const g = change(m, v, node.v[pj]); if (g !== null) html += row(`vs ${esc(T.pers[pj].label)}`, `<span class="${isGood(m, g) ? 'up' : 'down'}">${esc(chgText(m, g, true))}</span>`); }
-    if (adds(m) && node !== T.grand && T.grand.v[i]) html += row('Share of Grand Total', `<b>${(v / T.grand.v[i] * 100).toFixed(1)}%</b>`);
+    if (adds(m) && !isGrand && gTot && gTot.v[i]) html += row('Share of Grand Total', `<b>${(v / gTot.v[i] * 100).toFixed(1)}%</b>`);
+    // all measures as rows: the other measures of the same row and date
+    if (T.rowsLayout && node.leaf && node.m) { const sib = T.nodes.filter((x) => x.leaf && x.m && x !== node && x.path === node.path); sib.forEach((x) => { if (x.v[i] !== null) html += row(esc(mName(x.m)), `<b>${esc(valText(x.m, x.v[i]))}</b>`); }); }
     const done = node.v.filter((x, j) => x !== null && !(T.partial && j === T.nc - 1) && !(T.startFrom !== null && j === 0 && T.nc > 1));
     if (done.length > 1) {
       html += row('Average', `<b>${esc(valText(m, done.reduce((a, x) => a + x, 0) / done.length))}</b>`);
@@ -804,6 +843,7 @@
     if (!authoring()) return;
     const next = { ...cfg };
     if (view.measure) next.measure = view.measure;
+    if (view.layout) next.layout = view.layout;
     if (view.show) next.showAs = view.show;
     if (view.color) next.color = view.color;
     if (view.grain) next.grain = view.grain;

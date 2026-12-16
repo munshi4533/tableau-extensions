@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.7" />
+  <meta name="ext-version" content="1.1.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Trend Table</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.7" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.7"></script>
-  <script src="../../shared/param-bar.js?v=1.0.7"></script>
-  <script src="../../shared/pointer-sort.js?v=1.0.7"></script>
-  <script src="./format.js?v=1.0.7" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.1.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.1.0"></script>
+  <script src="../../shared/param-bar.js?v=1.1.0"></script>
+  <script src="../../shared/pointer-sort.js?v=1.1.0"></script>
+  <script src="./format.js?v=1.1.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -58,6 +58,7 @@
         <section>
           <h2>Cells</h2>
           <div class="fx-grid">
+            <label class="fx-field">Measures <select name="layout"><option value="one">One at a time (buttons switch)</option><option value="rows">All as rows (under each row)</option></select></label>
             <label class="fx-field">Show <select name="showAs"><option value="value">Value</option><option value="both">Value + change</option><option value="change">Change</option></select></label>
             <label class="fx-field">Color <select name="color"><option value="heat">Heat map (each row on its own)</option><option value="updown">Up / down vs the period before</option><option value="off">Off</option></select></label>
             <label class="fx-field">Rows <select name="sort"><option value="data">Each field as set in Rows</option><option value="largest">Largest first (latest complete period)</option><option value="smallest">Smallest first</option><option value="az">A–Z</option></select></label>
@@ -84,6 +85,7 @@
       <div class="fx-tab" data-pane="buttons" hidden>
         <section>
           <h2>Buttons on the table</h2>
+          <label class="fx-check"><input type="checkbox" name="btnLayout" /> One measure / All measures (with several measures)</label>
           <label class="fx-check"><input type="checkbox" name="btnMeasure" /> Measure switch (with several measures)</label>
           <label class="fx-check"><input type="checkbox" name="btnGrain" /> Day / Week / Month / Quarter / Year</label>
           <div id="grainList" class="fx-sub"></div>
