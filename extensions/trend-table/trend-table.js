@@ -359,11 +359,13 @@
     });
     let pers = [...pmap.values()].sort((a, b) => (model.isDate ? a.t - b.t : a.seen - b.seen));
     if (model.isDate) pers.forEach((p) => { p.label = periodLabel(p.t, g); p.end = periodEnd(p.t, g); });
-    // rolled up: a first week / month the data starts in the middle of is not a whole period: left out
-    if (model.isDate && !cb && g !== model.native && pers.length > 1) { const first = Math.min(...recs.map((r) => r.t)); if (first > pers[0].t) pers = pers.slice(1); }
+    // rolled up: the data may start in the middle of the first week / month / year — that column is kept and marked
+    // "from <date>" (not a whole period: no change vs it, no heat)
+    let startFrom = null;
+    if (model.isDate && g !== model.native && pers.length) { const first = Math.min(...recs.map((r) => r.t)); if (first > pers[0].t) startFrom = first; }
     const lastP = pers[pers.length - 1];
     const partial = !!lastP && (cfg.partial === 'yes' || (cfg.partial === 'auto' && model.isDate && todayUTC() >= lastP.t && todayUTC() <= lastP.end));
-    const n = vN(); if (n !== 'custom' && n > 0 && pers.length > n) pers = pers.slice(-n);
+    const n = vN(); if (n !== 'custom' && n > 0 && pers.length > n) { pers = pers.slice(-n); startFrom = null; }
     const colOf = new Map(pers.map((p, i) => [p.k, i]));
     const nc = pers.length;
     // leaves: one per row path
@@ -414,7 +416,7 @@
     const sortTree = (nodes) => { if (!nodes.length) return; nodes.sort(makeSorter(nodes[0].level)); nodes.forEach((x) => { if (x.kids) sortTree(x.kids); }); };
     sortTree(tree);
     const grand = { name: 'Grand Total', v: sumArr(leafList.map((x) => x.v)), keys: keysArr(leafList) };
-    return { m, g, pers, partial, nc, tree, grand, leafCount: leafList.length, recCount: recs.length, refCol, mixed };
+    return { m, g, pers, partial, startFrom, nc, tree, grand, leafCount: leafList.length, recCount: recs.length, refCol, mixed };
   }
 
   // ================================================================ render
@@ -437,29 +439,30 @@
     const m = T.m; const show = vShow(); const col = vColor(); const nc = T.nc; const depth = Math.max(1, model.dims.length);
     const closed = closedSet(); const canSum = adds(m);
     const isPart = (i) => T.partial && i === nc - 1;
+    const isStart = (i) => T.startFrom !== null && i === 0 && nc > 1; // the first period, only partly in the data
     const hc = mColor(m);
     const dimHead = model.dims.length ? model.dims.map((d, j) => `<th class="d d${j}" data-d="${j}">${esc(d.name)}</th>`).join('') : `<th class="d d0" data-d="0">${esc(mName(m))}</th>`;
     let h = `<table class="tt ${cfg.colWidth === 'fill' ? '' : cfg.colWidth === 'custom' ? 'fixed fit' : 'fit'}"><thead><tr>${dimHead}`;
-    T.pers.forEach((p, i) => { h += `<th class="${isPart(i) ? 'cur' : ''}">${esc(p.label)}${isPart(i) ? `<small>${esc(T.g ? TAG[T.g] : 'so far')}</small>` : ''}</th>`; });
+    T.pers.forEach((p, i) => { h += `<th class="${isPart(i) ? 'cur' : isStart(i) ? 'start' : ''}">${esc(p.label)}${isPart(i) ? `<small>${esc(T.g ? TAG[T.g] : 'so far')}</small>` : isStart(i) ? `<small>from ${esc(dayText(T.startFrom))}</small>` : ''}</th>`; });
     const totCol = cfg.totalCol && canSum; const avgCol = cfg.avgCol;
     if (totCol) h += '<th class="agg">Total</th>';
     if (avgCol) h += `<th class="${totCol ? '' : 'agg'}">Avg</th>`;
     if (cfg.showTrend) h += '<th class="spark">Trend</th>';
     h += '</tr></thead><tbody>';
-    const complete = (v) => v.filter((x, i) => !isPart(i) && x !== null);
+    const complete = (v) => v.filter((x, i) => !isPart(i) && !isStart(i) && x !== null);
     const cellHtml = (node, i, kind, lo, hi) => {
       const v = node.v[i]; const part = isPart(i);
       if (v === null || v === undefined) return '<td><div class="tt-c empty"></div></td>';
-      let prev = null; for (let j = i - 1; j >= 0; j--) if (node.v[j] !== null) { prev = node.v[j]; break; }
+      let prev = null; for (let j = i - 1; j >= 0; j--) if (node.v[j] !== null) { prev = isStart(j) ? null : node.v[j]; break; }
       const g = part ? null : change(m, v, prev);
       const chg = part ? '<small class="so">so far</small>' : g === null ? '' : `<small class="${isGood(m, g) ? 'up' : 'down'}">${g > 0 ? '▲' : g < 0 ? '▼' : ''} ${esc(chgText(m, g))}</small>`;
       let bg = '';
-      if (kind === 'leaf' && !part) {
+      if (kind === 'leaf' && !part && !isStart(i)) {
         if (col === 'heat' && hi > lo) { const a = (v - lo) / (hi - lo); bg = tint(hc, 0.07 + a * 0.5); } else if (col === 'heat') bg = tint(hc, 0.12);
         else if (col === 'updown' && g !== null && Math.abs(g) > 0.0005) bg = tint(isGood(m, g) ? cfg.upColor : cfg.downColor, Math.min(0.3, 0.08 + Math.abs(g) * (isPct(m) ? 4 : 0.8)));
       }
       const main = show === 'change' ? (chg || '<span class="na">–</span>') : `<span>${esc(valText(m, v, kind === 'leaf' ? node.text[i] : ''))}</span>${show === 'both' ? chg : ''}`;
-      return `<td><div class="tt-c${part ? ' partial' : ''}"${bg ? ` style="background:${bg}"` : ''} data-n="${node.__id}" data-i="${i}">${main}</div></td>`;
+      return `<td><div class="tt-c${part ? ' partial' : ''}${isStart(i) ? ' startp' : ''}"${bg ? ` style="background:${bg}"` : ''} data-n="${node.__id}" data-i="${i}">${main}</div></td>`;
     };
     const aggCells = (node) => {
       let s = '';
@@ -536,7 +539,7 @@
     heads.forEach((th, j) => { if (j === heads.length - 1) tb.querySelectorAll('.d' + j).forEach((c) => c.classList.add('edge')); });
   }
   function spark (vals, color) {
-    const done = vals.map((v, i) => (T.partial && i === vals.length - 1 ? null : v));
+    const done = vals.map((v, i) => ((T.partial && i === vals.length - 1) || (T.startFrom !== null && i === 0 && vals.length > 1) ? null : v));
     const pts = done.map((v, i) => [i, v]).filter((p) => p[1] !== null);
     if (pts.length < 2) return '';
     const w = 86; const hh = 24; const lo = Math.min(...pts.map((p) => p[1])); const hi = Math.max(...pts.map((p) => p[1]));
@@ -742,12 +745,12 @@
     const part = T.partial && i === T.nc - 1;
     const row = (l, r) => `<div class="tt-tt-row"><span>${l}</span>${r}</div>`;
     const name = node === T.grand ? 'Grand Total' : node.leaf ? (node.path.length ? node.path.join(' › ') : mName(m)) : node.path.join(' › ') + ' · Total';
-    let html = `<div class="tt-tt-head">${esc(name)}</div><div class="tt-tt-sub">${esc(T.pers[i].label)}${part ? ` (${esc(T.g ? TAG[T.g] : 'so far')}, not complete)` : ''} · ${esc(mName(m))}</div>`;
+    let html = `<div class="tt-tt-head">${esc(name)}</div><div class="tt-tt-sub">${esc(T.pers[i].label)}${part ? ` (${esc(T.g ? TAG[T.g] : 'so far')}, not complete)` : ''}${T.startFrom !== null && i === 0 && T.nc > 1 ? ` (from ${esc(dayText(T.startFrom))}, where the data starts)` : ''} · ${esc(mName(m))}</div>`;
     html += row('Value', `<b>${esc(valText(m, v, node.leaf ? node.text[i] : ''))}</b>`);
-    let pj = -1; for (let j = i - 1; j >= 0; j--) if (node.v[j] !== null) { pj = j; break; }
+    let pj = -1; for (let j = i - 1; j >= 0; j--) if (node.v[j] !== null) { pj = T.startFrom !== null && j === 0 ? -1 : j; break; }
     if (pj >= 0) { const g = change(m, v, node.v[pj]); if (g !== null) html += row(`vs ${esc(T.pers[pj].label)}`, `<span class="${isGood(m, g) ? 'up' : 'down'}">${esc(chgText(m, g, true))}</span>`); }
     if (adds(m) && node !== T.grand && T.grand.v[i]) html += row('Share of Grand Total', `<b>${(v / T.grand.v[i] * 100).toFixed(1)}%</b>`);
-    const done = node.v.filter((x, j) => x !== null && !(T.partial && j === T.nc - 1));
+    const done = node.v.filter((x, j) => x !== null && !(T.partial && j === T.nc - 1) && !(T.startFrom !== null && j === 0 && T.nc > 1));
     if (done.length > 1) {
       html += row('Average', `<b>${esc(valText(m, done.reduce((a, x) => a + x, 0) / done.length))}</b>`);
       if (!part) html += row('Rank', `<b>#${[...done].sort((a, b) => (ms(m).lower ? a - b : b - a)).indexOf(v) + 1} of ${done.length}</b>`);

@@ -145,3 +145,5 @@ body.is-updating #table { opacity: .55; transition: opacity .2s; }
 .tt-cal-foot button.go { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .tt-seg button.ic { display: inline-flex; align-items: center; gap: 5px; }
 .tt-seg button.ic svg { width: 14px; height: 14px; flex: none; }
+.tt thead th.start small { display: block; font-size: 9.5px; font-weight: 600; color: var(--ink-3); }
+.tt-c.startp { border: 1px dashed #d4d6dc; background: #fafafb !important; }
