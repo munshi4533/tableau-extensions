@@ -147,3 +147,6 @@ body.is-updating #table { opacity: .55; transition: opacity .2s; }
 .tt-seg button.ic svg { width: 14px; height: 14px; flex: none; }
 .tt thead th.start small { display: block; font-size: 9.5px; font-weight: 600; color: var(--ink-3); }
 .tt-c.startp { border: 1px dashed #d4d6dc; background: #fafafb !important; }
+/* Change only: the change is the number, at the full size */
+.tt.chgonly .tt-c small { font-size: var(--cell-size); font-weight: 650; }
+.tt.chgonly .tt-c small.so { font-size: calc(var(--cell-size) - 1px); font-weight: 500; }

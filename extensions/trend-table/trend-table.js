@@ -442,7 +442,7 @@
     const isStart = (i) => T.startFrom !== null && i === 0 && nc > 1; // the first period, only partly in the data
     const hc = mColor(m);
     const dimHead = model.dims.length ? model.dims.map((d, j) => `<th class="d d${j}" data-d="${j}">${esc(d.name)}</th>`).join('') : `<th class="d d0" data-d="0">${esc(mName(m))}</th>`;
-    let h = `<table class="tt ${cfg.colWidth === 'fill' ? '' : cfg.colWidth === 'custom' ? 'fixed fit' : 'fit'}"><thead><tr>${dimHead}`;
+    let h = `<table class="tt ${cfg.colWidth === 'fill' ? '' : cfg.colWidth === 'custom' ? 'fixed fit' : 'fit'}${show === 'change' ? ' chgonly' : ''}"><thead><tr>${dimHead}`;
     T.pers.forEach((p, i) => { h += `<th class="${isPart(i) ? 'cur' : isStart(i) ? 'start' : ''}">${esc(p.label)}${isPart(i) ? `<small>${esc(T.g ? TAG[T.g] : 'so far')}</small>` : isStart(i) ? `<small>from ${esc(dayText(T.startFrom))}</small>` : ''}</th>`; });
     const totCol = cfg.totalCol && canSum; const avgCol = cfg.avgCol;
     if (totCol) h += '<th class="agg">Total</th>';
