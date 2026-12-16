@@ -9,7 +9,7 @@
   const form = document.getElementById('form');
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NUM = new Set(['lastN', 'weekStart', 'radius', 'colPx', 'titleSize', 'numSize', 'nameSize', 'headSize', 'subtitleSize']);
+  const NUM = new Set(['weekStart', 'radius', 'colPx', 'titleSize', 'numSize', 'nameSize', 'headSize', 'subtitleSize']);
   const SKIP = new Set(['measures', 'params', 'paramOrder', 'paramStyle', 'paramLabel', 'grains', 'filters', 'closed', 'measure']);
   const GRAINS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year']];
   const verMeta = document.querySelector('meta[name="ext-version"]');
@@ -70,6 +70,8 @@
   }
   function refresh () {
     $('radiusVal').textContent = (+cfg.radius || 0) + ' px';
+    $('customDates').hidden = String(cfg.lastN) !== 'custom'; $('paramList').classList.toggle('off', cfg.showParams === false);
+    if (form.elements.lastN) cfg.lastN = cfg.lastN === 'custom' ? 'custom' : +cfg.lastN || 0;
     $('colPxField').hidden = cfg.colWidth !== 'custom'; $('colPxVal').textContent = (+cfg.colPx || 96) + ' px';
     $('bgColorField').hidden = cfg.background !== 'custom';
     $('freezeField').hidden = cfg.background !== 'transparent';

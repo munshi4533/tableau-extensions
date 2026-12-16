@@ -131,3 +131,15 @@ body.is-updating .ext-updating { display: inline-flex; }
 .ext-updating i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #d9d8d2; border-top-color: var(--accent); animation: ext-spin .8s linear infinite; }
 @keyframes ext-spin { to { transform: rotate(360deg); } }
 body.is-updating #table { opacity: .55; transition: opacity .2s; }
+
+.tt-params[hidden] { display: none; }
+/* your own dates */
+.tt-cal { width: 290px; }
+.tt-cal-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.tt-cal-list button { font: inherit; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 7px; cursor: pointer; color: var(--ink-2); }
+.tt-cal-list button:hover { background: #f4f5f8; color: var(--ink-1); }
+.tt-cal-sec { display: grid; grid-template-columns: 38px 1fr; gap: 6px; align-items: center; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; color: var(--ink-2); }
+.tt-cal-sec input { font: inherit; padding: 4px 6px; border: 1px solid #d9dce2; border-radius: 7px; width: 100%; }
+.tt-cal-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.tt-cal-foot button { font: inherit; border: 1px solid #d9dce2; background: #fff; border-radius: 7px; padding: 4px 11px; cursor: pointer; color: var(--ink-2); }
+.tt-cal-foot button.go { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }

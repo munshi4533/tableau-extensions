@@ -24,7 +24,9 @@
     grain: 'auto', // auto (as on the sheet) | day | week | month | quarter | year
     grains: ['day', 'week', 'month', 'quarter', 'year'], // grain buttons offered
     weekStart: 0, // 0 = Sunday, 1 = Monday, 6 = Saturday
-    lastN: 0, // the last N periods (0 = all)
+    lastN: 0, // the last N periods (0 = all, 'custom' = rangeFrom – rangeTo)
+    rangeFrom: '', rangeTo: '', // custom dates, yyyy-mm-dd
+    showParams: true, // the Tableau parameters above the table
     partial: 'auto', // auto (the period that holds today) | yes (always the last) | no
     subtotals: true, grandTotal: true, // add up groups / everything (measures that add up only)
     totalCol: true, avgCol: false, showTrend: true,
@@ -67,7 +69,7 @@
     try { worksheet.addEventListener(tableau.TableauEventType.FilterChanged, refresh); } catch (e) { /* n/a */ }
     try { tableau.extensions.settings.addEventListener(tableau.TableauEventType.SettingsChanged, settingsChanged); } catch (e) { /* n/a */ }
     pbar = ParamBar.create({ worksheet, host: () => $('params'), cfg: () => cfg, onChange: () => { if (model && !model.empty && !model.error) heading(); }, onBusy: (on) => { setUpdating(on); if (on) setTimeout(() => { if (!loading) setUpdating(false); }, 5000); } });
-    pbar.read(true).then(() => pbar.draw());
+    pbar.read(true).then(() => { pbar.draw(); $('params').hidden = cfg.showParams === false; });
     const ro = new ResizeObserver(debounce(() => { if (model && (document.body.clientWidth !== drawn.w || document.body.clientHeight !== drawn.h)) render(); }, 80));
     ro.observe(document.body);
     $('controls').addEventListener('click', onControl);
@@ -79,6 +81,7 @@
       if (selected && !e.target.closest('.tt-c, .tt-controls, .tt-params, .tt-filters, .tt-pop')) { selected = null; sendSelection(); paintSelection(); }
       const mn = $('dlMenu'); if (mn && !mn.hidden && !e.target.closest('.tt-dl')) mn.hidden = true;
       if ($('fPop') && !e.target.closest('.tt-pop, .tt-fbtn')) closeFilterPop();
+      if ($('calPop') && !e.target.closest('.tt-pop, [data-ctl=range]')) closeCalendar();
     });
     // Tableau Server draws a blue focus border while the extension has the keyboard focus: hand it back after a click
     document.addEventListener('pointerup', (ev) => setTimeout(() => {
@@ -99,6 +102,7 @@
     for (const k in VIEW_OF) if (JSON.stringify(before[k]) !== JSON.stringify(cfg[k]) && view[VIEW_OF[k]] !== undefined) { delete view[VIEW_OF[k]]; dropped = true; }
     if (dropped) saveView();
     if (pbar) pbar.draw();
+    $('params').hidden = cfg.showParams === false;
     render();
   }
   const viewKey = () => 'trendtable.view.' + (worksheet && worksheet.name) + '.' + location.pathname;
@@ -301,7 +305,12 @@
   const vMeasure = () => { const id = view.measure || cfg.measure; return (model.meas.find((m) => m.id === id) || model.meas[0]); };
   const vShow = () => view.show || cfg.showAs;
   const vColor = () => view.color || cfg.color;
-  const vN = () => (view.range !== undefined ? +view.range : +cfg.lastN || 0);
+  const vN = () => { const r = view.range !== undefined ? view.range : cfg.lastN; return r === 'custom' ? (model && model.isDate ? 'custom' : 0) : +r || 0; };
+  const vFromTo = () => (view.range === 'custom' ? [view.from, view.to] : [cfg.rangeFrom, cfg.rangeTo]);
+  const parseIso = (s) => { const mm = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return mm ? Date.UTC(+mm[1], +mm[2] - 1, +mm[3]) : null; };
+  const isoDate = (t) => new Date(t).toISOString().slice(0, 10);
+  const fmtD = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+  function customBounds () { if (vN() !== 'custom') return null; const [a, b] = vFromTo().map(parseIso); if (a === null || b === null) return null; return { from: Math.min(a, b), to: Math.max(a, b) }; }
   const vSort = () => view.sort || cfg.sort;
   function grainsOffered () {
     if (!model.isDate) return [];
@@ -324,7 +333,8 @@
     const m = vMeasure(); const mi = m.i; const g = currentGrain();
     // filters on the table
     const ex = excluded();
-    const recs = model.recs.filter((r) => model.fdims.every((d, j) => !(ex[d.name] || []).includes(r.fv[j])));
+    const cb = customBounds(); // your own dates (calendar)
+    const recs = model.recs.filter((r) => (!cb || (r.t >= cb.from && r.t <= cb.to)) && model.fdims.every((d, j) => !(ex[d.name] || []).includes(r.fv[j])));
     // periods
     const pmap = new Map();
     recs.forEach((r) => {
@@ -334,10 +344,10 @@
     let pers = [...pmap.values()].sort((a, b) => (model.isDate ? a.t - b.t : a.seen - b.seen));
     if (model.isDate) pers.forEach((p) => { p.label = periodLabel(p.t, g); p.end = periodEnd(p.t, g); });
     // rolled up: a first week / month the data starts in the middle of is not a whole period: left out
-    if (model.isDate && g !== model.native && pers.length > 1) { const first = Math.min(...recs.map((r) => r.t)); if (first > pers[0].t) pers = pers.slice(1); }
+    if (model.isDate && !cb && g !== model.native && pers.length > 1) { const first = Math.min(...recs.map((r) => r.t)); if (first > pers[0].t) pers = pers.slice(1); }
     const lastP = pers[pers.length - 1];
     const partial = !!lastP && (cfg.partial === 'yes' || (cfg.partial === 'auto' && model.isDate && todayUTC() >= lastP.t && todayUTC() <= lastP.end));
-    const n = vN(); if (n > 0 && pers.length > n) pers = pers.slice(-n);
+    const n = vN(); if (n !== 'custom' && n > 0 && pers.length > n) pers = pers.slice(-n);
     const colOf = new Map(pers.map((p, i) => [p.k, i]));
     const nc = pers.length;
     // leaves: one per row path
@@ -541,7 +551,9 @@
       const total = T ? (() => { const s = new Set(); const g = currentGrain(); model.recs.forEach((r) => s.add(model.isDate ? periodStart(r.t, g) : r.label)); return s.size; })() : 0;
       const g = currentGrain(); const base = g === 'day' ? [7, 14, 30] : g === 'week' ? [8, 13, 26] : g === 'month' ? [6, 12, 24] : [4, 8, 12];
       const N = +cfg.lastN || 0; const ns = [...new Set(base.concat(N ? [N] : []))].filter((k) => k > 0 && k < total).sort((a, b) => a - b);
-      if (ns.length) html += seg('range', vN() > 0 && vN() < total ? vN() : 0, ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]));
+      const r = vN(); const cb = customBounds(); const items = ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]);
+      if (model.isDate) items.push(['custom', cb ? `📅 ${fmtD(cb.from)} – ${fmtD(cb.to)}` : '📅']);
+      if (items.length > 1) html += seg('range', r === 'custom' ? 'custom' : r > 0 && r < total ? r : 0, items);
     }
     if (cfg.btnSort && model.dims.length) html += `<select class="tt-sel" data-ctl="sort" title="Sort the rows">${[['data', 'Rows: as in Tableau'], ['largest', 'Rows: largest first'], ['smallest', 'Rows: smallest first'], ['az', 'Rows: A–Z']].map(([v, t]) => `<option value="${v}" ${vSort() === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
     if (cfg.btnSearch && model.dims.length) html += `<input class="tt-search" data-ctl="q" type="search" placeholder="Search rows…" value="${esc(view.q || '')}">`;
@@ -567,6 +579,7 @@
     if (all) { view.closed = all.dataset.all === 'open' ? [] : allGroupKeys(); saveView(); saveStartView(); render(); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g || g.tagName === 'SELECT') return;
     const ctl = g.dataset.ctl; const v = b.dataset.v;
+    if (ctl === 'range' && v === 'custom') { openCalendar(b); return; }
     view[ctl] = ctl === 'range' ? +v : v;
     saveView(); saveStartView(); render();
   }
@@ -591,6 +604,37 @@
     const same = selected && selected.size === keys.length && keys.every((k) => selected.has(k));
     selected = same ? null : new Set(keys); selCell = same ? null : c.dataset.n + ':' + c.dataset.i;
     hideTooltip(); paintSelection(); sendSelection({ pageX: e.pageX, pageY: e.pageY });
+  }
+
+  // ---------------------------------------------------------------- your own dates: quick ranges, or From – To (a calendar)
+  function closeCalendar () { const p = $('calPop'); if (p) p.remove(); }
+  function openCalendar (btn) {
+    if ($('calPop')) { closeCalendar(); return; }
+    hideTooltip(); closeFilterPop();
+    const ts = model.recs.map((r) => r.t); const lo = Math.min(...ts); const hiD = Math.max(...ts);
+    const H = new Date(hiD); const y = H.getUTCFullYear(); const mo = H.getUTCMonth();
+    const wk = periodStart(hiD, 'week');
+    const quick = [
+      ['This week', wk, hiD], ['Last week', wk - 7 * DAY, wk - DAY],
+      ['This month (MTD)', Date.UTC(y, mo, 1), hiD], ['Last month', Date.UTC(y, mo - 1, 1), Date.UTC(y, mo, 0)],
+      ['Last 3 months', Date.UTC(y, mo - 2, 1), hiD], ['This year (YTD)', Date.UTC(y, 0, 1), hiD]
+    ].filter(([, a, b]) => b >= lo && a <= hiD);
+    const cb = customBounds();
+    const pop = document.createElement('div'); pop.id = 'calPop'; pop.className = 'tt-pop tt-cal';
+    pop.innerHTML = `<div class="tt-cal-list">${quick.map(([nm], i) => `<button type="button" data-q="${i}">${nm}</button>`).join('')}</div>
+      <div class="tt-cal-sec"><span>From</span><input type="date" id="calFrom" value="${cb ? isoDate(cb.from) : isoDate(lo)}" min="${isoDate(lo)}" max="${isoDate(hiD)}"><span>To</span><input type="date" id="calTo" value="${cb ? isoDate(cb.to) : isoDate(hiD)}" min="${isoDate(lo)}" max="${isoDate(hiD)}"></div>
+      <div class="tt-cal-foot"><button type="button" id="calClear">Show all</button><button type="button" id="calGo" class="go">Show</button></div>
+      <div class="tt-pop-f">Data from ${fmtD(lo)} to ${fmtD(hiD)}${authoring() ? ' · saved with the workbook' : ''}</div>`;
+    document.body.appendChild(pop);
+    const r = btn.getBoundingClientRect(); const w = pop.offsetWidth;
+    pop.style.top = (r.bottom + 6) + 'px'; pop.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.right - w)) + 'px';
+    const apply = (a, b) => { view.range = 'custom'; view.from = isoDate(Math.max(lo, Math.min(a, b))); view.to = isoDate(Math.min(hiD, Math.max(a, b))); saveView(); saveStartView(); closeCalendar(); render(); };
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const q = e.target.closest('[data-q]'); if (q) { const [, a, b] = quick[+q.dataset.q]; apply(a, b); return; }
+      if (e.target.id === 'calGo') { const a = parseIso($('calFrom').value); const b = parseIso($('calTo').value); if (a !== null && b !== null) apply(a, b); return; }
+      if (e.target.id === 'calClear') { view.range = 0; delete view.from; delete view.to; saveView(); saveStartView(); closeCalendar(); render(); }
+    });
   }
 
   // ---------------------------------------------------------------- the filter drop-down (keep the values picked)
@@ -736,7 +780,7 @@
     if (view.show) next.showAs = view.show;
     if (view.color) next.color = view.color;
     if (view.grain) next.grain = view.grain;
-    if (view.range !== undefined) next.lastN = view.range;
+    if (view.range !== undefined) { next.lastN = view.range; if (view.range === 'custom') { next.rangeFrom = view.from; next.rangeTo = view.to; } }
     if (view.sort) next.sort = view.sort;
     if (view.closed) next.closed = view.closed;
     cfg = next; persist();

@@ -188,3 +188,4 @@ section[hidden] { display: none; }
 .fx-sub.off { opacity: .4; pointer-events: none; }
 .fx-field textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; padding: 6px 9px; border: 1px solid var(--field); border-radius: 8px; resize: vertical; }
 .fx-m2 .ck small { color: var(--ink-3); }
+#paramList.off { opacity: .4; pointer-events: none; }
