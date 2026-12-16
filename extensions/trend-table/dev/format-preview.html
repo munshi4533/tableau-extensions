@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="../" />
+  <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
+  <meta charset="utf-8" />
+  <meta name="ext-version" content="1.0.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Format Trend Table (preview)</title>
+  <link rel="stylesheet" href="./format.css?v=1.0.0" />
+  <script>window.tableau = window.parent.__mockDialogTableau;</script>
+  <script src="../../shared/param-bar.js?v=1.0.0"></script>
+  <script src="./format.js?v=1.0.0" defer></script>
+</head>
+<body>
+  <form id="form" class="fx" autocomplete="off">
+    <header class="fx-top">
+      <h1>Format Trend Table</h1>
+      <p>Changes preview live on the sheet.</p>
+      <nav class="fx-tabs" id="tabs">
+        <button type="button" data-tab="table" class="on">Table</button>
+        <button type="button" data-tab="measures">Measures</button>
+        <button type="button" data-tab="buttons">Buttons</button>
+        <button type="button" data-tab="params">Parameters</button>
+        <button type="button" data-tab="look">Look</button>
+      </nav>
+    </header>
+    <main class="fx-body">
+      <div class="fx-tab" data-pane="table">
+        <section>
+          <h2>Title</h2>
+          <label class="fx-check"><input type="checkbox" name="showTitle" /> Show the title</label>
+          <label class="fx-field">Title <input type="text" name="title" placeholder="The measure name" /></label>
+          <label class="fx-field">Subtitle <textarea name="subtitle" rows="2" placeholder="Empty = the dates shown (e.g. 1 Dec – 15 Dec · 15 days). A {Parameter Name} shows its value."></textarea></label>
+        </section>
+        <section>
+          <h2>Dates</h2>
+          <p class="fx-hint" id="dateHint"></p>
+          <div class="fx-grid">
+            <label class="fx-field">Start at <select name="grain"><option value="auto">As on the sheet</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option><option value="year">Year</option></select></label>
+            <label class="fx-field">Week starts on <select name="weekStart"><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></label>
+            <label class="fx-field">Show the last <select name="lastN"><option value="0">All periods</option><option>7</option><option>14</option><option>15</option><option>30</option><option>6</option><option>12</option><option>13</option><option>24</option></select></label>
+            <label class="fx-field">Current period (not complete) <select name="partial"><option value="auto">Marked when it holds today</option><option value="yes">Always mark the last one</option><option value="no">Never mark</option></select></label>
+          </div>
+        </section>
+        <section>
+          <h2>Totals</h2>
+          <label class="fx-check"><input type="checkbox" name="subtotals" /> A Total row for each group (Rows with 2 or 3 dimensions)</label>
+          <label class="fx-check"><input type="checkbox" name="grandTotal" /> Grand Total row</label>
+          <label class="fx-check"><input type="checkbox" name="totalCol" /> Total column (all the periods shown)</label>
+          <label class="fx-check"><input type="checkbox" name="avgCol" /> Avg column (complete periods)</label>
+          <label class="fx-check"><input type="checkbox" name="showTrend" /> Trend column on the right</label>
+          <p class="fx-hint">Totals are added up by the table: right for sums and counts. A measure that does not add up (a % or a distinct count, set in Measures) never gets totals or a week / month roll-up.</p>
+        </section>
+        <section>
+          <h2>Cells</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Show <select name="showAs"><option value="value">Value</option><option value="both">Value + change</option><option value="change">Change</option></select></label>
+            <label class="fx-field">Color <select name="color"><option value="heat">Heat map (each row on its own)</option><option value="updown">Up / down vs the period before</option><option value="off">Off</option></select></label>
+            <label class="fx-field">Rows <select name="sort"><option value="data">As in Tableau</option><option value="largest">Largest first (latest complete period)</option><option value="smallest">Smallest first</option><option value="az">A–Z</option></select></label>
+            <label class="fx-field">Numbers <select name="numFmt"><option value="auto">Full (1,220,497)</option><option value="compact">Compact (1.2M)</option><option value="tableau">As in Tableau</option><option value="dec1">1 decimal</option><option value="dec2">2 decimals</option></select></label>
+          </div>
+        </section>
+      </div>
+
+      <div class="fx-tab" data-pane="measures" hidden>
+        <section>
+          <h2>Each measure</h2>
+          <p class="fx-hint">With several measures on <b>Values</b>, viewers switch between them with buttons. <b>Adds up</b>: untick for a % or a distinct count (no totals, no roll-up to week / month).</p>
+          <div id="measureList"></div>
+        </section>
+      </div>
+
+      <div class="fx-tab" data-pane="buttons" hidden>
+        <section>
+          <h2>Buttons on the table</h2>
+          <label class="fx-check"><input type="checkbox" name="btnMeasure" /> Measure switch (with several measures)</label>
+          <label class="fx-check"><input type="checkbox" name="btnGrain" /> Day / Week / Month / Quarter / Year</label>
+          <div id="grainList" class="fx-sub"></div>
+          <label class="fx-check"><input type="checkbox" name="btnShow" /> Value / Value + change / Change</label>
+          <label class="fx-check"><input type="checkbox" name="btnColor" /> Heat / Up / down / Off</label>
+          <label class="fx-check"><input type="checkbox" name="btnRange" /> Last N / All</label>
+          <label class="fx-check"><input type="checkbox" name="btnSort" /> Row order</label>
+          <label class="fx-check"><input type="checkbox" name="btnSearch" /> Search rows</label>
+          <label class="fx-check"><input type="checkbox" name="btnCollapse" /> Open / close groups (− +)</label>
+          <label class="fx-check"><input type="checkbox" name="btnDownload" /> Download (CSV / copy)</label>
+          <p class="fx-hint">What you pick on the table while editing (measure, grain, last N, open / closed groups, filters) is where everyone starts. A viewer's choice is theirs until they reload.</p>
+        </section>
+      </div>
+
+      <div class="fx-tab" data-pane="params" hidden>
+        <section>
+          <h2>Tableau parameters</h2>
+          <p class="fx-hint">Tick the parameters to show above the table, as buttons or a drop-down.</p>
+          <div id="paramList"></div>
+        </section>
+      </div>
+
+      <div class="fx-tab" data-pane="look" hidden>
+        <section>
+          <h2>Cells</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Cell size <select name="cellSize"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="roomy">Roomy</option></select></label>
+            <label class="fx-field">Corner radius: <b id="radiusVal"></b><input type="range" name="radius" min="0" max="20" step="1" /></label>
+            <label class="fx-field">Period columns <select name="colWidth"><option value="fit">Fit the numbers (compact)</option><option value="fill">Fill the whole width</option><option value="custom">My own width (slider)</option></select></label>
+            <label class="fx-field" id="colPxField">Column width: <b id="colPxVal"></b><input type="range" name="colPx" min="56" max="240" step="2" /></label>
+          </div>
+          <div class="fx-grid">
+            <label class="fx-color">Heat color <input type="color" name="heatColor" /></label>
+            <label class="fx-color">Good (up) <input type="color" name="upColor" /></label>
+            <label class="fx-color">Bad (down) <input type="color" name="downColor" /></label>
+          </div>
+        </section>
+        <section>
+          <h2>Text</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Font <select name="fontFamily"><option value="system">System</option><option value="tableau">Tableau (Benton Sans)</option><option value="arial">Arial</option><option value="helvetica">Helvetica</option><option value="segoe">Segoe UI</option><option value="georgia">Georgia</option></select></label>
+            <label class="fx-field">Title size <select name="titleSize"><option>13</option><option>14</option><option>15</option><option>16</option><option>18</option><option>20</option></select></label>
+            <label class="fx-field">Numbers size <select name="numSize"><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select></label>
+            <label class="fx-field">Row names size <select name="nameSize"><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select></label>
+            <label class="fx-field">Header size <select name="headSize"><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option></select></label>
+            <label class="fx-field">Subtitle size <select name="subtitleSize"><option>10</option><option>11</option><option>12</option><option>13</option></select></label>
+          </div>
+          <div class="fx-grid">
+            <label class="fx-color">Title <input type="color" name="titleColor" /></label>
+            <label class="fx-color">Row names <input type="color" name="nameColor" /></label>
+            <label class="fx-color">Subtitle <input type="color" name="subColor" /></label>
+          </div>
+        </section>
+        <section>
+          <h2>Background and tooltip</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Background <select name="background"><option value="transparent">Transparent</option><option value="white">White</option><option value="custom">My color</option></select></label>
+            <label class="fx-color" id="bgColorField">Background color <input type="color" name="bgColor" /></label>
+            <label class="fx-color" id="freezeField">Behind the frozen columns <input type="color" name="freezeBg" /></label>
+            <label class="fx-field">Tooltip <select name="tipStyle"><option value="light">Light</option><option value="dark">Dark</option><option value="custom">My color</option></select></label>
+            <label class="fx-color" id="tipBgField">Tooltip color <input type="color" name="tipBg" /></label>
+          </div>
+          <p class="fx-hint">With a transparent background, the row names and headers stay in place while the table scrolls, so they need a color: set it to your dashboard's background.</p>
+        </section>
+      </div>
+    </main>
+    <footer class="fx-foot">
+      <button type="button" id="reset" class="fx-btn ghost">Reset to defaults</button>
+      <span class="fx-spacer"></span>
+      <button type="button" id="cancel" class="fx-btn ghost">Cancel</button>
+      <button type="button" id="ok" class="fx-btn primary">OK</button>
+    </footer>
+  </form>
+</body>
+</html>

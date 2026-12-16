@@ -1,0 +1,57 @@
+{
+  "name": "Trend Table",
+  "manifestName": "TrendTable",
+  "version": "1.0.0",
+  "description": "A trend table like a Tableau crosstab, but premium: rows by up to 3 dimensions (with subtotals and a grand total), one column per day / week / month, soft heat-map cells per row, the change vs the previous period, the current period marked, a trend per row, Total / Avg columns, filters on the table itself (up to 10 dimensions), several measures with a switch, and your Tableau parameters as buttons.",
+  "entry": "index.html",
+  "icon": "icon.png",
+  "formatDialog": true,
+  "previewPages": [
+    "index.html",
+    "format.html"
+  ],
+  "encodings": [
+    {
+      "id": "date",
+      "name": "Date",
+      "roles": [
+        "discrete-dimension",
+        "continuous-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "letter-x",
+      "tooltip": "The columns: a date (e.g. DAY(effective_dt)) — the table can roll it up to week / month — or your own period field (e.g. Formatted Date)."
+    },
+    {
+      "id": "rows",
+      "name": "Rows",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 3,
+      "icon": "letter-y",
+      "tooltip": "Up to 3 dimensions, outer to inner, e.g. Transaction Type then Transaction Sub Type."
+    },
+    {
+      "id": "values",
+      "name": "Values",
+      "dataType": "numeric",
+      "roles": [
+        "continuous-measure"
+      ],
+      "maxCount": 10,
+      "icon": "metric",
+      "tooltip": "The numbers in the cells, e.g. Number of Transactions. Several measures: viewers switch between them with buttons."
+    },
+    {
+      "id": "filters",
+      "name": "Filters",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 10,
+      "icon": "grid",
+      "tooltip": "Optional: up to 10 dimensions to filter the table itself (a drop-down each, on the table). Sums and counts add up correctly; a distinct count does not."
+    }
+  ]
+}

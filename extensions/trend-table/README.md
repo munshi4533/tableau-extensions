@@ -1,0 +1,15 @@
+# Trend Table
+
+A crosstab with a trend, made premium — like Tableau's text table of dates × rows, with:
+
+- **Rows**: up to 3 dimensions (e.g. Transaction Type › Transaction Sub Type), a **Total** row per group and a **Grand Total** (both optional), groups open / close with − / +.
+- **Date**: the columns. A real date (e.g. `DAY(effective_dt)`) rolls up to **Day / Week / Month / Quarter / Year** with buttons (optional, and you pick which); a text period (Formatted Date) is shown as it is.
+- **Values**: 1–10 measures; with several, buttons switch between them. Per measure: name, number format, heat color, *lower is better*, and whether it **adds up** (untick for a % or a distinct count: no totals, no roll-up).
+- **Filters**: up to 10 dimensions, each a drop-down on the table (tick the values to keep, *only*, All / None, search).
+- Cells: soft rounded **heat map per row**, or up / down vs the period before, or off; **Value / Value + change / Change**; the current period marked (Today / WTD / MTD).
+- **Total / Avg columns**, a **trend** per row, **Last N** periods, row order (as in Tableau, largest, smallest, A–Z), **search**, **download** (CSV / copy), Tableau **parameters** as buttons, **click a cell to filter the dashboard** (one dashboard-wide filter action), tooltip with vs previous, share of the grand total, average and rank.
+
+Whatever is picked on the table while editing the workbook is where everyone starts; a viewer's choice lasts until they reload.
+
+## Version history
+- **1.0.0**: First version.
