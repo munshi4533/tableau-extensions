@@ -534,6 +534,7 @@
 
   // ---------------------------------------------------------------- heading, buttons, filters
   const ICON = '<svg viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M6 6.5v7" stroke="currentColor" stroke-width="1.6"/></svg>';
+  const CAL = '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.8v2.6M10.5 1.8v2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const DL = '<svg viewBox="0 0 16 16"><path d="M8 2.5v7.5M4.8 7.2 8 10.4l3.2-3.2M3 12.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const FILTER = '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11L9.3 8.6v3.6l-2.6 1.3V8.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   function fillParams (txt) { const all = pbar ? pbar.all() : []; return String(txt || '').replace(/\{([^{}]+)\}/g, (s, n) => { const p = all.find((x) => x.name.toLowerCase() === n.trim().toLowerCase()); return p && p.currentValue ? String(p.currentValue.formattedValue ?? p.currentValue.value) : s; }); }
@@ -549,7 +550,7 @@
     heading();
     const ctl = $('controls'); const fl = $('filters');
     if (!on) { ctl.innerHTML = ''; fl.innerHTML = ''; fl.hidden = true; $('note').textContent = ''; return; }
-    const seg = (name, cur, items) => `<span class="tt-seg" data-ctl="${name}">${items.map(([v, t]) => `<button type="button" data-v="${esc(v)}" class="${String(v) === String(cur) ? 'on' : ''}">${esc(t)}</button>`).join('')}</span>`;
+    const seg = (name, cur, items) => `<span class="tt-seg" data-ctl="${name}">${items.map(([v, t, ic]) => `<button type="button" data-v="${esc(v)}" class="${String(v) === String(cur) ? 'on' : ''}${ic ? ' ic' : ''}"${ic ? ' title="Pick dates"' : ''}>${ic || ''}${t ? `<span>${esc(t)}</span>` : ''}</button>`).join('')}</span>`;
     let html = '';
     if (cfg.btnMeasure && model.meas.length > 1) html += seg('measure', vMeasure().id, model.meas.map((m) => [m.id, mName(m)]));
     const gs = grainsOffered();
@@ -561,7 +562,7 @@
       const g = currentGrain(); const base = g === 'day' ? [7, 14, 30] : g === 'week' ? [8, 13, 26] : g === 'month' ? [6, 12, 24] : [4, 8, 12];
       const N = +cfg.lastN || 0; const ns = [...new Set(base.concat(N ? [N] : []))].filter((k) => k > 0 && k < total).sort((a, b) => a - b);
       const r = vN(); const cb = customBounds(); const items = ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]);
-      if (model.isDate) items.push(['custom', cb ? `📅 ${fmtD(cb.from)} – ${fmtD(cb.to)}` : '📅']);
+      if (model.isDate) items.push(['custom', cb ? `${fmtD(cb.from)} – ${fmtD(cb.to)}` : '', CAL]);
       if (items.length > 1) html += seg('range', r === 'custom' ? 'custom' : r > 0 && r < total ? r : 0, items);
     }
     if (cfg.btnSort && model.dims.length) html += `<select class="tt-sel" data-ctl="sort" title="Sort the rows">${[['data', 'Rows: as set'], ['largest', 'Rows: largest first'], ['smallest', 'Rows: smallest first'], ['az', 'Rows: A–Z']].map(([v, t]) => `<option value="${v}" ${vSort() === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;

@@ -143,3 +143,5 @@ body.is-updating #table { opacity: .55; transition: opacity .2s; }
 .tt-cal-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
 .tt-cal-foot button { font: inherit; border: 1px solid #d9dce2; background: #fff; border-radius: 7px; padding: 4px 11px; cursor: pointer; color: var(--ink-2); }
 .tt-cal-foot button.go { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.tt-seg button.ic { display: inline-flex; align-items: center; gap: 5px; }
+.tt-seg button.ic svg { width: 14px; height: 14px; flex: none; }
