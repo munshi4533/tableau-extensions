@@ -254,3 +254,14 @@ MockTableau.scenario('multi', (M) => {
   }
   return { columns: cols, types: ['date', 'string', 'string', 'float', 'float', 'float'], data, encodings: [{ id: 'date', field: M.field(cols[0]) }, { id: 'value', field: M.field(cols[3]) }, { id: 'value', field: M.field(cols[4]) }, { id: 'value', field: M.field(cols[5]) }, { id: 'filters', field: M.field(cols[1]) }, { id: 'filters', field: M.field(cols[2]) }] };
 });
+
+// an already aggregated daily number (e.g. a FIXED daily customer count) repeated on every row of the day
+MockTableau.scenario('preagg', (M) => {
+  const cols = ['DAY(effective_dt)', 'Transaction Type', 'SUM(Transaction Amount)', 'AGG(Daily Customers)'];
+  const data = []; const end = Date.UTC(2026, 11, 15); let seed = 4; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  for (let t = end - 120 * 864e5; t <= end; t += 864e5) {
+    const d = new Date(t); const cu = Math.round(20000 + rnd() * 5000 + (t - end) / 864e5 * 20);
+    ['Mada', 'Visa', 'Transfers'].forEach((ty, i) => { const a = (3 - i) * 1e6 * (0.8 + rnd() * 0.4); data.push([M.dv(M.iso(d), d, M.fmtDay(d)), M.dv(ty, ty, ty), M.dv(a, a, 'SAR ' + Math.round(a).toLocaleString('en-US')), M.dv(cu, cu, cu.toLocaleString('en-US'))]); });
+  }
+  return { columns: cols, types: ['date', 'string', 'float', 'float'], data, encodings: [{ id: 'date', field: M.field(cols[0]) }, { id: 'value', field: M.field(cols[2]) }, { id: 'value', field: M.field(cols[3]) }, { id: 'filters', field: M.field(cols[1]) }] };
+});

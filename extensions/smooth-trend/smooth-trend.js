@@ -412,7 +412,10 @@
       const pts = seriesMap.get(sName);
       if (pts.has(k)) { // same period twice (rolled-up dates, or a dimension on Detail) -> combine
         const p = pts.get(k);
-        if (distinct) mixedDistinct = true;
+        if (distinct) { // a number that doesn't add up (already aggregated per day): the same number on every row is that day's number
+          if (Math.abs(p.y - y) > 1e-9 * Math.max(1, Math.abs(y))) { mixedDistinct = true; p.y = Math.max(p.y, y); }
+          p.tupleIds.push(r.__tupleId); return;
+        }
         p.y += y;
         p.n++;
         p.yLabel = null;
@@ -746,7 +749,7 @@
     model = rangeModel(full);
     try { drawChart(chartEl); } finally { model = full; }
     const notes = [];
-    if (full.distinctHeld) notes.push(`${dispName()} is a unique count: shown per ${full.rawGrain} (unique counts don't add up into longer periods).`);
+    if (full.distinctHeld) notes.push(`${dispName()} doesn't add up (a unique count or an already aggregated number): shown per ${full.rawGrain} only.`);
     $('note').textContent = notes.join(' ');
   }
 
@@ -990,6 +993,7 @@
     const time = model.xType === 'time';
     let mode = cfg.kpiValue;
     if (mode === 'auto') mode = model.kpiShelf ? 'shelf' : 'latest';
+    if (model.distinct && ['mtd', 'qtd', 'ytd', 'total'].includes(mode)) mode = 'latest'; // a number that doesn't add up: the latest day, not a sum
     if (mode === 'shelf' && !model.kpiShelf) mode = 'latest';
     if (['mtd', 'qtd', 'ytd'].includes(mode) && !time) mode = 'latest';
     if (mode === 'previous' && n < 2) mode = 'latest';
