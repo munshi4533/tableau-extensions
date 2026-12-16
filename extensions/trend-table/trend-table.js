@@ -23,7 +23,7 @@
     color: 'heat', // heat (per row) | updown | off
     grain: 'auto', // auto (as on the sheet) | day | week | month | quarter | year
     grains: ['day', 'week', 'month', 'quarter', 'year'], // grain buttons offered
-    dateFmt: 'dmy2', // dmy2 (16-Dec-26) | dmy4 (16-Dec-2026) | dm (16 Dec) | dmyNum (16/12/2026) | mdyNum (12/16/2026) | tableau (as on the sheet)
+    dateFmt: 'dmy2', // dmy2 (16-Dec-26) | dmy4 (16-Dec-2026) | dm (16 Dec) | dmyNum (16/12/2026) | mdyNum (12/16/2026) | ymdNum (2026/12/16) | tableau (as on the sheet)
     weekStart: 0, // 0 = Sunday, 1 = Monday, 6 = Saturday
     lastN: 0, // the last N periods (0 = all, 'custom' = rangeFrom – rangeTo)
     rangeFrom: '', rangeTo: '', // custom dates, yyyy-mm-dd
@@ -277,6 +277,7 @@
       case 'dm': return `${d.getUTCDate()} ${mmm}`;
       case 'dmyNum': return `${dd}/${pad(d.getUTCMonth() + 1)}/${y}`;
       case 'mdyNum': return `${pad(d.getUTCMonth() + 1)}/${dd}/${y}`;
+      case 'ymdNum': return `${y}/${pad(d.getUTCMonth() + 1)}/${dd}`;
       default: return `${dd}-${mmm}-${String(y).slice(2)}`;
     }
   }

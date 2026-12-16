@@ -1,7 +1,7 @@
 {
   "name": "Trend Table",
   "manifestName": "TrendTable",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "A trend table like a Tableau crosstab, but premium: rows by up to 3 dimensions (with subtotals and a grand total), one column per day / week / month, soft heat-map cells per row, the change vs the previous period, the current period marked, a trend per row, Total / Avg columns, filters on the table itself (up to 10 dimensions), several measures with a switch, and your Tableau parameters as buttons.",
   "entry": "index.html",
   "icon": "icon.png",
