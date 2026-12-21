@@ -24,6 +24,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.1.7**: Metrics menu: "Unselect all" (then tick the few to show); with none ticked the table says so and the menu stays open.
 - **1.1.6**: Calendar next to Last 6 / 12 / All (as in Smooth Trend): this month, last month, last 3 / 6 months, YTD, last year, or From – To; the columns are the periods in those dates. Saved with the workbook when picked while editing (Format → Show the last → My own dates).
 - **1.1.5**: Period column width with a slider (Format → Table → Period columns → My own width, 56–240 px).
 - **1.1.4**: Period column width (Format → Table): fit the numbers (new default, compact), fill the whole width (as before), or a fixed width.

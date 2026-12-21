@@ -406,6 +406,12 @@
     const TAG = { month: 'MTD', week: 'WTD', quarter: 'QTD', year: 'YTD', day: 'Today' };
     const partialTag = partial ? (lastP ? TAG[lastP.kind] : 'so far') : '';
     const hid = hiddenIds(); const metrics = orderedMetrics().filter((m) => !hid.has(m.id) && !ruleOff(m));
+    if (!metrics.length && hid.size && orderedMetrics().some((m) => !ruleOff(m))) { // every metric unticked: keep the buttons, say so in the table
+      CUR = { order, partial: false, lastIdx: model.order[model.order.length - 1], partialTag: '', metrics: [] };
+      heading(order); controls(order); drawParams();
+      $('table').innerHTML = '<div class="kt-inline-msg"><div><b>No metrics selected.</b><br>Tick the ones to show in <b>Metrics</b> above, or Show all.</div></div>';
+      return;
+    }
     if (!metrics.length) { controls(order); drawParams(); showEmpty(`<b>No metrics to show for ${esc(durValue() || '')}.</b><br>Format → Metrics → Groups for each ${esc(durParam() ? durParam().name : 'parameter')} value.`); return; }
     CUR = { order, partial, lastIdx, partialTag, metrics };
     heading(order); controls(order); drawParams();
@@ -577,11 +583,10 @@
       rows += `<span class="kt-mt-row" data-row="${m.i}"><i class="kt-mt-grip" title="Drag to move">${GRIP}</i><button type="button" class="kt-mt-item${on ? ' on' : ''}" data-mt="${m.i}"><i class="kt-mt-ck">${on ? CK : ''}</i><span class="dot" style="background:${esc(mColor(m))}"></span>${esc(mName(m))}</button><button type="button" class="kt-mt-only" data-mo="${m.i}" title="Show only this metric">only</button><span class="kt-mt-mv"><button type="button" data-mu="${m.i}" data-d="-1" ${pos ? '' : 'disabled'} title="Move up">↑</button><button type="button" data-mu="${m.i}" data-d="1" ${pos < n - 1 ? '' : 'disabled'} title="Move down">↓</button></span></span>`;
     });
     return `<span class="kt-mt"><button type="button" class="kt-mt-btn${shown < n ? ' some' : ''}" id="mtBtn" title="Choose the metrics to show">${MT}<span>Metrics</span><b>${shown}/${n}</b></button>
-      <span class="kt-dl-menu kt-mt-menu" id="mtMenu" hidden><span class="kt-mt-h"><span>Show &amp; order metrics</span><span>${custom ? '<button type="button" data-mr="1">Reset order</button> · ' : ''}<button type="button" data-ma="1">Show all</button></span></span>${rows}
+      <span class="kt-dl-menu kt-mt-menu" id="mtMenu" hidden><span class="kt-mt-h"><span>Show &amp; order metrics</span><span>${custom ? '<button type="button" data-mr="1">Reset order</button> · ' : ''}<button type="button" data-ma="1">Show all</button> · <button type="button" data-mn="1">Unselect all</button></span></span>${rows}
       <span class="kt-mt-f">${authoring() ? 'Tick to show, drag ⋮⋮ or ↑↓ to move. Saved with the workbook (same as Format → Metrics).' : 'Tick to show, drag ⋮⋮ or ↑↓ to move. For you only, until you reload.'}</span></span></span>`;
   }
   function setHidden (set) {
-    if (set.size >= model.metrics.length) return; // keep at least one
     if (authoring()) {
       const ms = { ...cfg.metrics };
       model.metrics.forEach((m) => { const c = { ...(ms[m.id] || {}) }; if (set.has(m.id)) c.hide = true; else delete c.hide; if (Object.keys(c).length) ms[m.id] = c; else delete ms[m.id]; });
@@ -634,6 +639,7 @@
     const mt = e.target.closest('[data-mt]'); if (mt) { const id = model.metrics[+mt.dataset.mt].id; const s = hiddenIds(); if (s.has(id)) s.delete(id); else s.add(id); setHidden(s); return; }
     const mo = e.target.closest('[data-mo]'); if (mo) { const id = model.metrics[+mo.dataset.mo].id; setHidden(new Set(model.metrics.filter((m) => m.id !== id).map((m) => m.id))); return; }
     if (e.target.closest('[data-ma]')) { setHidden(new Set()); return; }
+    if (e.target.closest('[data-mn]')) { setHidden(new Set(model.metrics.map((m) => m.id))); return; }
     if (e.target.closest('#dlBtn')) { const mn = $('dlMenu'); mn.hidden = !mn.hidden; hideTooltip(); return; }
     const d = e.target.closest('[data-dl]'); if (d) { $('dlMenu').hidden = true; download(d.dataset.dl); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
