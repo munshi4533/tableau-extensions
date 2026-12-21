@@ -21,7 +21,8 @@
     eyebrow: '', title: '', showTitle: true, showSub: true, titleIcon: true,
     show: 'value', btnShow: true, // value | both (value + change) | change
     color: 'heat', btnColor: true, // heat | change (up / down vs previous) | off
-    lastN: 12, btnRange: true, // the last N periods (0 = all); a Last N / All button
+    lastN: 12, btnRange: true, // the last N periods (0 = all, 'custom' = rangeFrom – rangeTo); a Last N / All / calendar button
+    rangeFrom: '', rangeTo: '', // your own dates, yyyy-mm-dd
     partial: 'auto', // the last period is not complete yet: auto (it contains today) | yes | no
     showTrend: true, // the trend column on the right
     btnMetrics: true, // a Metrics button: tick the metrics to show (keep / remove rows)
@@ -385,14 +386,20 @@
   }
   const vShow = () => view.show || cfg.show;
   const vColor = () => view.color || cfg.color;
-  const vN = () => (view.range !== undefined ? +view.range : +cfg.lastN || 0);
+  const vN = () => { const r = view.range !== undefined ? view.range : cfg.lastN; return r === 'custom' ? (model && model.kind ? 'custom' : 0) : +r || 0; };
+  const vFromTo = () => (view.range === 'custom' ? [view.from, view.to] : [cfg.rangeFrom, cfg.rangeTo]);
+  const isoOf = (t) => new Date(t).toISOString().slice(0, 10);
+  const parseIsoD = (s2) => { const mm = String(s2 || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return mm ? Date.UTC(+mm[1], +mm[2] - 1, +mm[3]) : null; };
+  const dmy = (t) => { const d = new Date(t); return `${String(d.getUTCDate()).padStart(2, '0')}-${MON[d.getUTCMonth()]}-${String(d.getUTCFullYear()).slice(2)}`; };
+  function customBounds () { if (vN() !== 'custom') return null; const [a, b] = vFromTo().map(parseIsoD); if (a === null || b === null) return null; return { from: Math.min(a, b), to: Math.max(a, b) }; }
   function renderInner (scroll) {
     if (model.error || model.empty) {
       heading(null); controls(null); drawParams();
       return showEmpty(model.error ? '<b>Something went wrong.</b><br>' + esc(model.error) : model.noData ? '<b>No data</b> for the current filters.' : `Drag ${model.need.join(' and ')} onto the Marks card.`);
     }
     // the columns shown: the last N periods
-    let order = model.order.slice(); const n = vN(); if (n > 0 && order.length > n) order = order.slice(-n);
+    let order = model.order.slice(); const n = vN(); const cbd = customBounds();
+    if (cbd) { const kept = order.filter((c) => { const p = model.cols[c].p; return p && p.end >= cbd.from && p.start <= cbd.to; }); if (kept.length) order = kept; } else if (n > 0 && order.length > n) order = order.slice(-n);
     const lastIdx = model.order[model.order.length - 1];
     const lastP = model.cols[lastIdx].p;
     const partial = cfg.partial === 'yes' || (cfg.partial === 'auto' && lastP && todayUTC() >= lastP.start && todayUTC() <= lastP.end);
@@ -518,7 +525,9 @@
       const N = +cfg.lastN || 12;
       // Last 6 / Last 12 (and the Format setting, if different) / All: only the ones shorter than the data
       const ns = [...new Set([6, 12, N])].filter((k) => k > 0 && k < model.order.length).sort((a, b) => a - b);
-      if (cfg.btnRange && ns.length) html += seg('range', vN() > 0 && vN() < model.order.length ? vN() : 0, ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]));
+      const cbd = customBounds(); const items = ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]);
+      if (model.kind) items.push(['custom', `${CAL}${cbd ? `<span class="kt-cal-txt">${dmy(cbd.from)} – ${dmy(cbd.to)}</span>` : ''}`]);
+      if (cfg.btnRange && items.length > 1) html += seg('range', vN() === 'custom' ? 'custom' : vN() > 0 && vN() < model.order.length ? vN() : 0, items);
       if (cfg.btnMetrics && model.metrics.length > 1) html += metricsPicker();
       if (cfg.btnDownload) html += `<span class="kt-dl"><button type="button" class="kt-dl-btn" id="dlBtn" title="Download">${DL}</button><span class="kt-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="csvAll">Download CSV, all periods</button><button type="button" data-dl="copy">Copy the table <small>paste into Excel</small></button></span></span>`;
     }
@@ -581,6 +590,38 @@
     } else { view.hidden = [...set]; saveView(); }
     pickerOpen = true; render();
   }
+  // ---------------------------------------------------------------- your own dates (calendar): quick ranges, or From – To
+  const CAL = '<svg class="kt-cal-ic" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.8v2.6M10.5 1.8v2.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  function closeCalendar () { const p = $('calPop'); if (p) p.remove(); }
+  function openCalendar (btn) {
+    if ($('calPop')) { closeCalendar(); return; }
+    hideTooltip();
+    const ps = model.cols.map((c) => c.p).filter(Boolean); if (!ps.length) return;
+    const lo = Math.min(...ps.map((p) => p.start)); const hiD = Math.min(Math.max(...ps.map((p) => p.end)), Math.max(todayUTC(), Math.max(...ps.map((p) => p.start))));
+    const H = new Date(hiD); const y = H.getUTCFullYear(); const mo = H.getUTCMonth();
+    const quick = [
+      ['This month', Date.UTC(y, mo, 1), hiD], ['Last month', Date.UTC(y, mo - 1, 1), Date.UTC(y, mo, 0)],
+      ['Last 3 months', Date.UTC(y, mo - 2, 1), hiD], ['Last 6 months', Date.UTC(y, mo - 5, 1), hiD],
+      ['This year (YTD)', Date.UTC(y, 0, 1), hiD], ['Last year', Date.UTC(y - 1, 0, 1), Date.UTC(y - 1, 11, 31)]
+    ];
+    const cbd = customBounds();
+    const pop = document.createElement('div'); pop.id = 'calPop'; pop.className = 'kt-cal';
+    pop.innerHTML = `<div class="kt-cal-list">${quick.map(([nm], i) => `<button type="button" data-q="${i}">${nm}</button>`).join('')}</div>
+      <div class="kt-cal-sec"><span>From</span><input type="date" id="calFrom" value="${isoOf(cbd ? cbd.from : lo)}" min="${isoOf(lo)}" max="${isoOf(hiD)}"><span>To</span><input type="date" id="calTo" value="${isoOf(cbd ? cbd.to : hiD)}" min="${isoOf(lo)}" max="${isoOf(hiD)}"></div>
+      <div class="kt-cal-foot"><button type="button" id="calClear">Show all</button><button type="button" id="calGo" class="go">Show</button></div>
+      <div class="kt-cal-note">Data from ${dmy(lo)} to ${dmy(hiD)}${authoring() ? ' · saved with the workbook' : ''}</div>`;
+    document.body.appendChild(pop);
+    const r = btn.getBoundingClientRect(); const w = pop.offsetWidth;
+    pop.style.top = (r.bottom + 6) + 'px'; pop.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.right - w)) + 'px';
+    const apply = (a, b) => { view.range = 'custom'; view.from = isoOf(Math.min(a, b)); view.to = isoOf(Math.max(a, b)); saveView(); saveStartView(); closeCalendar(); render(); };
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const q = e.target.closest('[data-q]'); if (q) { const [, a, b] = quick[+q.dataset.q]; apply(a, b); return; }
+      if (e.target.id === 'calGo') { const a = parseIsoD($('calFrom').value); const b = parseIsoD($('calTo').value); if (a !== null && b !== null) apply(a, b); return; }
+      if (e.target.id === 'calClear') { view.range = 0; delete view.from; delete view.to; saveView(); saveStartView(); closeCalendar(); render(); }
+    });
+  }
+  document.addEventListener('click', (e) => { if ($('calPop') && !e.target.closest('.kt-cal, [data-ctl=range]')) closeCalendar(); });
   function onControl (e) {
     if (e.target.closest('#mtBtn')) { const mn = $('mtMenu'); mn.hidden = !mn.hidden; pickerOpen = !mn.hidden; hideTooltip(); return; }
     const mu = e.target.closest('[data-mu]'); if (mu) {
@@ -596,6 +637,7 @@
     if (e.target.closest('#dlBtn')) { const mn = $('dlMenu'); mn.hidden = !mn.hidden; hideTooltip(); return; }
     const d = e.target.closest('[data-dl]'); if (d) { $('dlMenu').hidden = true; download(d.dataset.dl); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
+    if (g.dataset.ctl === 'range' && b.dataset.v === 'custom') { openCalendar(b); return; }
     view[g.dataset.ctl] = g.dataset.ctl === 'range' ? +b.dataset.v : b.dataset.v; saveView(); saveStartView();
     render();
   }
@@ -719,7 +761,7 @@
     if (view.show) next.show = view.show;
     if (view.color) next.color = view.color;
     if (view.order) next.metricOrder = view.order;
-    if (view.range !== undefined) next.lastN = view.range; // Last 6 / Last 12 / All picked while editing: saved with the workbook
+    if (view.range !== undefined) { next.lastN = view.range; if (view.range === 'custom') { next.rangeFrom = view.from; next.rangeTo = view.to; } } // Last 6 / Last 12 / All / dates picked while editing: saved with the workbook
     try { cfg = next; tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
   }
   const FONTS = { system: '-apple-system, "Segoe UI", Roboto, Arial, sans-serif', tableau: '"Benton Sans", "Tableau Book", -apple-system, "Segoe UI", Arial, sans-serif', arial: 'Arial, Helvetica, sans-serif', helvetica: '"Helvetica Neue", Helvetica, Arial, sans-serif', segoe: '"Segoe UI", Tahoma, Arial, sans-serif', georgia: 'Georgia, "Times New Roman", serif' };

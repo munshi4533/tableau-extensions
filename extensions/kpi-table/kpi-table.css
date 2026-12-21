@@ -147,3 +147,17 @@ table.kt.fit { min-width: 0; width: auto; }
 /* a % width on a column makes an auto-width table stretch: no % in fit mode */
 .kt.fit th.m, .kt.fit td.m, .kt.fit td.spark, .kt.fit th.spark { width: auto; }
 .kt.fit.wrapnames td.m, .kt.fit.wrapnames th.m { width: var(--name-max, 230px); }
+
+/* your own dates (calendar) */
+.kt-seg button .kt-cal-ic { width: 14px; height: 14px; vertical-align: -2px; }
+.kt-cal-txt { margin-left: 5px; }
+.kt-cal { position: fixed; z-index: 80; background: #fff; border: 1px solid rgba(11,11,11,.12); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.14); padding: 8px; width: 290px; font-size: 12px; }
+.kt-cal-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.kt-cal-list button { font: inherit; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 7px; cursor: pointer; color: var(--ink-2); }
+.kt-cal-list button:hover { background: #f4f5f8; color: var(--ink-1); }
+.kt-cal-sec { display: grid; grid-template-columns: 38px 1fr; gap: 6px; align-items: center; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; color: var(--ink-2); }
+.kt-cal-sec input { font: inherit; padding: 4px 6px; border: 1px solid #d9dce2; border-radius: 7px; width: 100%; }
+.kt-cal-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.kt-cal-foot button { font: inherit; border: 1px solid #d9dce2; background: #fff; border-radius: 7px; padding: 4px 11px; cursor: pointer; color: var(--ink-2); }
+.kt-cal-foot button.go { background: #3156d3; border-color: #3156d3; color: #fff; font-weight: 600; }
+.kt-cal-note { color: var(--ink-3); font-size: 10.5px; margin-top: 6px; }

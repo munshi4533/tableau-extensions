@@ -9,7 +9,7 @@
   const form = document.getElementById('form');
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NUM = new Set(['colPx', 'lastN', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize', 'nameMax']);
+  const NUM = new Set(['colPx', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize', 'nameMax']);
   const BOOL = new Set(['wrapNames']);
   const SKIP = new Set(['metrics', 'params', 'paramStyle', 'paramLabel', 'paramOrder', 'groupShow', 'valueText', 'metricOrder', 'durationParam']);
   const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
@@ -162,6 +162,7 @@
     $('nameMaxField').hidden = !cfg.wrapNames;
     $('freezeFields').hidden = cfg.background !== 'transparent';
     $('tipBgField').hidden = cfg.tipStyle !== 'custom';
+    $('rangeFromF').hidden = $('rangeToF').hidden = String(cfg.lastN) !== 'custom'; if (cfg.lastN !== 'custom') cfg.lastN = +cfg.lastN || 0;
     $('radiusVal').textContent = (+cfg.radius || 0) + ' px';
     $('colPxField').hidden = cfg.colWidth !== 'custom'; $('colPxVal').textContent = (+cfg.colPx || 100) + ' px';
   }
