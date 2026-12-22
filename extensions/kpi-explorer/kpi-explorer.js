@@ -17,6 +17,7 @@
   const AGGS = [['sum', 'Sum'], ['avg', 'Average'], ['last', 'Last'], ['first', 'First'], ['min', 'Min'], ['max', 'Max'], ['distinct', 'Distinct count']];
   const AGG_NAME = Object.fromEntries(AGGS);
   const DEFAULTS = {
+    dateFmt: 'dmy2', // how dates read: DD-MMM-YY by default (shared/std-kit.js), "classic" = the old 16 Dec 2026
     title: '', showTitle: false,
     layout: 'list', // list (B: list + one chart) | catalog (C: tiles)
     startKpi: '', // KPI id the chart opens with ('' = the first one)
@@ -170,7 +171,18 @@
   }
 
   // ================================================================ model: one row per date, one column per KPI
-  function buildModel ({ rows, columns }, enc) {
+  // ---------------------------------------------------------------- standard: the Filters shelf as drop-downs (shared/std-kit.js)
+  let SK_ENC = null; const SK_VIEW = (typeof view !== 'undefined') ? null : {};
+  const SF = StdKit.filters({
+    anchor: () => document.getElementById('main'),
+    cfg: () => cfg, view: () => (SK_VIEW || view),
+    saveView: () => { try { if (typeof saveView === 'function') saveView(); } catch (er) { /* n/a */ } },
+    authoring: () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } },
+    saveCfg: (next) => { cfg = next; try { tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } },
+    onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
+  });
+  function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(SF.prepare(data, enc), enc); }
+  function buildModelCore ({ rows, columns }, enc) {
     const dF = enc.date && enc.date[0]; const kF = enc.kpis || [];
     if (!dF || !kF.length) return { empty: true, need: [!dF && 'a <b>Date</b> (exact date or DAY(date))', !kF.length && 'your measures onto <b>KPIs</b>'].filter(Boolean) };
     if (!rows.length) return { empty: true, noData: true };
@@ -182,7 +194,7 @@
     const dates = []; let allDates = true;
     rows.forEach((r) => {
       const t = parseDate(r[dK]); if (t === null) allDates = false;
-      dates.push({ t, label: formatted(r[dK]), tuple: r.__tupleId, rowKey: String(r[dK] ? r[dK].value : '') });
+      dates.push({ t, label: formatted(r[dK]), tuple: r.__tupleIds || r.__tupleId, rowKey: String(r[dK] ? r[dK].value : '') });
       base.forEach((b) => { const dv = r[b.id]; const v = toNumber(dv); b.vals.push(v); if (v !== null && dv.formattedValue && (!b.sample || Math.abs(v) > Math.abs(b.sample.y))) b.sample = { text: dv.formattedValue, y: v }; });
     });
     base.forEach((b) => { b.unit = detectUnit(b.sample && b.sample.text, b.sample && b.sample.y); });
@@ -292,6 +304,7 @@
   }
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function periodLabel (t, g, oneYear) {
+    if (cfg.dateFmt !== 'classic') return StdKit.periodText(t, g, cfg.dateFmt || 'dmy2');
     const d = new Date(t); const y = d.getUTCFullYear(); const m = d.getUTCMonth();
     if (g === 'year') return String(y);
     if (g === 'quarter') return `Q${Math.floor(m / 3) + 1} ${y}`;
@@ -374,7 +387,7 @@
   }
   // the big number (and the list / tiles): the latest period, or the whole date range rolled up the KPI's way
   const vBig = () => (model && model.isDate && (view.big || cfg.bigValue) === 'range' ? 'range' : 'latest');
-  const fmtD = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
+  const fmtD = (t) => { if (cfg.dateFmt !== 'classic') return StdKit.dayText(t, cfg.dateFmt || 'dmy2'); const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
   function daysIn (from, to) { const out = []; model.dates.forEach((d, i) => { if (d.t !== null && d.t >= from && d.t <= to) out.push(i); }); return out.sort((a, b) => model.dates[a].t - model.dates[b].t); }
   function totalOver (k, idx) {
     if (!idx.length) return null;
@@ -411,7 +424,8 @@
 
   // ================================================================ render
   let drawn = { w: 0, h: 0 };
-  function render () {
+  function render () { renderCore(); try { SF.draw(); } catch (er) { console.warn(er); } }
+  function renderCore () {
     hideTooltip(); applyStyle(); closeRange();
     kpiCache = null;
     const main = $('main'); main.innerHTML = ''; $('empty').hidden = true;
@@ -943,7 +957,7 @@
     if (loading) { selPending = ev || {}; return; }
     if (!selected) { doSelect([], ev); return; }
     const src = liveModel || model;
-    const byKey = new Map(); src.dates.forEach((r) => { (byKey.get(r.rowKey) || byKey.set(r.rowKey, []).get(r.rowKey)).push(r.tuple); });
+    const byKey = new Map(); src.dates.forEach((r) => { (byKey.get(r.rowKey) || byKey.set(r.rowKey, []).get(r.rowKey)).push(...[].concat(r.tuple)); });
     if (liveModel && ![...selected].every((k) => byKey.has(k))) { selPending = ev || {}; awaitingFull = Date.now(); doSelect([], null); setTimeout(refresh, 3000); setTimeout(refresh, 8000); return; }
     doSelect([].concat(...[...selected].map((k) => byKey.get(k) || [])), ev);
   }

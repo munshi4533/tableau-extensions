@@ -127,7 +127,18 @@
 
   // ================================================================ model: one stage per measure, summed over the rows
   // (a dimension on Detail gives several rows: the stage is their total)
-  function buildModel ({ rows, columns }, enc) {
+  // ---------------------------------------------------------------- standard: the Filters shelf as drop-downs (shared/std-kit.js)
+  let SK_ENC = null; const SK_VIEW = (typeof view !== 'undefined') ? null : {};
+  const SF = StdKit.filters({
+    anchor: () => document.getElementById('strip'),
+    cfg: () => cfg, view: () => (SK_VIEW || view),
+    saveView: () => { try { if (typeof saveView === 'function') saveView(); } catch (er) { /* n/a */ } },
+    authoring: () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } },
+    saveCfg: (next) => { cfg = next; try { tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } },
+    onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
+  });
+  function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(SF.prepare(data, enc), enc); }
+  function buildModelCore ({ rows, columns }, enc) {
     const fields = enc.stages || [];
     if (!fields.length) return { empty: true, needStages: true };
     if (!rows.length) return { empty: true, noData: true }; // a dashboard filter left no rows (Tableau then sends no columns)
@@ -159,7 +170,8 @@
 
   // ================================================================ render
   let drawn = { w: 0, h: 0 };
-  function render () {
+  function render () { renderCore(); try { SF.draw(); } catch (er) { console.warn(er); } }
+  function renderCore () {
     hideTooltip(); applyStyle();
     const strip = $('strip'); strip.innerHTML = ''; strip.className = 'fn-strip';
     $('empty').hidden = true;

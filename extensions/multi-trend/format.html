@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.0.5" />
+  <meta name="ext-version" content="1.1.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Multi Measure Trend</title>
-  <link rel="stylesheet" href="./format.css?v=1.0.5" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.5"></script>
-  <script src="./format.js?v=1.0.5" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.1.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.1.0"></script>
+  <script src="./format.js?v=1.1.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -30,6 +30,7 @@
         <section>
           <h2>Header &amp; legend</h2>
           <label class="fx-check"><input type="checkbox" name="showHeader" /> Show title</label>
+          <label class="fx-check"><input type="checkbox" name="showCalendar" /> Show the calendar (date ranges, From / To)</label>
           <label class="fx-field">Title <input type="text" name="title" placeholder="Automatic (Measure A vs Measure B)" /></label>
           <div class="fx-grid">
             <label class="fx-field">Subtitle
@@ -49,7 +50,7 @@
             </label>
             <label class="fx-field">Date labels
               <select name="dateFormat">
-                <option value="auto">Automatic</option><option value="tableau">As formatted in Tableau</option>
+                <option value="auto">Automatic (days as DD-MMM-YY)</option><option value="dd-mmm-yy">15-Jan-25</option><option value="dd/mm/yyyy">15/01/2025</option><option value="yyyy/mm/dd">2025/01/15</option><option value="tableau">As formatted in Tableau</option>
                 <option value="mmm-yyyy">Jan 2025</option><option value="mmmm-yyyy">January 2025</option><option value="yyyy-mm">2025-01</option>
                 <option value="dd-mmm-yyyy">15 Jan 2025</option><option value="yyyy">2025</option>
               </select>

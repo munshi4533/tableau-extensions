@@ -159,7 +159,18 @@
   // ================================================================ model: one value per day (KPI, and the divisor)
   const isDistinct = (n) => /^(CNTD|COUNTD)\(/i.test(String(n || ''));
   const rawName = (k) => (isDistinct(k) ? 'Unique ' : /^(CNT|COUNT)\(/i.test(k) ? 'Count of ' : '') + cleanName(k).trim();
-  function buildModel ({ rows, columns }, enc) {
+  // ---------------------------------------------------------------- standard: the Filters shelf as drop-downs (shared/std-kit.js)
+  let SK_ENC = null; const SK_VIEW = (typeof view !== 'undefined') ? null : {};
+  const SF = StdKit.filters({
+    anchor: () => document.getElementById('chart'),
+    cfg: () => cfg, view: () => (SK_VIEW || view),
+    saveView: () => { try { if (typeof saveView === 'function') saveView(); } catch (er) { /* n/a */ } },
+    authoring: () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } },
+    saveCfg: (next) => { cfg = next; try { tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } },
+    onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
+  });
+  function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(SF.prepare(data, enc), enc); }
+  function buildModelCore ({ rows, columns }, enc) {
     const dF = enc.date && enc.date[0]; const kF = enc.kpi && enc.kpi[0]; const bF = enc.divideBy && enc.divideBy[0];
     if (!dF || !kF) return { empty: true, need: [!dF && 'a <b>Date</b> (DAY level)', !kF && 'a measure onto <b>KPI</b> (e.g. SUM(Transfer Amount))'].filter(Boolean) };
     if (!rows.length) return { empty: true, noData: true };
@@ -174,7 +185,7 @@
       const d = byDay.get(t);
       const va = toNumber(r[kK]); if (va !== null) { d.a += va; if (r[kK].formattedValue && (!sampleA || Math.abs(va) > Math.abs(sampleA.y))) sampleA = { text: r[kK].formattedValue, y: va }; }
       if (bK) { const vb = toNumber(r[bK]); if (vb !== null) { d.b += vb; if (r[bK].formattedValue && !sampleB) sampleB = { text: r[bK].formattedValue, y: vb }; } }
-      d.tuples.push(r.__tupleId); d.rowKeys.push(String(r[dK].value));
+      d.tuples.push(...(r.__tupleIds || [r.__tupleId])); d.rowKeys.push(String(r[dK].value));
     });
     if (!byDay.size) return { empty: true, notDate: true };
     const days = [...byDay.values()].sort((a, b) => a.t - b.t);
@@ -262,7 +273,8 @@
 
   // ================================================================ render
   let drawn = { w: 0, h: 0 }; let CUR = null;
-  function render () {
+  function render () { renderCore(); try { SF.draw(); } catch (er) { console.warn(er); } }
+  function renderCore () {
     hideTooltip(); applyStyle();
     $('chart').innerHTML = ''; $('stats').innerHTML = ''; $('legend').innerHTML = ''; $('note').textContent = ''; $('empty').hidden = true;
     if (!model) return;

@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.8.7" />
+  <meta name="ext-version" content="1.9.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Card</title>
-  <link rel="stylesheet" href="./format.css?v=1.8.7" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.8.7"></script>
-  <script src="./kpi-formula.js?v=1.8.7"></script>
-  <script src="./format.js?v=1.8.7" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.9.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.9.0"></script>
+  <script src="./kpi-formula.js?v=1.9.0"></script>
+  <script src="./format.js?v=1.9.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -71,6 +71,7 @@
         <section>
           <h2>Under the number</h2>
           <label class="fx-check"><input type="checkbox" name="showRange" /> Period and dates (MTD · 1–8 Nov 2026)</label>
+          <label class="fx-field">Date format <select name="dateFmt"><option value="dmy2">DD-MMM-YY (16-Dec-26)</option><option value="dmy4">DD-MMM-YYYY (16-Dec-2026)</option><option value="dm">D MMM (16 Dec)</option><option value="dmyNum">DD/MM/YYYY</option><option value="mdyNum">MM/DD/YYYY</option><option value="ymdNum">YYYY/MM/DD</option><option value="classic">Classic (1–8 Nov 2026)</option></select></label>
           <label class="fx-check"><input type="checkbox" name="secondary" /> The other periods as small values</label>
           <label class="fx-check"><input type="checkbox" name="progress" /> Target progress bar <small>(cards with a target)</small></label>
 

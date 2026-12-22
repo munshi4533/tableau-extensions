@@ -2,7 +2,7 @@
   {
     "id": "balance-chart",
     "name": "Balance Chart",
-    "version": "1.1.2",
+    "version": "1.2.0",
     "description": "Balances over time (stacked area, bars, lines or 100%). Week / Month / Quarter / Year show the balance at the END of the period, not a sum. Each account can be its own measure (drag them all onto Accounts) or one Balance measure split by Color. Header: the total with its Day / Week / Month / Year change, and a breakdown panel with each account's balance and % share; click an account to hide / show it.",
     "manifestName": "BalanceChart",
     "trex": "manifests/BalanceChart.trex",
@@ -20,16 +20,25 @@
   {
     "id": "campaign-impact",
     "name": "Campaign Impact",
-    "version": "1.4.2",
+    "version": "1.5.0",
     "description": "How a campaign performed: one setting, the campaign start date. After = from the start to the latest date, Before = all the data before it (or the same length, or the last 30 / 90 / 180 / 365 days). Bars or line by day, week or month, before and after averages, the change, and now (last 14 days) vs just before the start.",
     "manifestName": "CampaignImpact",
     "trex": "manifests/CampaignImpact.trex",
     "preview": "extensions/campaign-impact/dev/preview.html"
   },
   {
+    "id": "flow-funnel",
+    "name": "Flow Funnel",
+    "version": "1.0.0",
+    "description": "A branching funnel from the dimensions on the Steps shelf (e.g. All customers \u2192 has a savings account \u2192 funded / not funded \u2192 balance bracket): funnel with exits, flow ribbons, decomposition tree or tree table, by any measure on Values, with % of the step before or % of all.",
+    "manifestName": "FlowFunnel",
+    "trex": "manifests/FlowFunnel.trex",
+    "preview": "extensions/flow-funnel/dev/preview.html"
+  },
+  {
     "id": "funnel",
     "name": "Funnel",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "Conversion funnel from the measures on the Stages shelf (e.g. Started \u2192 Submitted \u2192 Approved \u2192 Disbursed): one box per stage with % of start and % of previous stage, the drop between stages, overall conversion and the weakest step.",
     "manifestName": "Funnel",
     "trex": "manifests/Funnel.trex",
@@ -38,7 +47,7 @@
   {
     "id": "kpi-card",
     "name": "KPI Card",
-    "version": "1.8.7",
+    "version": "1.9.0",
     "description": "A row of KPI cards from a plain date and your measures: MTD, last month or last day as the big number, worked out in the extension. Calculated KPIs (e.g. Average Loan Size = Loan Amount / Loans) are rolled up correctly for each period. Comparison, secondary values, target progress, and a chart per card: mini trend, daily bars + running total, bars, line or running total.",
     "manifestName": "KpiCard",
     "trex": "manifests/KpiCard.trex",
@@ -47,7 +56,7 @@
   {
     "id": "kpi-explorer",
     "name": "KPI Explorer",
-    "version": "1.4.1",
+    "version": "1.5.0",
     "description": "Every KPI on the sheet in one place: a grouped, searchable KPI list with the latest value and growth, and one big trend chart for the KPI picked (or a catalog of KPI tiles). Each KPI rolls up its own way (Sum, Average, Last, Min, Max), formula KPIs for ratios, date range and Day / Week / Month / Quarter / Year, Value / Growth % / % vs first.",
     "manifestName": "KPIExplorer",
     "trex": "manifests/KPIExplorer.trex",
@@ -56,7 +65,7 @@
   {
     "id": "kpi-table",
     "name": "KPI Table",
-    "version": "1.1.7",
+    "version": "1.2.0",
     "description": "A premium metric table: one row per measure, one column per period (month, week or day, from your own field). Soft rounded cells colored per row (heat, up / down, or off), the change vs the previous period (pp for rates), the current period marked MTD / WTD, a trend per row, groups, lower-is-better rows, and your Tableau parameters as buttons or dropdowns. Tableau computes every cell, so unique counts stay exact.",
     "manifestName": "KPITable",
     "trex": "manifests/KPITable.trex",
@@ -65,7 +74,7 @@
   {
     "id": "month-compare",
     "name": "Month Compare",
-    "version": "1.3.1",
+    "version": "1.4.0",
     "description": "This month (MTD) day by day against last month and the average of the last 3 / 6 / 9 months or custom months (each day of the month). One KPI per chart: drag the Date and the KPI; for a ratio (e.g. Avg Transaction Amount) add the divisor on Divide by. Daily or running total, today left out until complete, tooltip with each month by name.",
     "manifestName": "MonthCompare",
     "trex": "manifests/MonthCompare.trex",
@@ -74,7 +83,7 @@
   {
     "id": "multi-trend",
     "name": "Multi Measure Trend",
-    "version": "1.0.5",
+    "version": "1.1.0",
     "description": "Several measures over time on one chart. Each measure can be a solid, dashed or dotted line, an area or bars, with its own color and axis, plus a tooltip comparing them.",
     "manifestName": "MultiTrend",
     "trex": "manifests/MultiTrend.trex",
@@ -92,7 +101,7 @@
   {
     "id": "smooth-trend",
     "name": "Smooth Trend",
-    "version": "2.1.1",
+    "version": "2.2.0",
     "description": "Trend with a KPI header (latest, MTD, QTD, YTD or your own calculation): smooth line or rounded bars, with a dimension on Series as lines, side-by-side or stacked bars, stacked areas or 100% shares. Day / Week / Month / Quarter and Last 6 / 12 / All buttons, Tableau parameters as buttons, the current period marked \"so far\", growth coloring, reference lines, a light tooltip with each group's share, download.",
     "manifestName": "SmoothTrend",
     "trex": "manifests/SmoothTrend.trex",
@@ -110,7 +119,7 @@
   {
     "id": "time-chart",
     "name": "Time Chart",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "description": "A measure over time as bars, lines or area, split by an optional Color dimension like Tableau. Viewer buttons: Day / Week / Month / Quarter / Year, Bar / Line / Area, Stacked / 100%, labels. Show values as actual, % of period, % of total, running total or difference \u2014 no table calculation needed.",
     "manifestName": "TimeChart",
     "trex": "manifests/TimeChart.trex",
@@ -119,7 +128,7 @@
   {
     "id": "trend-explorer",
     "name": "Trend Explorer",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "A smooth trend chart with the Trend Table options: several measures with buttons (in your order; a distinct count like Customers stays daily), filters on the chart (up to 10 dimensions, in your order, values sorted as you like), lines by group, headline number, Last N / calendar, click a point to filter the dashboard and click again or off the chart to clear.",
     "manifestName": "TrendExplorer",
     "trex": "manifests/TrendExplorer.trex",
@@ -128,7 +137,7 @@
   {
     "id": "trend-table",
     "name": "Trend Table",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "description": "A trend table like a Tableau crosstab, but premium: rows by up to 3 dimensions (with subtotals and a grand total), one column per day / week / month, soft heat-map cells per row, the change vs the previous period, the current period marked, a trend per row, Total / Avg columns, filters on the table itself (up to 10 dimensions), several measures with a switch, and your Tableau parameters as buttons.",
     "manifestName": "TrendTable",
     "trex": "manifests/TrendTable.trex",

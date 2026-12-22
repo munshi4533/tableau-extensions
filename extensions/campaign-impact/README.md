@@ -17,6 +17,7 @@ How a campaign performed, with one setting: the **campaign start date**.
 Distinct counts (`COUNTD(Customer ID)`) can't be added into weeks or months: they are shown by day only.
 
 ## Version history
+- **1.5.0**: Standard kit (shared with every extension): **Filters** shelf (new, optional): up to 10 dimensions, each a drop-down on the chart with Show all · Unselect all, search and "only"; each list shows only the values the other drop-downs leave. Sums add up across them; unique counts / averages need one value picked (a note says so). Needs the extension re-added from the new .trex. Dates read **DD-MMM-YY** (16-Dec-26) by default; Format → Date format has DD-MMM-YYYY, D MMM, DD/MM/YYYY, MM/DD/YYYY, YYYY/MM/DD or Classic.
 - **1.4.2**: Drop-down lists (parameters and other choices) open right under their box in Tableau Desktop too: our own list instead of the browser's, with a search box for long lists.
 - **1.4.1**: Fixed: the first click on a bar did not highlight it (Tableau resized the zone on that click, the chart redrew mid-click and the click landed on empty space, clearing the selection). Bars are now picked on release by their data, and the chart does not redraw while the mouse button is down.
 - **1.4.0**: New number: **Campaign period total** of the measure picked on the chart (start to the latest date; unique counts show "–"). New option: viewers can change the campaign date on the chart (for themselves; Format → Campaign). The old "viewers can change it" box is for Before (the "vs" menu), now labelled so.

@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.1.0" />
+  <meta name="ext-version" content="1.2.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Trend Explorer</title>
-  <link rel="stylesheet" href="./format.css?v=1.1.0" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.1.0"></script>
-  <script src="../../shared/bar-style.js?v=1.1.0"></script>
-  <script src="../../shared/param-bar.js?v=1.1.0"></script>
-  <script src="./format.js?v=1.1.0" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.2.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.2.0"></script>
+  <script src="../../shared/bar-style.js?v=1.2.0"></script>
+  <script src="../../shared/param-bar.js?v=1.2.0"></script>
+  <script src="./format.js?v=1.2.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -221,7 +221,7 @@
           </label>
           <label class="fx-field">Date labels
             <select name="dateFormat">
-              <option value="auto">Automatic</option>
+              <option value="auto">Automatic (days as DD-MMM-YY)</option><option value="dd-mmm-yy">15-Jan-25</option><option value="dd/mm/yyyy">15/01/2025</option><option value="yyyy/mm/dd">2025/01/15</option>
               <option value="tableau">As formatted in Tableau</option>
               <option value="mmm-yyyy">Jan 2025</option>
               <option value="mmmm-yyyy">January 2025</option>

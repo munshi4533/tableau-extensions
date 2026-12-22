@@ -12,6 +12,7 @@ A crosstab with a trend, made premium — like Tableau's text table of dates × 
 Whatever is picked on the table while editing the workbook is where everyone starts; a viewer's choice lasts until they reload.
 
 ## Version history
+- **1.1.2**: Standard kit (shared with every extension): Filter lists: **Show all · Unselect all** (was All · None).
 - **1.1.1**: Filters on the table list only relevant values (those left by the other filters); Format → Buttons to turn it off.
 - **1.1.0**: All measures as rows: a "One measure / All measures" switch on the table puts every measure under each row (Type › Sub Type › Measure), each with its own format, heat color and totals; a distinct count is shown at the data's own grain only. Format → Table → Measures sets where everyone starts.
 - **1.0.7**: With Change only, the change is shown at the full number size.

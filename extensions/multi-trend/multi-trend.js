@@ -11,6 +11,7 @@
   const DEFAULTS = {
     title: '', // empty = automatic ("A vs B")
     subtitle: 'range', // range | none
+    showCalendar: true, // the calendar button (quick ranges + From / To) when the axis is real dates
     showHeader: true,
     legend: 'top', // top | bottom | none
     legendValues: true, // latest value next to each name
@@ -181,7 +182,48 @@
   }
 
   // ================================================================ model
-  function buildModel ({ rows, columns }, enc) {
+  // ---------------------------------------------------------------- standard: the Filters shelf as drop-downs (shared/std-kit.js)
+  let SK_ENC = null; const SK_VIEW = (typeof view !== 'undefined') ? null : {};
+  const SF = StdKit.filters({
+    anchor: () => document.getElementById('chart'),
+    cfg: () => cfg, view: () => (SK_VIEW || view),
+    saveView: () => { try { if (typeof saveView === 'function') saveView(); } catch (er) { /* n/a */ } },
+    authoring: () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } },
+    saveCfg: (next) => { cfg = next; try { tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } },
+    onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
+  });
+  // ---------------------------------------------------------------- standard: calendar (quick ranges + From / To) on real dates
+  let calSpan = null; // { lo, hi } of the dates in the data (null: the axis is not a date)
+  let calView = null; // the viewer's From / To (this session); authors save theirs as cfg.calFrom / cfg.calTo
+  const calRange = () => calView || (cfg.calFrom != null && cfg.calTo != null ? { from: +cfg.calFrom, to: +cfg.calTo } : null);
+  const dayOf = (dv) => { if (!dv) return null; const v = dv.nativeValue instanceof Date ? dv.nativeValue : (typeof dv.value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dv.value) ? new Date(dv.value.slice(0, 10) + 'T00:00:00Z') : null); return v && !isNaN(v) ? Date.UTC(v.getUTCFullYear(), v.getUTCMonth(), v.getUTCDate()) : null; };
+  function calFilter (data, enc) {
+    calSpan = null;
+    const dF = enc && enc.date && enc.date[0]; if (!dF || !data || !data.rows || !data.rows.length) return data;
+    const names = data.columns.map((c) => c.fieldName); const k = resolve(dF.name, names); if (!k) return data;
+    let lo = Infinity; let hi = -Infinity; const ts = data.rows.map((r) => { const t = dayOf(r[k]); if (t !== null) { if (t < lo) lo = t; if (t > hi) hi = t; } return t; });
+    if (!(hi > lo) || ts.some((t) => t === null)) return data;
+    calSpan = { lo, hi };
+    const r = calRange(); if (!r) return data;
+    return { ...data, rows: data.rows.filter((row, i) => ts[i] >= r.from && ts[i] <= r.to) };
+  }
+  function setCal (from, to) {
+    const auth = (() => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } })();
+    if (auth) { calView = null; cfg = { ...cfg, calFrom: from, calTo: to }; try { tableau.extensions.settings.set('config', JSON.stringify(cfg)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } } else calView = from == null ? null : { from, to };
+    if (auth && from == null) { delete cfg.calFrom; delete cfg.calTo; }
+    if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } }
+    render();
+  }
+  function drawCal () {
+    let b = document.getElementById('mtCal');
+    if (!calSpan || cfg.showCalendar === false || !model || model.empty || model.error) { if (b) b.hidden = true; return; }
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'mtCal'; b.className = 'sk-btn mt-cal'; document.getElementById('app').appendChild(b); b.addEventListener('click', (e) => { e.stopPropagation(); const r = calRange(); StdKit.calendar(b, { lo: calSpan.lo, hi: calSpan.hi, from: r && r.from, to: r && r.to, fmt: 'dmy2', alignRight: true, apply: (a, z) => setCal(a, z), clear: () => setCal(null, null) }); }); }
+    const r = calRange(); b.hidden = false; b.classList.toggle('some', !!r);
+    b.innerHTML = StdKit.CAL_ICON + `<span>${r ? `${StdKit.dayText(r.from, 'dmy2')} – ${StdKit.dayText(r.to, 'dmy2')}` : 'All dates'}</span>`;
+    b.title = 'Pick dates';
+  }
+  function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(calFilter(SF.prepare(data, enc), enc), enc); }
+  function buildModelCore ({ rows, columns }, enc) {
     const dateF = enc.date && enc.date[0];
     const mFields = enc.measures || [];
     if (!dateF || !mFields.length) return { empty: true, needDate: !dateF, needMeasures: !mFields.length };
@@ -212,7 +254,7 @@
       const lab = formatted(r[dateK]);
       const k = xType === 'ordinal' ? lab : +px.v;
       if (!seen.has(k)) { seen.add(k); order.push(k); labels.set(k, lab); }
-      (tuples.get(k) || tuples.set(k, []).get(k)).push(r.__tupleId);
+      (tuples.get(k) || tuples.set(k, []).get(k)).push(...(r.__tupleIds || [r.__tupleId]));
       for (const m of measures) {
         const dv = r[m.key];
         const y = toNumber(dv);
@@ -252,7 +294,8 @@
 
   // ================================================================ render
   let drawnSize = { w: 0, h: 0 };
-  function render () {
+  function render () { renderCore(); try { SF.draw(); drawCal(); } catch (er) { console.warn(er); } }
+  function renderCore () {
     try { renderInner(); const c = $('chart'); drawnSize = c.querySelector('svg') ? { w: c.clientWidth, h: c.clientHeight } : { w: 0, h: 0 }; } catch (e) {
       console.error(e);
       hideChrome(); $('chart').innerHTML = '';
@@ -321,8 +364,10 @@
       const l = latest(m);
       const val = cfg.legendValues && l ? ` <b>${esc(l.label || fmtNum(l.y, m.unit, true))}</b>` : '';
       return `<span class="item${hiddenNow.has(m.key) ? ' off' : ''}" data-k="${esc(m.key)}" title="Click to show / hide">${swatch(m)}<span>${esc(mName(m))}</span>${val}</span>`;
-    }).join('');
+    }).join('') + (model.measures.filter((m) => !mcfg(m).hidden).length >= 3 ? '<span class="sk-lgall"><button type="button" data-lgall="show">Show all</button> · <button type="button" data-lgall="none">Unselect all</button></span>' : '');
     el.onclick = (e) => {
+      const all = e.target.closest('[data-lgall]');
+      if (all) { const keys = model.measures.filter((m) => !mcfg(m).hidden).map((m) => m.key); hiddenNow.clear(); if (all.dataset.lgall === 'none') keys.forEach((k) => hiddenNow.add(k)); hasAnimated = true; render(); return; }
       const it = e.target.closest('[data-k]');
       if (!it) return;
       const k = it.dataset.k;
@@ -645,13 +690,13 @@
     if (mm) return { t: 'time', v: new Date(Date.UTC(+mm[1], +mm[2] - 1, +mm[3], +(mm[4] || 0), +(mm[5] || 0), +(mm[6] || 0))) };
     return { t: 'ordinal', v: formatted(dv) };
   }
-  const DATE_FORMATS = { 'mmm-yyyy': '%b %Y', 'mmmm-yyyy': '%B %Y', 'yyyy-mm': '%Y-%m', 'dd-mmm-yyyy': '%-d %b %Y', yyyy: '%Y' };
+  const DATE_FORMATS = { 'dd-mmm-yy': '%d-%b-%y', 'dd/mm/yyyy': '%d/%m/%Y', 'yyyy/mm/dd': '%Y/%m/%d', 'mmm-yyyy': '%b %Y', 'mmmm-yyyy': '%B %Y', 'yyyy-mm': '%Y-%m', 'dd-mmm-yyyy': '%-d %b %Y', yyyy: '%Y' };
   function fmtDate (d, grain) {
     if (DATE_FORMATS[cfg.dateFormat]) return d3.utcFormat(DATE_FORMATS[cfg.dateFormat])(d);
     if (grain === 'year') return d3.utcFormat('%Y')(d);
     if (grain === 'quarter') return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}`;
     if (grain === 'month') return d3.utcFormat('%b %Y')(d);
-    return d3.utcFormat('%-d %b %Y')(d);
+    return d3.utcFormat('%d-%b-%y')(d); // DD-MMM-YY
   }
   function toNumber (dv) {
     if (!dv) return null;

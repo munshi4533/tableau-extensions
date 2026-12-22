@@ -599,7 +599,7 @@
     }
   }
 
-  const DATE_FORMATS = { 'mmm-yyyy': '%b %Y', 'mmmm-yyyy': '%B %Y', 'yyyy-mm': '%Y-%m', 'mm/yyyy': '%m/%Y', 'dd-mmm-yyyy': '%-d %b %Y', yyyy: '%Y' };
+  const DATE_FORMATS = { 'dd-mmm-yy': '%d-%b-%y', 'dd/mm/yyyy': '%d/%m/%Y', 'yyyy/mm/dd': '%Y/%m/%d', 'mmm-yyyy': '%b %Y', 'mmmm-yyyy': '%B %Y', 'yyyy-mm': '%Y-%m', 'mm/yyyy': '%m/%Y', 'dd-mmm-yyyy': '%-d %b %Y', yyyy: '%Y' };
   const quarterLabel = (d) => `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}`;
 
   function fmtDate (d, grain) {
@@ -610,8 +610,8 @@
       case 'year': return d3.utcFormat('%Y')(d);
       case 'quarter': return quarterLabel(d);
       case 'month': return d3.utcFormat('%b %Y')(d);
-      case 'week': return d3.utcFormat('Week of %-d %b %Y')(d);
-      default: return d3.utcFormat('%-d %b %Y')(d);
+      case 'week': return d3.utcFormat('Week of %d-%b-%y')(d);
+      default: return d3.utcFormat('%d-%b-%y')(d); // DD-MMM-YY
     }
   }
 
@@ -1194,7 +1194,7 @@
     closeFilterPop(); hideTooltip();
     const d = FILTERS[j]; const all = d.values; const off = new Set(excludedVals()[d.name] || []);
     const pop = document.createElement('div'); pop.id = 'fPop'; pop.className = 'st-pop'; pop.dataset.f = String(j);
-    pop.innerHTML = `<div class="st-pop-h"><b>${escapeHtml(d.name)}</b><span><button type="button" data-pa="all">All</button> · <button type="button" data-pa="none">None</button></span></div>
+    pop.innerHTML = `<div class="st-pop-h"><b>${escapeHtml(d.name)}</b><span><button type="button" data-pa="all">Show all</button> · <button type="button" data-pa="none">Unselect all</button></span></div>
       ${all.length > 8 ? '<input class="st-pop-q" type="search" placeholder="Search…">' : ''}
       <div class="st-pop-list">${all.map((v) => `<label class="st-pop-i"><input type="checkbox" data-pv="${escapeHtml(v)}" ${off.has(v) ? '' : 'checked'}><span>${escapeHtml(v)}</span><button type="button" class="only" data-only="${escapeHtml(v)}">only</button></label>`).join('')}</div>
       <div class="st-pop-f">${authoring() ? 'Saved with the workbook.' : 'For you only, until you reload.'}</div>`;
@@ -1222,8 +1222,10 @@
       const st = sstyle(s); const d = dashFor(st.style, 2);
       return `<span class="lg-item${hiddenNow.has(s.name) ? ' off' : ''}" data-name="${escapeHtml(s.name)}" title="Click to show / hide">` +
         `<svg width="18" height="8"><line x1="1" x2="17" y1="4" y2="4" stroke="${s.color}" stroke-width="2.5" stroke-linecap="round"${d ? ` stroke-dasharray="${d}"` : ''}/></svg>${escapeHtml(s.name)}</span>`;
-    }).join('');
+    }).join('') + (model.series.filter((s) => !sstyle(s).hidden).length >= 3 ? '<span class="sk-lgall"><button type="button" data-lgall="show">Show all</button> · <button type="button" data-lgall="none">Unselect all</button></span>' : '');
     lg.onclick = (e) => {
+      const all = e.target.closest('[data-lgall]');
+      if (all) { const names = model.series.filter((s) => !sstyle(s).hidden).map((s) => s.name); hiddenNow.clear(); if (all.dataset.lgall === 'none') names.forEach((n) => hiddenNow.add(n)); hasAnimated = true; render(); return; }
       const it = e.target.closest('[data-name]');
       if (!it) return;
       const n = it.dataset.name;

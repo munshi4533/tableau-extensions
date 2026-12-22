@@ -15,6 +15,7 @@
   const GRAINS = ['day', 'week', 'month', 'quarter', 'year'];
   const GRAIN_NAME = { day: 'Day', week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' };
   const DEFAULTS = {
+    dateFmt: 'dmy2', // how dates read: DD-MMM-YY by default (shared/std-kit.js), "classic" = the old 16 Dec 2026
     title: '', showTitle: true,
     chartType: 'area', // area | bar | line
     mode: 'stack', // stack | pct (100%: each account's share of the total)
@@ -173,7 +174,18 @@
   }
 
   // ================================================================ model: days × accounts, each account's balance carried forward
-  function buildModel (data, enc) {
+  // ---------------------------------------------------------------- standard: the Filters shelf as drop-downs (shared/std-kit.js)
+  let SK_ENC = null; const SK_VIEW = (typeof view !== 'undefined') ? null : {};
+  const SF = StdKit.filters({
+    anchor: () => document.getElementById('chart'),
+    cfg: () => cfg, view: () => (SK_VIEW || view),
+    saveView: () => { try { if (typeof saveView === 'function') saveView(); } catch (er) { /* n/a */ } },
+    authoring: () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } },
+    saveCfg: (next) => { cfg = next; try { tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } },
+    onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
+  });
+  function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(SF.prepare(data, enc), enc); }
+  function buildModelCore (data, enc) {
     const { rows, columns } = data;
     const dF = enc.date && enc.date[0]; const aF = enc.accounts || []; const cF = enc.color && enc.color[0];
     if (!dF || !aF.length) return { empty: true, need: [!dF && 'a <b>Date</b> (DAY level)', !aF.length && 'your account balances onto <b>Accounts</b> (one measure per account)'].filter(Boolean) };
@@ -194,7 +206,7 @@
       const d = byDay.get(t);
       const put = (id, dv) => { const v = toNumber(dv); if (v === null) return; if (dv.formattedValue && (!sample || Math.abs(v) > Math.abs(sample.y))) sample = { text: dv.formattedValue, y: v }; d.vals.set(id, (d.vals.get(id) || 0) + v); };
       if (wide) { aK.forEach((a) => put(a.k, r[a.k])); d.rowKeys.push(String(r[dK].value)); } else { const mem = formatted(r[cK]) || 'Null'; addMember(mem, mem); put(mem, r[aK[0].k]); d.rowKeys.push(String(r[dK].value) + '\u001f' + mem); }
-      d.tuples.push(r.__tupleId);
+      d.tuples.push(...(r.__tupleIds || [r.__tupleId]));
     });
     if (!byDay.size) return { empty: true, notDate: true };
     const days = [...byDay.values()].sort((a, b) => a.t - b.t);
@@ -245,6 +257,7 @@
   }
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function periodLabel (t, g, oneYear) {
+    if (cfg.dateFmt !== 'classic') return StdKit.periodText(t, g, cfg.dateFmt || 'dmy2');
     const d = new Date(t); const y = d.getUTCFullYear(); const m = d.getUTCMonth();
     if (g === 'year') return String(y);
     if (g === 'quarter') return `Q${Math.floor(m / 3) + 1} ${y}`;
@@ -288,7 +301,8 @@
 
   // ================================================================ render
   let drawn = { w: 0, h: 0 }; let hoverI = null;
-  function render () {
+  function render () { renderCore(); try { SF.draw(); } catch (er) { console.warn(er); } }
+  function renderCore () {
     hideTooltip(); applyStyle(); closeRange();
     $('chart').innerHTML = ''; $('summary').innerHTML = ''; $('empty').hidden = true;
     if (!model) return;

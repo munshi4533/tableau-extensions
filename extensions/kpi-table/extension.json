@@ -1,30 +1,57 @@
 {
   "name": "KPI Table",
   "manifestName": "KPITable",
-  "version": "1.1.7",
+  "version": "1.2.0",
   "description": "A premium metric table: one row per measure, one column per period (month, week or day, from your own field). Soft rounded cells colored per row (heat, up / down, or off), the change vs the previous period (pp for rates), the current period marked MTD / WTD, a trend per row, groups, lower-is-better rows, and your Tableau parameters as buttons or dropdowns. Tableau computes every cell, so unique counts stay exact.",
   "entry": "index.html",
   "icon": "icon.png",
   "formatDialog": true,
-  "previewPages": ["index.html", "format.html"],
+  "previewPages": [
+    "index.html",
+    "format.html"
+  ],
   "encodings": [
     {
-      "id": "period", "name": "Period",
-      "roles": ["discrete-dimension", "continuous-dimension"],
-      "maxCount": 1, "icon": "letter-x",
+      "id": "period",
+      "name": "Period",
+      "roles": [
+        "discrete-dimension",
+        "continuous-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "letter-x",
       "tooltip": "The columns: a date (e.g. MONTH(salary_date)) or your own period field (e.g. Formatted Date: Jan-2026, W45-2026, 13 Dec 2026)."
     },
     {
-      "id": "metrics", "name": "Metrics",
-      "dataType": "numeric", "roles": ["continuous-measure"],
-      "maxCount": 40, "icon": "metric",
+      "id": "metrics",
+      "name": "Metrics",
+      "dataType": "numeric",
+      "roles": [
+        "continuous-measure"
+      ],
+      "maxCount": 40,
+      "icon": "metric",
       "tooltip": "The rows: one per measure, in this order, e.g. No. of Salary Customers, Total Salary Amount, Avg Salary per Customer."
     },
     {
-      "id": "breakdown", "name": "Breakdown",
-      "roles": ["discrete-dimension"],
-      "maxCount": 3, "icon": "letter-y",
+      "id": "breakdown",
+      "name": "Breakdown",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 3,
+      "icon": "letter-y",
       "tooltip": "Optional: up to 3 dimensions (e.g. your Dimension 1–3 fields). A dimension that is only \"All\" is hidden; otherwise each metric gets a row per value."
+    },
+    {
+      "id": "filters",
+      "name": "Filters",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 10,
+      "icon": "grid",
+      "tooltip": "Optional: up to 10 dimensions, a drop-down each on the chart (each lists only the values left by the others). Sums and counts add up across them; a distinct count needs one value picked."
     }
   ]
 }

@@ -15,6 +15,7 @@
   const PALETTE = ['#2a78d6', '#eb6834', '#1baf7a', '#6250d6', '#eda100', '#e87ba4', '#008300', '#e34948'];
   const DAY = 864e5;
   const DEFAULTS = {
+    dateFmt: 'dmy2', // how dates read: DD-MMM-YY by default (shared/std-kit.js), "classic" = the old 16 Dec 2026
     period: 'mtd', // day | mtd | lastmonth | ytd | total  (default big number for all cards)
     switcher: true, // buttons so viewers can switch every card at once
     switchPeriods: ['day', 'mtd', 'lastmonth', 'ytd'], // periods offered on the buttons and as small values
@@ -212,7 +213,18 @@
   }
 
   // ================================================================ model
-  function buildModel ({ rows, columns }, enc) {
+  // ---------------------------------------------------------------- standard: the Filters shelf as drop-downs (shared/std-kit.js)
+  let SK_ENC = null; const SK_VIEW = (typeof view !== 'undefined') ? null : {};
+  const SF = StdKit.filters({
+    anchor: () => document.getElementById('cards'),
+    cfg: () => cfg, view: () => (SK_VIEW || view),
+    saveView: () => { try { if (typeof saveView === 'function') saveView(); } catch (er) { /* n/a */ } },
+    authoring: () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } },
+    saveCfg: (next) => { cfg = next; try { tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } },
+    onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
+  });
+  function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(SF.prepare(data, enc), enc); }
+  function buildModelCore ({ rows, columns }, enc) {
     const dateF = enc.date && enc.date[0];
     const mFields = enc.measures || [];
     if (!dateF || !mFields.length) return { empty: true, needDate: !dateF, needMeasures: !mFields.length };
@@ -230,7 +242,7 @@
     for (const r of rows) {
       const t = parseDate(r[dateK]);
       if (t === null) { if (r[dateK] && r[dateK].nativeValue !== null) notDates++; continue; }
-      if (r.__tupleId) (tuplesByDate.get(t) || tuplesByDate.set(t, []).get(t)).push(r.__tupleId);
+      if (r.__tupleId) (tuplesByDate.get(t) || tuplesByDate.set(t, []).get(t)).push(...(r.__tupleIds || [r.__tupleId]));
       for (const m of measures) {
         const dv = r[m.key]; const y = toNumber(dv);
         if (y === null) continue;
@@ -360,6 +372,7 @@
       if (sameYear && ma === mb) return f('%b %Y')(B);
       return sameYear ? `${f('%b')(A)} – ${f('%b %Y')(B)}` : `${f('%b %Y')(A)} – ${f('%b %Y')(B)}`;
     }
+    if (cfg.dateFmt !== 'classic') { const D = (x) => StdKit.dayText(x, cfg.dateFmt || 'dmy2'); return a === b ? D(a) : `${D(a)} – ${D(b)}`; }
     if (a === b) return f('%-d %b %Y')(A);
     if (da === 1 && sameYear && ma === mb && db === daysIn(yb, mb)) return f('%b %Y')(A);
     if (sameYear && ma === mb) return `${da}–${db} ${f('%b %Y')(B)}`;
@@ -470,7 +483,8 @@
 
   // ================================================================ render
   let drawnSize = { w: 0, h: 0 };
-  function render () {
+  function render () { renderCore(); try { SF.draw(); } catch (er) { console.warn(er); } }
+  function renderCore () {
     try {
       renderInner();
       const c = $('cards');

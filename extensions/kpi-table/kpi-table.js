@@ -263,7 +263,18 @@
   }
 
   // ================================================================ model: cells by metric × breakdown row × period
-  function buildModel ({ rows, columns }, enc) {
+  // ---------------------------------------------------------------- standard: the Filters shelf as drop-downs (shared/std-kit.js)
+  let SK_ENC = null; const SK_VIEW = (typeof view !== 'undefined') ? null : {};
+  const SF = StdKit.filters({
+    anchor: () => document.getElementById('table'),
+    cfg: () => cfg, view: () => (SK_VIEW || view),
+    saveView: () => { try { if (typeof saveView === 'function') saveView(); } catch (er) { /* n/a */ } },
+    authoring: () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } },
+    saveCfg: (next) => { cfg = next; try { tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } },
+    onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
+  });
+  function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(SF.prepare(data, enc), enc); }
+  function buildModelCore ({ rows, columns }, enc) {
     const pF = enc.period && enc.period[0]; const mF = enc.metrics || []; const bF = enc.breakdown || [];
     if (!pF || !mF.length) return { empty: true, need: [!pF && 'a <b>Period</b> (e.g. MONTH(date) or your Formatted Date)', !mF.length && 'measures onto <b>Metrics</b>'].filter(Boolean) };
     if (!rows.length) return { empty: true, noData: true };
@@ -290,7 +301,7 @@
     rows.forEach((r) => {
       const dv = r[pK]; if (!dv) return; const c = colOf.get(String(dv.formattedValue ?? dv.value));
       const bk = bkeyOf(r); if (!bSeen.has(bk)) { bSeen.add(bk); bkeys.push(bk); }
-      const tk = bk + '|' + c; (tuples.get(tk) || tuples.set(tk, []).get(tk)).push(r.__tupleId);
+      const tk = bk + '|' + c; (tuples.get(tk) || tuples.set(tk, []).get(tk)).push(...(r.__tupleIds || [r.__tupleId]));
       metrics.forEach((m) => {
         const x = r[m.id]; const v = toNumber(x); if (v === null) return;
         const ck = m.id + '|' + bk + '|' + c; const prev = cells.get(ck);
@@ -375,7 +386,8 @@
 
   // ================================================================ render
   let drawn = { w: 0, h: 0 }; let CUR = null; let lastColsKey = '';
-  function render () {
+  function render () { renderCore(); try { SF.draw(); } catch (er) { console.warn(er); } }
+  function renderCore () {
     hideTooltip(); applyStyle();
     $('note').textContent = ''; $('empty').hidden = true;
     const scroll = { l: $('table').scrollLeft, t: $('table').scrollTop };

@@ -1,0 +1,48 @@
+{
+  "name": "Flow Funnel",
+  "manifestName": "FlowFunnel",
+  "version": "1.0.0",
+  "description": "A branching funnel from the dimensions on the Steps shelf (e.g. All customers → has a savings account → funded / not funded → balance bracket): funnel with exits, flow ribbons, decomposition tree or tree table, by any measure on Values, with % of the step before or % of all.",
+  "entry": "index.html",
+  "icon": "icon.png",
+  "formatDialog": true,
+  "previewPages": [
+    "index.html",
+    "format.html"
+  ],
+  "encodings": [
+    {
+      "id": "steps",
+      "name": "Steps",
+      "roles": ["discrete-dimension"],
+      "maxCount": 6,
+      "icon": "letter-y",
+      "tooltip": "The dimensions the customers split by, in order (e.g. Has Sanabil, Funding status, Balance bracket, Account type). A step with one value under a box is skipped there; in Format a step can be limited to one branch (e.g. Balance bracket only under Funded)."
+    },
+    {
+      "id": "values",
+      "name": "Values",
+      "dataType": "numeric",
+      "roles": ["continuous-measure"],
+      "maxCount": 6,
+      "icon": "metric",
+      "tooltip": "What the boxes add up: e.g. SUM(no of customer), SUM(total saving balance). With more than one, buttons switch between them."
+    },
+    {
+      "id": "date",
+      "name": "Snapshot date",
+      "roles": ["discrete-dimension", "continuous-dimension"],
+      "maxCount": 1,
+      "icon": "letter-x",
+      "tooltip": "Optional: the snapshot date. The funnel shows one date at a time (the latest at first) with a drop-down to pick another."
+    },
+    {
+      "id": "filters",
+      "name": "Filters",
+      "roles": ["discrete-dimension"],
+      "maxCount": 10,
+      "icon": "grid",
+      "tooltip": "Optional: up to 10 dimensions (e.g. customer type), a drop-down each on the chart; each lists only the values the others leave."
+    }
+  ]
+}

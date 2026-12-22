@@ -30,6 +30,7 @@ A measure that is empty for some periods simply stops. For example, an MTD line 
 In the chart: hover for the tooltip; click a period to select it in Tableau (for dashboard actions); click a legend item to hide or show that measure.
 
 ## Version history
+- **1.1.0**: Standard kit (shared with every extension): **Filters** shelf (new, optional): up to 10 dimensions, each a drop-down on the chart with Show all · Unselect all, search and "only"; each list shows only the values the other drop-downs leave. Sums add up across them; unique counts / averages need one value picked (a note says so). Needs the extension re-added from the new .trex. **Calendar** button (quick ranges + From / To) when the axis is real dates; Format → Show the calendar. Days read DD-MMM-YY under Automatic; new date formats 15-Jan-25, 15/01/2025, 2025/01/15. Legend: **Show all · Unselect all** when there are 3+ measures.
 - **1.0.5**: A dashboard filter that leaves no rows shows "No data for the current filters" instead of an error.
 - **1.0.4**: Dashboard loading like KPI Card: "Loading…" on open, "Updating…" badge for slow filters from other sheets, no blank flash on Tableau Server, no redraw when nothing changed; follows parameter and filter changes reliably.
 - **1.0.3**: Understands Tableau display units like "892 Mn" or "12.4K": axis ticks and calculated numbers use the same unit (no more "800M Mn"). A measure in a very different unit (e.g. a count next to amounts in Mn) starts on the right axis.

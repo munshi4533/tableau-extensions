@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="../" />
+  <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
+  <meta charset="utf-8" />
+  <meta name="ext-version" content="1.0.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Format Flow Funnel (preview)</title>
+  <link rel="stylesheet" href="./format.css?v=1.0.0" />
+  <script>window.tableau = window.parent.__mockDialogTableau;</script>
+  <script src="./format.js?v=1.0.0" defer></script>
+</head>
+<body>
+  <form id="form" class="fx" autocomplete="off">
+    <header class="fx-top">
+      <h1>Format Flow Funnel</h1>
+      <p>Changes preview live on the sheet.</p>
+      <nav class="fx-tabs" id="tabs">
+        <button type="button" data-tab="steps" class="on">Steps</button>
+        <button type="button" data-tab="measures">Values</button>
+        <button type="button" data-tab="views">Views</button>
+        <button type="button" data-tab="look">Look</button>
+      </nav>
+    </header>
+
+    <main class="fx-body">
+      <div class="fx-tab" data-pane="steps">
+        <div class="fx-help">The customers split by each dimension on the <b>Steps</b> shelf, in shelf order. A step with only one value under a box is skipped there. Use <b>Only under</b> to limit a step to one branch, e.g. <i>Balance bracket</i> only under <i>Funded</i>, <i>Account type</i> only under <i>Not funded</i>.</div>
+        <section>
+          <div class="fx-grid">
+            <label class="fx-field">Top box name <input type="text" name="rootLabel" placeholder="All customers" /></label>
+            <label class="fx-color">Color <input type="color" name="rootColor" /></label>
+          </div>
+          <label class="fx-check"><input type="checkbox" name="skipSingle" /> Skip a step that has only one value under a box <small>(a branch then stops by itself)</small></label>
+        </section>
+        <div id="steps"></div>
+      </div>
+
+      <div class="fx-tab" data-pane="measures" hidden>
+        <div class="fx-help">The measures on <b>Values</b>. With more than one, buttons on the chart switch between them (in this order). The table shows up to four as columns.</div>
+        <div id="measures"></div>
+      </div>
+
+      <div class="fx-tab" data-pane="views" hidden>
+        <section>
+          <h2>Views the viewer can switch between</h2>
+          <div id="viewList"></div>
+          <div class="fx-grid">
+            <label class="fx-field">Start with <select name="view"><option value="exits">Funnel with exits</option><option value="flow">Flow (ribbons)</option><option value="tree">Decomposition tree</option><option value="table">Tree table</option></select></label>
+            <label class="fx-field">Percent <select name="pct"><option value="parent">% of the step before</option><option value="total">% of all</option></select></label>
+          </div>
+          <label class="fx-check"><input type="checkbox" name="showPctButtons" /> Buttons to switch % of step before / % of all</label>
+        </section>
+        <section>
+          <h2>Funnel path and open boxes</h2>
+          <p class="fx-hint">The funnel follows the biggest branch that goes on (names starting with No / Not count as the way out). Click an exit on the funnel to follow it instead; click a box in Flow, Tree or Table to close or open it. While you edit the dashboard, this is saved as the start view.</p>
+          <div class="fx-grid">
+            <button type="button" class="fx-btn ghost" id="resetMain">Reset the funnel path</button>
+            <button type="button" class="fx-btn ghost" id="resetClosed">Open all boxes</button>
+          </div>
+          <p class="fx-hint" id="pathNote"></p>
+        </section>
+      </div>
+
+      <div class="fx-tab" data-pane="look" hidden>
+        <section>
+          <h2>Header</h2>
+          <div class="fx-grid"><label class="fx-field">Title <input type="text" name="title" placeholder="Automatic (first step + funnel); a space hides it" /></label></div>
+          <label class="fx-check"><input type="checkbox" name="showSubtitle" /> Subtitle (snapshot date, filters)</label>
+          <label class="fx-check"><input type="checkbox" name="showKpis" /> Numbers at the top right (total and the funnel's steps)</label>
+        </section>
+        <section>
+          <h2>Numbers and dates</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Numbers in the boxes <select name="values"><option value="auto">Automatic (short when big)</option><option value="full">Full (3,677,123)</option><option value="short">Short (3.68M)</option></select></label>
+            <label class="fx-field">Date format <select name="dateFmt"><option value="dmy2">DD-MMM-YY (16-Dec-26)</option><option value="dmy4">DD-MMM-YYYY (16-Dec-2026)</option><option value="dm">D MMM (16 Dec)</option><option value="dmyNum">DD/MM/YYYY</option><option value="mdyNum">MM/DD/YYYY</option><option value="ymdNum">YYYY/MM/DD</option><option value="tableau">As formatted in Tableau</option></select></label>
+          </div>
+        </section>
+        <section>
+          <h2>Text and background</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Title size <select name="titleSize"><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>18</option><option>20</option></select></label>
+            <label class="fx-field">Name size <select name="nameSize"><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select></label>
+            <label class="fx-field">Value size <select name="valueSize"><option>13</option><option>15</option><option>17</option><option>19</option><option>22</option></select></label>
+            <label class="fx-field">Background <select name="background"><option value="transparent">Transparent</option><option value="white">White</option><option value="custom">Custom color</option></select></label>
+            <label class="fx-color" id="bgColorField">Color <input type="color" name="bgColor" /></label>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="fx-foot">
+      <button type="button" id="reset" class="fx-btn ghost">Reset to defaults</button>
+      <span class="fx-spacer"></span>
+      <button type="button" id="cancel" class="fx-btn ghost">Cancel</button>
+      <button type="button" id="ok" class="fx-btn primary">OK</button>
+    </footer>
+  </form>
+</body>
+</html>

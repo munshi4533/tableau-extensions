@@ -722,7 +722,7 @@
     closeFilterPop(); hideTooltip();
     const d = model.fdims[j]; const all = relevantVals(j).slice().sort(natural); const off = new Set(excluded()[d.name] || []);
     const pop = document.createElement('div'); pop.id = 'fPop'; pop.className = 'tt-pop'; pop.dataset.f = String(j);
-    pop.innerHTML = `<div class="tt-pop-h"><b>${esc(d.name)}</b><span><button type="button" data-pa="all">All</button> · <button type="button" data-pa="none">None</button></span></div>
+    pop.innerHTML = `<div class="tt-pop-h"><b>${esc(d.name)}</b><span><button type="button" data-pa="all">Show all</button> · <button type="button" data-pa="none">Unselect all</button></span></div>
       ${all.length > 8 ? '<input class="tt-pop-q" type="search" placeholder="Search…">' : ''}
       <div class="tt-pop-list">${all.map((v) => `<label class="tt-pop-i"><input type="checkbox" data-pv="${esc(v)}" ${off.has(v) ? '' : 'checked'}><span>${esc(v)}</span><button type="button" class="only" data-only="${esc(v)}">only</button></label>`).join('')}</div>
       <div class="tt-pop-f">${authoring() ? 'Saved with the workbook.' : 'For you only, until you reload.'}</div>`;

@@ -16,6 +16,7 @@
   const PER = { day: 1, week: 7, month: 30.4 }; // days in a period, for the averages
   const DAY = 864e5;
   const DEFAULTS = {
+    dateFmt: 'dmy2', // how dates read: DD-MMM-YY by default (shared/std-kit.js), "classic" = the old 16 Dec 2026
     eyebrow: 'Campaign', title: '', showTitle: true,
     campaignStart: '', // yyyy-mm-dd
     startParam: '', // or: the name of a Tableau date parameter that holds the start
@@ -178,7 +179,18 @@
   }
 
   // ================================================================ model: one value per day and measure
-  function buildModel ({ rows, columns }, enc) {
+  // ---------------------------------------------------------------- standard: the Filters shelf as drop-downs (shared/std-kit.js)
+  let SK_ENC = null; const SK_VIEW = (typeof view !== 'undefined') ? null : {};
+  const SF = StdKit.filters({
+    anchor: () => document.getElementById('chart'),
+    cfg: () => cfg, view: () => (SK_VIEW || view),
+    saveView: () => { try { if (typeof saveView === 'function') saveView(); } catch (er) { /* n/a */ } },
+    authoring: () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } },
+    saveCfg: (next) => { cfg = next; try { tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } },
+    onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
+  });
+  function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(SF.prepare(data, enc), enc); }
+  function buildModelCore ({ rows, columns }, enc) {
     const dF = enc.date && enc.date[0]; const mF = enc.measures || [];
     if (!dF || !mF.length) return { empty: true, need: [!dF && 'a <b>Date</b> (DAY level)', !mF.length && 'a measure onto <b>Measures</b> (e.g. SUM(Transfer Amount))'].filter(Boolean) };
     if (!rows.length) return { empty: true, noData: true };
@@ -193,7 +205,7 @@
       if (!byDay.has(t)) byDay.set(t, { t, v: ms.map(() => 0), tuples: [], rowKeys: [] });
       const d = byDay.get(t);
       ms.forEach((m, j) => { const dv = r[m.id]; const v = toNumber(dv); if (v === null) return; d.v[j] += v; if (dv.formattedValue && (!m.sample || Math.abs(v) > Math.abs(m.sample.y))) m.sample = { text: dv.formattedValue, y: v }; });
-      d.tuples.push(r.__tupleId); d.rowKeys.push(String(r[dK].value));
+      d.tuples.push(...(r.__tupleIds || [r.__tupleId])); d.rowKeys.push(String(r[dK].value));
     });
     if (!byDay.size) return { empty: true, notDate: true };
     const days = [...byDay.values()].sort((a, b) => a.t - b.t);
@@ -222,8 +234,8 @@
   }
   function periodEnd (t, g) { const s = periodStart(t, g); const d = new Date(s); if (g === 'month') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - DAY; if (g === 'week') return s + 6 * DAY; return s; }
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const fmtD = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
-  const fmtDY = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+  const fmtD = (t) => { if (cfg.dateFmt !== 'classic') return StdKit.dayText(t, cfg.dateFmt || 'dmy2'); const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
+  const fmtDY = (t) => { if (cfg.dateFmt !== 'classic') return StdKit.dayText(t, cfg.dateFmt || 'dmy2'); const d = new Date(t); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
   // ---------------------------------------------------------------- the numbers
   function sumBetween (j, from, to) { let s = 0; model.days.forEach((d) => { if (d.t >= from && d.t <= to) s += d.v[j]; }); return s; }
@@ -282,7 +294,8 @@
 
   // ================================================================ render
   let drawn = { w: 0, h: 0 }; let P = null; let CUR = null;
-  function render () {
+  function render () { renderCore(); try { SF.draw(); } catch (er) { console.warn(er); } }
+  function renderCore () {
     hideTooltip(); applyStyle();
     $('chart').innerHTML = ''; $('kpis').innerHTML = ''; $('legend').innerHTML = ''; $('note').textContent = ''; $('empty').hidden = true;
     if (!model) return;

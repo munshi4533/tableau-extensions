@@ -37,6 +37,20 @@
     const build = scenarios[name];
     current = build ? build(M) : { columns: [], data: [], encodings: [] };
     current.name = name;
+    // &split=Region : every row becomes two rows (Region A / B, each number split 60 / 40) and Region goes on the Filters shelf (tests)
+    const split = params.get('split');
+    if (split && current.columns && current.columns.length) {
+      const types = current.types || [];
+      const isNum = (i) => /float|int|real|number/i.test(types[i] || '') || current.data.every((r) => r[i] && typeof r[i].nativeValue === 'number' && !(r[i].nativeValue instanceof Date));
+      const nums = current.columns.map((c, i) => isNum(i) && (/^(SUM|AVG|MIN|MAX|COUNT|CNT|CNTD|COUNTD|MEDIAN|AGG)\(/i.test(c) || !/^[A-Z]+\(/i.test(c)));
+      const part = (dv, f) => { const v = dv.nativeValue * f; const t = String(dv.formattedValue ?? ''); const m = t.match(/^(.*?)(-?[\d,]*\.?\d+)(.*)$/);
+        if (!m) return M.dv(v, v, String(v)); const dec = (m[2].split('.')[1] || '').length; const n = parseFloat(m[2].replace(/,/g, '')) * f;
+        return M.dv(v, v, m[1] + n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: m[2].includes(',') || Math.abs(parseFloat(m[2].replace(/,/g, ''))) < 1000 }) + m[3]); };
+      const rows = [];
+      const ratio = (i) => /^(AVG|MEDIAN)\(|%|\brate\b|ratio|average|\bavg\b/i.test(current.columns[i]);
+      current.data.forEach((r) => [['A', 0.6], ['B', 0.4]].forEach(([g, f]) => rows.push(r.map((dv, i) => (nums[i] && !ratio(i) && dv && typeof dv.nativeValue === 'number' ? part(dv, f) : dv)).concat([M.dv(g, g, g)]))));
+      current = { ...current, columns: current.columns.concat([split]), types: types.length ? types.concat(['string']) : undefined, data: rows, encodings: (current.encodings || []).concat([{ id: 'filters', field: M.field(split) }]) };
+    }
     return current;
   }
 

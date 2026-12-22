@@ -1,18 +1,36 @@
 {
   "name": "Funnel",
   "manifestName": "Funnel",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Conversion funnel from the measures on the Stages shelf (e.g. Started → Submitted → Approved → Disbursed): one box per stage with % of start and % of previous stage, the drop between stages, overall conversion and the weakest step.",
   "entry": "index.html",
   "icon": "icon.png",
   "formatDialog": true,
-  "previewPages": ["index.html", "format.html"],
+  "previewPages": [
+    "index.html",
+    "format.html"
+  ],
   "encodings": [
     {
-      "id": "stages", "name": "Stages",
-      "dataType": "numeric", "roles": ["continuous-measure"],
-      "maxCount": 10, "icon": "metric",
+      "id": "stages",
+      "name": "Stages",
+      "dataType": "numeric",
+      "roles": [
+        "continuous-measure"
+      ],
+      "maxCount": 10,
+      "icon": "metric",
       "tooltip": "One measure per stage, in funnel order (e.g. COUNTD(Started), COUNTD(Submitted), COUNTD(Approved), COUNTD(Disbursed)). Drag to reorder; rename and recolor in Format Extension."
+    },
+    {
+      "id": "filters",
+      "name": "Filters",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 10,
+      "icon": "grid",
+      "tooltip": "Optional: up to 10 dimensions, a drop-down each on the chart (each lists only the values left by the others). Sums and counts add up across them; a distinct count needs one value picked."
     }
   ]
 }

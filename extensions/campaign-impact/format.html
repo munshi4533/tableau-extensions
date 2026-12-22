@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.4.2" />
+  <meta name="ext-version" content="1.5.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Campaign Impact</title>
-  <link rel="stylesheet" href="./format.css?v=1.4.2" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.4.2"></script>
-  <script src="../../shared/bar-style.js?v=1.4.2"></script>
-  <script src="./format.js?v=1.4.2" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.5.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.5.0"></script>
+  <script src="../../shared/bar-style.js?v=1.5.0"></script>
+  <script src="./format.js?v=1.5.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -58,6 +58,7 @@
             <label class="fx-field">Chart <select name="chartType"><option value="bar">Bars</option><option value="line">Line</option></select></label>
             <label class="fx-field">By <select name="grain"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></label>
             <label class="fx-field">Week starts on <select name="weekStart"><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></label>
+            <label class="fx-field">Date format <select name="dateFmt"><option value="dmy2">DD-MMM-YY (16-Dec-26)</option><option value="dmy4">DD-MMM-YYYY (16-Dec-2026)</option><option value="dm">D MMM (16 Dec)</option><option value="dmyNum">DD/MM/YYYY</option><option value="mdyNum">MM/DD/YYYY</option><option value="ymdNum">YYYY/MM/DD</option><option value="classic">Classic (16 Dec 2026)</option></select></label>
           </div>
         </section>
         <section>

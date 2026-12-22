@@ -37,6 +37,7 @@ No MTD / Last Month / Last 3 Months calculated fields are needed.
 - **Look**: title, colors, fonts and sizes, background.
 
 ## Version history
+- **1.4.0**: Standard kit (shared with every extension): **Filters** shelf (new, optional): up to 10 dimensions, each a drop-down on the chart with Show all · Unselect all, search and "only"; each list shows only the values the other drop-downs leave. Sums add up across them; unique counts / averages need one value picked (a note says so). Needs the extension re-added from the new .trex.
 - **1.3.1**: Drop-down lists (parameters and other choices) open right under their box in Tableau Desktop too: our own list instead of the browser's, with a search box for long lists.
 - **1.3.0**: % KPIs: Show as Auto / Number / Percent (Format → KPI); values as 42.5%, changes in percentage points (pp) in the tooltip, numbers and title arrow; axis fitted to the values.
 - **1.2.0**: Icon before the title (Format → Look): a trend icon in the MTD color, or an up / down arrow (green / red) showing whether MTD is ahead of or behind the same days of last month, or none.

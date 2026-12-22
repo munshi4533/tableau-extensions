@@ -1,7 +1,7 @@
 {
   "name": "Trend Explorer",
   "manifestName": "TrendExplorer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A smooth trend chart with the Trend Table options: several measures with buttons (in your order; a distinct count like Customers stays daily), filters on the chart (up to 10 dimensions, in your order, values sorted as you like), lines by group, headline number, Last N / calendar, click a point to filter the dashboard and click again or off the chart to clear.",
   "entry": "index.html",
   "icon": "icon.png",

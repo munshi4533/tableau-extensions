@@ -1,30 +1,58 @@
 {
   "name": "Month Compare",
   "manifestName": "MonthCompare",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "This month (MTD) day by day against last month and the average of the last 3 / 6 / 9 months or custom months (each day of the month). One KPI per chart: drag the Date and the KPI; for a ratio (e.g. Avg Transaction Amount) add the divisor on Divide by. Daily or running total, today left out until complete, tooltip with each month by name.",
   "entry": "index.html",
   "icon": "icon.png",
   "formatDialog": true,
-  "previewPages": ["index.html", "format.html"],
+  "previewPages": [
+    "index.html",
+    "format.html"
+  ],
   "encodings": [
     {
-      "id": "date", "name": "Date",
-      "roles": ["discrete-dimension", "continuous-dimension"],
-      "maxCount": 1, "icon": "letter-x",
+      "id": "date",
+      "name": "Date",
+      "roles": [
+        "discrete-dimension",
+        "continuous-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "letter-x",
       "tooltip": "The date at DAY level (exact date or DAY(date)), e.g. DAY(transfer_dt). Keep at least the last 5 months on the sheet."
     },
     {
-      "id": "kpi", "name": "KPI",
-      "dataType": "numeric", "roles": ["continuous-measure"],
-      "maxCount": 1, "icon": "metric",
+      "id": "kpi",
+      "name": "KPI",
+      "dataType": "numeric",
+      "roles": [
+        "continuous-measure"
+      ],
+      "maxCount": 1,
+      "icon": "metric",
       "tooltip": "The KPI, e.g. SUM(total_source_amount), SUM(no_of_transactions), COUNTD(customer_id)."
     },
     {
-      "id": "divideBy", "name": "Divide by",
-      "dataType": "numeric", "roles": ["continuous-measure"],
-      "maxCount": 1, "icon": "letter-y",
+      "id": "divideBy",
+      "name": "Divide by",
+      "dataType": "numeric",
+      "roles": [
+        "continuous-measure"
+      ],
+      "maxCount": 1,
+      "icon": "letter-y",
       "tooltip": "Optional, for a ratio: KPI ÷ this. E.g. Avg Transaction Amount = SUM(total_source_amount) ÷ SUM(no_of_transactions); Transactions per Customer = SUM(no_of_transactions) ÷ COUNTD(customer_id)."
+    },
+    {
+      "id": "filters",
+      "name": "Filters",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 10,
+      "icon": "grid",
+      "tooltip": "Optional: up to 10 dimensions, a drop-down each on the chart (each lists only the values left by the others). Sums and counts add up across them; a distinct count needs one value picked."
     }
   ]
 }

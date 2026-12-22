@@ -19,6 +19,7 @@ Conversion funnel as a strip of boxes, e.g. **Started → Submitted → Approved
 - Same loading as the other extensions: "Loading…" on the first load, "Updating…" while other sheets filter it, and "No data for the current filters" when a filter leaves nothing.
 
 ## Version history
+- **1.3.0**: Standard kit (shared with every extension): **Filters** shelf (new, optional): up to 10 dimensions, each a drop-down on the chart with Show all · Unselect all, search and "only"; each list shows only the values the other drop-downs leave. Sums add up across them; unique counts / averages need one value picked (a note says so). Needs the extension re-added from the new .trex.
 - **1.2.0**: New progress style **Drop as text**: under the number, "Drop from:" with *Previous step: count | %* and then *Total started: count | %*. The % can be the share that dropped or the share that converted; the title and both labels can be renamed (Format → Boxes).
 - **1.1.0**: Boxes grow with the zone (bigger numbers, rings and bars, taller boxes; Boxes → Grow with the zone). The line at the top of the boxes has its own color setting (stage color, one color or none), separate from the progress bar / ring colors. Header: overall conversion and weakest step each have their own on/off. Box fill can be a custom color.
 - **1.0.0**: First version: conversion strip (Option D) with side-by-side / stacked / ring progress, drop or step % arrows, header with overall conversion and weakest step.

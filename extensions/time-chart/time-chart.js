@@ -13,6 +13,7 @@
   const GRAINS = ['day', 'week', 'month', 'quarter', 'year'];
   const GRAIN_NAME = { day: 'Day', week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' };
   const DEFAULTS = {
+    dateFmt: 'dmy2', // how dates read: DD-MMM-YY by default (shared/std-kit.js), "classic" = the old 16 Dec 2026
     title: '', showTitle: true,
     chartType: 'bar', // bar | line | area
     mode: 'stack', // stack | pct (100% stacked)
@@ -173,7 +174,18 @@
   }
 
   // ================================================================ model: rows → date (or category) × member × value
-  function buildModel ({ rows, columns }, enc) {
+  // ---------------------------------------------------------------- standard: the Filters shelf as drop-downs (shared/std-kit.js)
+  let SK_ENC = null; const SK_VIEW = (typeof view !== 'undefined') ? null : {};
+  const SF = StdKit.filters({
+    anchor: () => document.getElementById('chart'),
+    cfg: () => cfg, view: () => (SK_VIEW || view),
+    saveView: () => { try { if (typeof saveView === 'function') saveView(); } catch (er) { /* n/a */ } },
+    authoring: () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } },
+    saveCfg: (next) => { cfg = next; try { tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } },
+    onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
+  });
+  function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(SF.prepare(data, enc), enc); }
+  function buildModelCore ({ rows, columns }, enc) {
     const dF = enc.date && enc.date[0]; const vFs = enc.value || []; const vF = vFs[0]; const cF = enc.color && enc.color[0];
     if (!dF || !vF) return { empty: true, need: [!dF && 'a <b>Date</b>', !vF && 'a <b>Value</b> (e.g. SUM(Total Amount))'].filter(Boolean) };
     if (!rows.length) return { empty: true, noData: true };
@@ -197,7 +209,7 @@
         meas.forEach((m) => {
           const dv = r[m.k]; const v = toNumber(dv); if (v === null) return;
           if (dv.formattedValue && (!samples[m.name] || Math.abs(v) > Math.abs(samples[m.name].y))) samples[m.name] = { text: dv.formattedValue, y: v };
-          recs.push({ t, label, member: m.name, v, tuple: r.__tupleId, rowKey: rk });
+          recs.push({ t, label, member: m.name, v, tuple: r.__tupleIds || r.__tupleId, rowKey: rk });
         });
       });
       meas.forEach((m) => { const s0 = samples[m.name]; units[m.name] = detectUnit(s0 && s0.text, s0 && s0.y); });
@@ -210,7 +222,7 @@
       const label = formatted(r[dK]);
       const mem = cK ? (formatted(r[cK]) || 'Null') : '';
       if (!members.has(mem)) members.set(mem, { name: mem, seen: members.size });
-      recs.push({ t, label, member: mem, v, tuple: r.__tupleId, rowKey: String(r[dK] ? r[dK].value : '') + '\u001f' + mem });
+      recs.push({ t, label, member: mem, v, tuple: r.__tupleIds || r.__tupleId, rowKey: String(r[dK] ? r[dK].value : '') + '\u001f' + mem });
     });
     // the grain of the data: the finest step between dates (only for real dates)
     let native = 'day';
@@ -252,6 +264,7 @@
   }
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function periodLabel (t, g, oneYear) {
+    if (cfg.dateFmt !== 'classic') return StdKit.periodText(t, g, cfg.dateFmt || 'dmy2');
     const d = new Date(t); const y = d.getUTCFullYear(); const m = d.getUTCMonth();
     if (g === 'year') return String(y);
     if (g === 'quarter') return `Q${Math.floor(m / 3) + 1} ${y}`;
@@ -271,7 +284,7 @@
       if (!map.has(k)) map.set(k, { key: k, t: model.isDate ? k : null, label: model.isDate ? null : r.label, seen: map.size, by: new Map() });
       const p = map.get(k);
       const cell = p.by.get(r.member) || { v: 0, tuples: [], rowKeys: [] };
-      cell.v += r.v; cell.tuples.push(r.tuple); cell.rowKeys.push(r.rowKey); p.by.set(r.member, cell);
+      cell.v += r.v; cell.tuples.push(...[].concat(r.tuple)); cell.rowKeys.push(r.rowKey); p.by.set(r.member, cell);
     });
     const list = [...map.values()].sort((a, b) => (model.isDate ? a.t - b.t : a.seen - b.seen));
     if (model.isDate) {
@@ -312,7 +325,8 @@
 
   // ================================================================ render
   let drawn = { w: 0, h: 0 }; let P = null; let drawCount = 0;
-  function render () {
+  function render () { renderCore(); try { SF.draw(); } catch (er) { console.warn(er); } }
+  function renderCore () {
     hideTooltip(); applyStyle();
     const box = $('chart'); box.innerHTML = '';
     $('empty').hidden = true;
@@ -745,7 +759,7 @@
     if (loading) { selPending = ev || {}; return; }
     if (!selected) { doSelect([], ev); return; }
     const src = liveModel || model;
-    const byKey = new Map(); src.recs.forEach((r) => { (byKey.get(r.rowKey) || byKey.set(r.rowKey, []).get(r.rowKey)).push(r.tuple); });
+    const byKey = new Map(); src.recs.forEach((r) => { (byKey.get(r.rowKey) || byKey.set(r.rowKey, []).get(r.rowKey)).push(...[].concat(r.tuple)); });
     if (liveModel && ![...selected].every((k) => byKey.has(k))) { selPending = ev || {}; awaitingFull = Date.now(); doSelect([], null); setTimeout(refresh, 3000); setTimeout(refresh, 8000); return; }
     doSelect([].concat(...[...selected].map((k) => byKey.get(k) || [])), ev);
   }
