@@ -49,5 +49,20 @@
     return { columns, types: ['date', 'string', 'float', 'float', 'float', 'float'], data,
       encodings: [{ id: 'date', field: M.field(columns[0]) }, { id: 'color', field: M.field(columns[1]) }, ...columns.slice(2).map((c) => ({ id: 'value', field: M.field(c) }))] };
   });
+  // amount, unique customers and transactions on Value, split by Channel (switch with the measure buttons)
+  MockTableau.scenario('customers', (M) => {
+    const rnd = rng(9);
+    const columns = ['DAY(Txn Date)', 'Channel', 'SUM(Transaction Amount)', 'CNTD(Customer ID)', 'SUM(Transactions)'];
+    const data = [];
+    for (let t = Date.UTC(2026, 6, 1); t <= Date.UTC(2026, 11, 20); t += 864e5) {
+      const d = new Date(t);
+      [['App', 0.65], ['Web', 0.35]].forEach(([ch, sh]) => {
+        const c = Math.round(9000 * sh * (0.8 + rnd() * 0.4)); const tx = Math.round(c * (1.3 + rnd() * 0.4)); const amt = tx * (850 + rnd() * 300);
+        data.push([M.dv(M.iso(d), d, M.fmtDay(d)), M.dv(ch, ch, ch), M.dv(amt, amt, 'SAR ' + Math.round(amt).toLocaleString('en-US')), M.dv(c, c, c.toLocaleString('en-US')), M.dv(tx, tx, tx.toLocaleString('en-US'))]);
+      });
+    }
+    return { columns, types: ['date', 'string', 'float', 'int', 'int'], data,
+      encodings: [{ id: 'date', field: M.field(columns[0]) }, { id: 'color', field: M.field(columns[1]) }, ...columns.slice(2).map((c) => ({ id: 'value', field: M.field(c) }))] };
+  });
   MockTableau.scenario('empty', () => ({ columns: [], data: [], encodings: [] }));
 })();

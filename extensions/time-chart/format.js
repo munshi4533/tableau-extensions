@@ -26,12 +26,27 @@
     ['hidden', 'legendOff', 'refLines'].forEach((k) => { cfg[k] = Array.isArray(cfg[k]) ? cfg[k] : []; });
     if (saved.showLegend === false && saved.legendPos === undefined) cfg.legendPos = 'none';
     const plist = ParamBar.formatList($('paramList'), ctx.paramList || [], () => cfg, () => scheduleSave());
-    fillSimple(); drawGrains(); drawColors(); drawRefs(); refresh();
+    cfg.measureAdds = cfg.measureAdds && typeof cfg.measureAdds === 'object' ? cfg.measureAdds : {};
+    if (saved.measureMode === undefined && saved.measureRole && Object.keys(saved.measureRole).length) cfg.measureMode = 'together';
+    fillSimple(); drawGrains(); drawColors(); drawRefs(); drawMeasList(); refresh();
+    $('measList').addEventListener('input', (e) => {
+      const el = e.target; const row = el.closest('[data-mn]'); if (!row) return; const n = row.dataset.mn;
+      if (el.dataset.k === 'name') { if (el.value.trim() && el.value.trim() !== n) cfg.measureNames[n] = el.value.trim(); else delete cfg.measureNames[n]; }
+      if (el.dataset.k === 'adds') { const m = (ctx.measures || []).find((x) => x.name === n); if (el.checked === !(m && m.distinct)) delete cfg.measureAdds[n]; else cfg.measureAdds[n] = el.checked; }
+      if (el.dataset.k === 'first') cfg.measure = n;
+      scheduleSave();
+    });
+    $('measList').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mmv]'); if (!b) return;
+      const names = orderedList().map((m) => m.name); const n = b.closest('[data-mn]').dataset.mn; const i = names.indexOf(n); const k = i + +b.dataset.mmv;
+      if (k < 0 || k >= names.length) return; [names[i], names[k]] = [names[k], names[i]]; cfg.measureOrder = names; drawMeasList(); scheduleSave();
+    });
     $('dateHint').textContent = ctx.isDate === false ? 'The Date on the sheet is text (e.g. Formatted Date): it is shown as it is. Put a real date (exact date or DAY(date)) on Date to switch between day, week, month, quarter and year.'
       : ctx.native ? `The data on the sheet is by ${ctx.native}: the chart can show ${ctx.native} and coarser levels. Sums and counts add up; distinct counts and averages do not (use a DAY date and a SUM).` : '';
     form.addEventListener('input', (e) => {
       const el = e.target;
       if (el.closest('#colors') || el.closest('#grainList') || el.closest('#refs') || el.closest('#paramList')) return;
+      if (el.name === 'measureMode') setTimeout(drawColors, 0);
       if (el.name && el.name in DEFAULTS && !['colors', 'grains', 'hidden', 'legendOff', 'refLines', 'params', 'paramStyle', 'paramLabel', 'paramOrder'].includes(el.name)) {
         cfg[el.name] = el.type === 'checkbox' ? el.checked : (NUM.has(el.name) ? +el.value : el.value);
         refresh(); scheduleSave();
@@ -65,6 +80,20 @@
     $('refs').addEventListener('input', (e) => { const el = e.target; const card = el.closest('[data-i]'); if (!card || !el.dataset.f) return; cfg.refLines[+card.dataset.i][el.dataset.f] = el.value; if (el.dataset.f === 'source') drawRefs(); scheduleSave(); });
     $('refs').addEventListener('click', (e) => { const d = e.target.closest('[data-del]'); if (!d) return; cfg.refLines.splice(+d.dataset.del, 1); drawRefs(); scheduleSave(); });
   }
+  function orderedList () {
+    const want = Array.isArray(cfg.measureOrder) ? cfg.measureOrder : [];
+    return (ctx.measures || []).map((m, k) => ({ ...m, k })).sort((a, b) => { const pa = want.indexOf(a.name); const pb = want.indexOf(b.name); return (pa < 0 ? 1e6 + a.k : pa) - (pb < 0 ? 1e6 + b.k : pb); });
+  }
+  function drawMeasList () {
+    const list = orderedList();
+    if (list.length < 2) { $('measList').innerHTML = '<p class="fx-hint">Put two or more measures on <b>Value</b> (e.g. Amount, No. of Customers, Transactions) to switch between them.</p>'; return; }
+    const first = list.some((m) => m.name === cfg.measure) ? cfg.measure : list[0].name;
+    $('measList').innerHTML = '<div class="fx-mlist">' + list.map((m, i) => { const ad = cfg.measureAdds[m.name] !== undefined ? !!cfg.measureAdds[m.name] : !m.distinct; return `<div class="fx-m fx-mm" data-mn="${esc(m.name)}">
+      <span class="fx-mv"><button type="button" data-mmv="-1" ${i ? '' : 'disabled'} title="Move up">↑</button><button type="button" data-mmv="1" ${i < list.length - 1 ? '' : 'disabled'} title="Move down">↓</button></span>
+      <input type="text" data-k="name" value="${esc(cfg.measureNames[m.name] || '')}" placeholder="${esc(m.name)}" title="Name on the button">
+      <label class="fx-check"><input type="checkbox" data-k="adds" ${ad ? 'checked' : ''}> Adds up</label>
+      <label class="fx-check"><input type="radio" name="__first" data-k="first" ${m.name === first ? 'checked' : ''}> First</label></div>`; }).join('') + '</div>';
+  }
   const opts = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
   function drawRefs () {
     const box = $('refs');
@@ -91,6 +120,7 @@
     $('radiusVal').textContent = (+cfg.cornerRadius >= 30 ? 'fully round' : (+cfg.cornerRadius || 0) + ' px'); $('radiusField').hidden = cfg.roundWhere === 'none';
     $('bgColorField').hidden = cfg.background !== 'custom';
     $('tipBgField').hidden = cfg.tipStyle !== 'custom';
+    $('btnMeasureField').hidden = cfg.measureMode === 'together';
     $('rangeNField').hidden = cfg.range !== 'lastN';
     $('rangeFromField').hidden = $('rangeToField').hidden = cfg.range !== 'custom';
     $('labelColorInput').style.opacity = cfg.labelColorMode === 'custom' ? 1 : 0.35; $('grainList').classList.toggle('off', !cfg.btnGrain); }

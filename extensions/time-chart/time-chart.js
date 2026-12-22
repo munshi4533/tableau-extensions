@@ -49,7 +49,11 @@
     // Tableau parameters on the chart (shared/param-bar.js)
     params: [], paramOrder: null, paramStyle: {}, paramLabel: {},
     colors: {}, // member -> color
-    // several measures on Value: each one is a series (like a Color member)
+    // several measures on Value
+    measureMode: 'switch', // switch (buttons on the chart, one measure at a time; Color still splits it) | together (each measure a series)
+    btnMeasure: true, // the measure buttons
+    measure: '', // the measure shown first (switch)
+    measureAdds: {}, // measure -> false: a distinct count / average that does not add up across days → it stays daily (auto: CNTD, AVG, MEDIAN)
     measureNames: {}, // measure -> the name to show
     measureRole: {}, // measure -> 'stack' (part of the bars / area, default) | 'line' (drawn on top, not added in)
     measureOrder: [], // measure names in the order to show them
@@ -105,13 +109,14 @@
   }
   // new settings: keep what the viewer picked with the buttons (Month, Line, 100%…), except a start setting
   // the author just changed in Format (that one applies right away)
-  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range', legendOff: 'off' };
+  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range', legendOff: 'off', measure: 'measure' };
   function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
     let dropped = false;
     for (const k in VIEW_OF) if (before[k] !== cfg[k] && view[VIEW_OF[k]] !== undefined) { delete view[VIEW_OF[k]]; dropped = true; }
     if (JSON.stringify(before.hidden) !== JSON.stringify(cfg.hidden) && view.off) { delete view.off; dropped = true; }
+    if (['measureMode', 'measure', 'measureOrder', 'measureNames'].some((k) => JSON.stringify(before[k]) !== JSON.stringify(cfg[k])) && lastData) { try { model = buildModel(lastData, lastEnc); } catch (er) { model = { error: er.message }; } }
     try { if (pbar) pbar.draw(); } catch (er) { /* n/a */ }
     if (dropped) { try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ } }
     render();
@@ -205,8 +210,30 @@
     onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
   });
   function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(SF.prepare(data, enc), enc); }
+  // the measures on Value, named once (the same field twice gets "(2)"); distinct counts / averages don't add up by default
+  function measuresOf (enc) {
+    const used = new Set();
+    return (enc.value || []).map((f) => { const nm = cleanName(f.name); let n2 = nm; let c = 2; while (used.has(n2)) n2 = `${nm} (${c++})`; used.add(n2); return { name: n2, field: f, distinct: /^(CNTD|COUNTD|AVG|MEDIAN)\(/i.test(f.name) }; });
+  }
+  function orderedList (list) {
+    const want = Array.isArray(cfg.measureOrder) ? cfg.measureOrder : [];
+    return list.map((m, k) => ({ ...m, k })).sort((a, b) => { const pa = want.indexOf(a.name); const pb = want.indexOf(b.name); return (pa < 0 ? 1e6 + a.k : pa) - (pb < 0 ? 1e6 + b.k : pb); });
+  }
+  const adds = (m) => (cfg.measureAdds && cfg.measureAdds[m.name] !== undefined ? !!cfg.measureAdds[m.name] : !m.distinct);
+  const switching = () => (cfg.measureMode || 'switch') === 'switch';
+  // the measure shown doesn't add up across days (distinct count, average): it stays at the level of the data
+  function nonAdd () { if (!model || !model.measList) return false; const a = model.measList.find((m) => m.name === model.active); return !!a && !adds(a); }
+  const mName = (n) => (cfg.measureNames && cfg.measureNames[n]) || n;
   function buildModelCore ({ rows, columns }, enc) {
-    const dF = enc.date && enc.date[0]; const vFs = enc.value || []; const vF = vFs[0]; const cF = enc.color && enc.color[0];
+    const dF = enc.date && enc.date[0]; const cF = enc.color && enc.color[0];
+    let vFs = enc.value || []; let measList = null; let active = null;
+    // several measures, switch: one at a time (buttons), built like a single measure so Color still splits it
+    if (vFs.length > 1 && switching()) {
+      measList = orderedList(measuresOf(enc));
+      active = measList.find((m) => m.name === (view.measure || cfg.measure)) || measList[0];
+      vFs = [active.field];
+    }
+    const vF = vFs[0];
     if (!dF || !vF) return { empty: true, need: [!dF && 'a <b>Date</b>', !vF && 'a <b>Value</b> (e.g. SUM(Total Amount))'].filter(Boolean) };
     if (!rows.length) return { empty: true, noData: true };
     const names = columns.map((c) => c.fieldName);
@@ -255,11 +282,15 @@
       else if (hasGap(ts, 6.5) && new Set(ts.map((t) => d(t).getUTCDay())).size === 1) native = 'week';
     }
     const mList = [...members.values()];
-    return { recs, members: mList, hasColor: !!cK || multi, multi, colorIgnored: multi && !!cF, units, isDate: allDates, native, unit: detectUnit(sample && sample.text, sample && sample.y), colorName: cF && !multi ? cleanName(cF.name) : '', valueName: multi ? (mList.length > 2 ? `${mList[0].name} + ${mList.length - 1} more` : mList.map((m) => m.name).join(' · ')) : cleanName(vF.name) };
+    return { recs, members: mList, hasColor: !!cK || multi, multi, colorIgnored: multi && !!cF, units, isDate: allDates, native, unit: detectUnit(sample && sample.text, sample && sample.y), colorName: cF && !multi ? cleanName(cF.name) : '', valueName: multi ? (mList.length > 2 ? `${mList[0].name} + ${mList.length - 1} more` : mList.map((m) => m.name).join(' · ')) : active ? mName(active.name) : cleanName(vF.name), measList, active: active ? active.name : null };
   }
   function hasGap (ts, days) { for (let i = 1; i < ts.length; i++) if ((ts[i] - ts[i - 1]) / 864e5 < days) return false; return ts.length > 1; }
   // grains a viewer can pick: never finer than the data
   function grainsOffered () {
+    const all = grainsAll();
+    return nonAdd() ? all.filter((g) => g === model.native) : all;
+  }
+  function grainsAll () {
     if (!model.isDate) return [];
     const min = GRAINS.indexOf(model.native);
     return GRAINS.filter((g, i) => i >= min && (cfg.grains || GRAINS).includes(g));
@@ -414,7 +445,10 @@
       const rb = rangeBounds(); const r = vRange();
       html += `<span class="tc-seg"><button type="button" data-range-btn class="tc-range${r.kind !== 'all' ? ' on' : ''}" title="Date range"><svg viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 5.5h11M4.5 1v3M9.5 1v3" stroke="currentColor" stroke-width="1.3"/></svg>${esc(rangeName(r))}${rb ? `<small>${esc(fmtDay(rb.from) + ' – ' + fmtDay(rb.to))}</small>` : ''}</button></span>`;
     }
-    if (cfg.btnGrain && gs.length > 1) html += seg('grain', currentGrain(), gs.map((g) => [g, GRAIN_NAME[g]]));
+    if (model.measList && cfg.btnMeasure !== false) html = seg('measure', model.active, model.measList.map((m) => [m.name, mName(m.name)])) + html;
+    const gAll = grainsAll();
+    if (cfg.btnGrain && nonAdd() && gAll.length > 1) html += `<span class="tc-seg" data-ctl="grain" title="${esc(mName(model.active))} doesn't add up across days (a distinct count or an average), so it is shown by ${GRAIN_NAME[model.native].toLowerCase()}">${gAll.map((g) => `<button type="button" data-v="${g}" class="${g === currentGrain() ? 'on' : ''}" ${g === model.native ? '' : 'disabled'}>${esc(GRAIN_NAME[g])}</button>`).join('')}</span>`;
+    else if (cfg.btnGrain && gs.length > 1) html += seg('grain', currentGrain(), gs.map((g) => [g, GRAIN_NAME[g]]));
     if (cfg.btnType) html += seg('type', vType(), [['bar', 'Bar', I.bar], ['line', 'Line', I.line], ['area', 'Area', I.area]]);
     if (cfg.btnMode && model.hasColor && model.members.length > 1) html += seg('mode', vMode(), [['stack', 'Stacked'], ['pct', '100%']]);
     if (cfg.btnLabels) html += seg('labels', vLabels(), model.hasColor ? [['both', 'Value + %'], ['value', 'Value'], ['pct', '%'], ['none', 'None']] : [['value', 'Labels'], ['none', 'None']]);
@@ -432,9 +466,10 @@
     const items = legendItems(); const off = offSet();
     // values next to each item: the total in the date range, or the last period's value
     let vals = null;
-    if (cfg.legendValues === 'total' || cfg.legendValues === 'latest') {
+    const lv = cfg.legendValues === 'total' && nonAdd() ? 'latest' : cfg.legendValues; // a distinct count can't be totalled
+    if (lv === 'total' || lv === 'latest') {
       const PP = periods(items.map((m) => m.name)); vals = new Map();
-      items.forEach((m) => { if (!PP.length) return; const v = cfg.legendValues === 'total' ? PP.reduce((a, p) => a + (p.raw.get(m.name) || 0), 0) : (PP[PP.length - 1].raw.get(m.name) ?? null); if (v !== null) vals.set(m.name, v); });
+      items.forEach((m) => { if (!PP.length) return; const v = lv === 'total' ? PP.reduce((a, p) => a + (p.raw.get(m.name) || 0), 0) : (PP[PP.length - 1].raw.get(m.name) ?? null); if (v !== null) vals.set(m.name, v); });
     }
     const click = cfg.legendClick;
     lg.classList.toggle('clickable', !!click);
@@ -442,15 +477,17 @@
       (click && items.length >= 3 ? '<span class="sk-lgall"><button type="button" data-lgall="show">Show all</button> · <button type="button" data-lgall="none">Unselect all</button></span>' : '') +
       (model.colorIgnored ? '<span class="tc-lg-note">Color is not used with several measures</span>' : '');
     lg.hidden = false;
-    if (vals) lg.title = cfg.legendValues === 'total' ? 'Values: total in the date range' : 'Values: the last period';
+    if (vals) lg.title = lv === 'total' ? 'Values: total in the date range' : 'Values: the last period';
   }
   function onControl (e) {
     if (e.target.closest('[data-range-btn]')) { e.stopPropagation(); toggleRange(e.target.closest('[data-range-btn]')); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
+    if (b.disabled) return;
     const k = g.dataset.ctl; view[k] = b.dataset.v;
     try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ }
     saveStartView();
     if (k === 'grain') { selected = null; sendSelection(); }
+    if (k === 'measure') { if (selected) { selected = null; sendSelection(); } if (lastData) { try { model = buildModel(lastData, lastEnc); } catch (er) { model = { error: er.message }; } } }
     render();
   }
 
@@ -474,6 +511,7 @@
     if (view.type) next.chartType = view.type;
     if (view.mode) next.mode = view.mode;
     if (view.labels) next.labels = view.labels;
+    if (view.measure) next.measure = view.measure;
     if (view.range) {
       next.range = r.kind;
       if (r.kind === 'lastN') next.rangeN = r.n;
@@ -946,6 +984,8 @@
     try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
     if (saved.corners && saved.cornerRadius === undefined) { saved.cornerRadius = { square: 0, slight: 3, rounded: 8, pill: 99 }[saved.corners] ?? 6; if (saved.corners === 'square') saved.roundWhere = 'none'; }
     if (saved.showLegend === false && saved.legendPos === undefined) saved.legendPos = 'none'; // before 1.6.0: one Legend checkbox
+    if (saved.measureMode === undefined && saved.measureRole && Object.keys(saved.measureRole).length) saved.measureMode = 'together'; // 1.4–1.6: measures drawn together
+    if (!saved.measureAdds || typeof saved.measureAdds !== 'object') saved.measureAdds = {};
     cfg = { ...DEFAULTS, ...saved }; cfg.colors = cfg.colors || {};
     ['hidden', 'legendOff', 'refLines'].forEach((k) => { cfg[k] = Array.isArray(cfg[k]) ? cfg[k] : []; });
     ['paramStyle', 'paramLabel'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; }); ['measureNames', 'measureRole'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; }); cfg.grains = Array.isArray(cfg.grains) ? cfg.grains : GRAINS.slice();
@@ -955,6 +995,7 @@
     const prm = pbar ? pbar.all() : [];
     const c2 = model && model.members ? { members: model.members.map((m, i) => ({ name: m.name, color: memColor(m.name, i) })), isDate: model.isDate, native: model.native, hasColor: model.hasColor, multi: !!model.multi, colorIgnored: !!model.colorIgnored } : { members: [] };
     c2.paramList = pbar ? pbar.list() : [];
+    c2.measures = lastEnc ? measuresOf(lastEnc).map((m) => ({ name: m.name, distinct: m.distinct })) : [];
     c2.numParams = prm.filter((p) => /int|float|real|number|double/i.test(String(p.dataType || ''))).map((p) => p.name);
     try { await tableau.extensions.ui.displayDialogAsync(url, JSON.stringify({ ctx: c2, defaults: DEFAULTS }), { width: 540, height: 720 }); } catch (e) { if (!(tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser)) console.error(e); }
     settingsChanged();

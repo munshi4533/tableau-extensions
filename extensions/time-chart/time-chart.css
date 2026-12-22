@@ -93,3 +93,4 @@ body.is-first-load::after { content: "Loading…"; position: fixed; inset: 0; di
 .tc-tt-row i.ln { width: 12px; height: 3px; border-radius: 2px; vertical-align: 2px; }
 .tc-lg-note { color: var(--ink-3); font-style: italic; }
 .tc-odot { cursor: pointer; }
+.tc-seg button:disabled { opacity: .35; cursor: not-allowed; }

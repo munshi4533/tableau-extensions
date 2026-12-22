@@ -4,13 +4,13 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.6.0" />
+  <meta name="ext-version" content="1.7.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format Time Chart (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.6.0" />
+  <link rel="stylesheet" href="./format.css?v=1.7.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="../../shared/param-bar.js?v=1.6.0"></script>
-  <script src="./format.js?v=1.6.0" defer></script>
+  <script src="../../shared/param-bar.js?v=1.7.0"></script>
+  <script src="./format.js?v=1.7.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -19,6 +19,7 @@
       <p>Changes preview live on the sheet.</p>
       <nav class="fx-tabs" id="tabs">
         <button type="button" data-tab="chart" class="on">Chart</button>
+        <button type="button" data-tab="measures">Measures</button>
         <button type="button" data-tab="legend">Legend</button>
         <button type="button" data-tab="refs">Reference lines</button>
         <button type="button" data-tab="buttons">Viewer buttons</button>
@@ -73,6 +74,17 @@
           </div>
           <label class="fx-check"><input type="checkbox" name="lineSmooth" /> Smooth lines and areas</label>
           <label class="fx-check"><input type="checkbox" name="markers" /> Dots on lines</label>
+        </section>
+      </div>
+      <div class="fx-tab" data-pane="measures" hidden>
+        <section>
+          <h2>Several measures on Value</h2>
+          <div class="fx-grid">
+            <label class="fx-field">Show them <select name="measureMode"><option value="switch">One at a time, with buttons (Color still splits it)</option><option value="together">Together (stacked, or as lines on top)</option></select></label>
+          </div>
+          <label class="fx-check" id="btnMeasureField"><input type="checkbox" name="btnMeasure" /> Measure buttons on the chart</label>
+          <p class="fx-hint"><b>Adds up</b>: untick for a distinct count (e.g. customers) or an average. It then stays at the level of the data (daily): Week / Month are greyed out for it, because customers who come back on several days can't be added. CNTD, AVG and MEDIAN are unticked by themselves.</p>
+          <div id="measList"></div>
         </section>
       </div>
       <div class="fx-tab" data-pane="legend" hidden>

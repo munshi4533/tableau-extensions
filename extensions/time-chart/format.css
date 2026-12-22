@@ -162,3 +162,5 @@ section[hidden] { display: none; }
 .ref input[type=text], .ref select { display: block; width: 100%; margin-top: 3px; padding: 5px 7px; font: inherit; border: 1px solid var(--field); border-radius: 6px; background: white; }
 .fx-tabs { flex-wrap: wrap; }
 .fx-tabs button { white-space: nowrap; padding: 5px 11px; }
+.fx-m.fx-mm { grid-template-columns: auto 1fr auto auto; }
+.fx-m.fx-mm .fx-check { margin: 0; white-space: nowrap; }
