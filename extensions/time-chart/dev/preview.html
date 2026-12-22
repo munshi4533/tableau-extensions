@@ -4,24 +4,27 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.5.0" />
+  <meta name="ext-version" content="1.6.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Time Chart (preview)</title>
-  <link rel="stylesheet" href="./time-chart.css?v=1.5.0" />
+  <link rel="stylesheet" href="./time-chart.css?v=1.6.0" />
   <script src="../../shared/dev/mock-tableau.js"></script>
   <script src="dev/scenarios.js"></script>
-  <script src="../../shared/context-menu.js?v=1.5.0"></script>
-  <script src="../../shared/std-kit.js?v=1.5.0"></script>
-  <script src="./time-chart.js?v=1.5.0" defer></script>
+  <script src="../../shared/context-menu.js?v=1.6.0"></script>
+  <script src="../../shared/std-kit.js?v=1.6.0"></script>
+  <script src="../../shared/param-bar.js?v=1.6.0"></script>
+  <script src="./time-chart.js?v=1.6.0" defer></script>
 </head>
 <body>
   <div id="app" class="tc-root">
     <header id="header" class="tc-header">
-      <div id="title" class="tc-title"></div>
+      <div class="tc-ttl"><div id="title" class="tc-title"></div><div id="subtitle" class="tc-subtitle"></div></div>
       <div id="controls" class="tc-controls"></div>
     </header>
+    <div id="params" class="tc-params"></div>
     <div id="legend" class="tc-legend" hidden></div>
     <div id="chart" class="tc-chart"></div>
+    <div id="legendBottom" class="tc-legend bottom" hidden></div>
     <div id="empty" class="tc-empty" hidden></div>
     <div id="tooltip" class="tc-tooltip" role="tooltip" hidden></div>
   </div>

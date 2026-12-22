@@ -19,7 +19,9 @@
     }
     const encodings = [{ id: 'date', field: M.field(columns[0]) }, { id: 'value', field: M.field(columns[columns.length - 1]) }];
     if (withColor) encodings.push({ id: 'color', field: M.field(columns[1]) });
-    return { columns, types, data, encodings };
+    // parameters, to try the parameter bar, {Param} in the title and a reference line from a parameter
+    const params = [{ name: 'Date Duration', value: 'Daily', list: ['Daily', 'Weekly', 'Monthly'] }, { name: 'Daily Target', value: 150000000, formatted: '150,000,000', dataType: 'float' }];
+    return { columns, types, data, encodings, params };
   }
   MockTableau.scenario('funding', (M) => daily(M, true));
   MockTableau.scenario('single', (M) => daily(M, false));

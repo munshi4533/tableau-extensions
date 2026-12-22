@@ -5,7 +5,7 @@
  * Show values as: actual, % of the period total, % of the grand total, running total, difference vs previous period
  * (computed here: no table calculation needed). Click a bar / segment to filter the dashboard.
  */
-/* global tableau, ExtMenu */
+/* global tableau, ExtMenu, StdKit, ParamBar */
 'use strict';
 
 (function () {
@@ -14,7 +14,8 @@
   const GRAIN_NAME = { day: 'Day', week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' };
   const DEFAULTS = {
     dateFmt: 'dmy2', // how dates read: DD-MMM-YY by default (shared/std-kit.js), "classic" = the old 16 Dec 2026
-    title: '', showTitle: true,
+    title: '', showTitle: true, // the title may use {Parameter name}, e.g. "{Measure} by day"
+    subtitle: '', // a line under the title; may use {Parameter name}
     chartType: 'bar', // bar | line | area
     mode: 'stack', // stack | pct (100% stacked)
     labels: 'both', // both (value + %) | value | pct | none
@@ -34,7 +35,19 @@
     cornerRadius: 6, // px (capped at half the bar width)
     barWidth: 72, // % of the slot
     lineSmooth: true, markers: true,
-    showLegend: true, gridlines: true, showYAxis: true,
+    gridlines: true, showYAxis: true,
+    // legend (Color members, or the measures when there are several)
+    legendPos: 'top', // top | bottom | none
+    legendValues: 'none', // none | total (in the date range) | latest (the last period)
+    legendClick: true, // viewers click a legend item to switch it off / on (Show all · Unselect all with 3+ items)
+    hidden: [], // items left out for everyone (Format → Legend: Show unticked)
+    legendOff: [], // items switched off at the start (clicked off while editing the dashboard); viewers can switch them on
+    // reference lines: { source: fixed|calc|param, value, calc: avg|median|min|max, param, label, labelPos: right|left|none, color, style: dashed|solid|dotted, width }
+    refLines: [],
+    numbers: 'short', // labels and totals: short (1.2M) | full (1,234,567, as formatted in Tableau)
+    tipStyle: 'light', tipBg: '#ffffff', // tooltip: light | dark | custom
+    // Tableau parameters on the chart (shared/param-bar.js)
+    params: [], paramOrder: null, paramStyle: {}, paramLabel: {},
     colors: {}, // member -> color
     // several measures on Value: each one is a series (like a Color member)
     measureNames: {}, // measure -> the name to show
@@ -48,13 +61,15 @@
     totalSize: 11, totalWeight: '700', totalColor: '#0b0b0b', // totals / values above the bars
     axisWeight: '400', axisColor: '#898781',
     legendSize: 11, legendColor: '#52514e',
+    subtitleSize: 11, subtitleColor: '#898781',
     background: 'transparent', bgColor: '#ffffff'
   };
 
   let cfg = { ...DEFAULTS };
   let worksheet = null;
   let model = null; let lastData = null; let lastEnc = null;
-  let view = {}; // the viewer's choices (grain, type, mode, labels) for this session
+  let view = {}; // the viewer's choices (grain, type, mode, labels, range, off) for this session
+  let pbar = null; // the Tableau parameters on the chart
   const $ = (id) => document.getElementById(id);
 
   // ================================================================ init + data (same loading as the other extensions)
@@ -73,6 +88,9 @@
     document.addEventListener('click', (e) => { if (!e.target.closest('.tc-pop, [data-range-btn]')) closeRange(); });
     document.addEventListener('click', (e) => { if (selected && !e.target.closest('[data-pick], .tc-controls, .tc-pop')) { selected = null; sendSelection(); paintSelection(); } });
     $('controls').addEventListener('click', onControl);
+    $('legend').addEventListener('click', onLegend); $('legendBottom').addEventListener('click', onLegend);
+    pbar = ParamBar.create({ worksheet, host: () => $('params'), cfg: () => cfg, onChange: () => { if (model && !model.empty && !model.error) render(); }, onBusy: (on) => { setUpdating(on); if (on) setTimeout(() => { if (!loading) setUpdating(false); }, 5000); } });
+    pbar.read(true).then(() => { pbar.draw(); if (model && !model.empty && !model.error) render(); }).catch(() => {});
     ExtMenu.attach(() => { hideTooltip(); return [ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }]; });
     // Tableau Server draws a blue focus border around the zone while the extension has the keyboard focus:
     // after a click on the chart or a button, hand the focus back to the dashboard (not while typing in a field)
@@ -87,12 +105,14 @@
   }
   // new settings: keep what the viewer picked with the buttons (Month, Line, 100%…), except a start setting
   // the author just changed in Format (that one applies right away)
-  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range' };
+  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range', legendOff: 'off' };
   function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
     let dropped = false;
     for (const k in VIEW_OF) if (before[k] !== cfg[k] && view[VIEW_OF[k]] !== undefined) { delete view[VIEW_OF[k]]; dropped = true; }
+    if (JSON.stringify(before.hidden) !== JSON.stringify(cfg.hidden) && view.off) { delete view.off; dropped = true; }
+    try { if (pbar) pbar.draw(); } catch (er) { /* n/a */ }
     if (dropped) { try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ } }
     render();
   }
@@ -274,7 +294,7 @@
     return dm + (oneYear ? '' : ` ${y}`);
   }
   // periods (in time order, or the sheet's order for text dates) with each member's value and marks
-  function periods () {
+  function periods (memsArg) {
     const g = currentGrain();
     const map = new Map();
     const rb = rangeBounds();
@@ -292,7 +312,7 @@
       list.forEach((p) => { p.label = periodLabel(p.t, g, oneYear); });
     }
     // show values as
-    const mems = model.members.map((m) => m.name);
+    const mems = memsArg || shownMems().map((m) => m.name);
     const grand = list.reduce((a, p) => a + [...p.by.entries()].reduce((x, [m, c]) => x + (isLine(m) ? 0 : c.v), 0), 0);
     const run = new Map(); const prev = new Map();
     list.forEach((p) => {
@@ -321,7 +341,32 @@
     const pos = (m) => { const i = want.indexOf(m.name); return i < 0 ? 1e6 + m.seen : i; };
     model.members.sort((a, b) => pos(a) - pos(b));
   }
-  const memColor = (name, i) => { if (cfg.colors[name]) return cfg.colors[name]; if (model && model.multi) { const m = model.members.find((x) => x.name === name); if (m) i = m.seen; } return PALETTE[i % PALETTE.length]; }; // several measures: a measure keeps its color when moved
+  // a member keeps its color when others are hidden or moved (several measures: by the order they came in)
+  const memColor = (name, i) => { if (cfg.colors[name]) return cfg.colors[name]; if (model && model.members) { const m = model.members.find((x) => x.name === name); if (m) i = model.multi ? m.seen : model.members.indexOf(m); } return PALETTE[(i || 0) % PALETTE.length]; };
+  // ---- legend: items left out for everyone (Format) and switched off by a click (viewer: this session; author: the start view)
+  const excluded = (name) => model && model.hasColor && Array.isArray(cfg.hidden) && cfg.hidden.includes(name);
+  function offSet () { return new Set(model && model.hasColor ? (Array.isArray(view.off) ? view.off : (cfg.legendOff || [])) : []); }
+  function shownMems () { const off = offSet(); return model.members.filter((m) => !excluded(m.name) && !off.has(m.name)); }
+  function legendItems () { return model.members.filter((m) => !excluded(m.name)); }
+  function setOff (names) {
+    const list = [...names];
+    if (authoring()) { cfg.legendOff = list; delete view.off; try { tableau.extensions.settings.set('config', JSON.stringify(cfg)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } } else view.off = list;
+    try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ }
+    if (selected) { selected = null; sendSelection(); }
+    render();
+  }
+  function onLegend (e) {
+    if (!cfg.legendClick) return;
+    const all = e.target.closest('[data-lgall]');
+    if (all) { setOff(all.dataset.lgall === 'none' ? legendItems().map((m) => m.name) : []); return; }
+    const it = e.target.closest('[data-lg]'); if (!it) return;
+    const off = offSet(); const n = it.dataset.lg;
+    if (off.has(n)) off.delete(n); else off.add(n);
+    setOff(off);
+  }
+  // {Parameter name} → the parameter's current value
+  function fillParams (txt) { const all = pbar ? pbar.all() : []; return String(txt || '').replace(/\{([^}]+)\}/g, (m, n) => { const p = all.find((x) => x.name.toLowerCase() === n.trim().toLowerCase()); return p && p.currentValue ? String(p.currentValue.formattedValue ?? p.currentValue.value) : m; }); }
+  const fmtLab = (v, u) => (cfg.numbers === 'full' ? fmtFull(v, u) : fmtShort(v, u));
 
   // ================================================================ render
   let drawn = { w: 0, h: 0 }; let P = null; let drawCount = 0;
@@ -346,14 +391,17 @@
     chrome(true);
     const W = box.clientWidth; const H = box.clientHeight;
     if (!P.length && rangeBounds()) return showEmpty(`<b>No data</b> in ${esc(rangeName(vRange()).toLowerCase())}.<br><span style="color:var(--ink-3)">Pick another range with the calendar button.</span>`);
+    // everything switched off: the message goes inside the chart, so the legend stays clickable
+    if (model.hasColor && !shownMems().length) { box.innerHTML = `<div class="tc-msg">${legendItems().length ? 'Everything is switched off.<br><span>Click an item in the legend, or <b>Show all</b>.</span>' : 'Every item is hidden in Format → Legend.'}</div>`; return; }
     if (W < 80 || H < 60 || !P.length) return;
     draw(box, W, H);
   }
   // title, viewer buttons, legend
   function chrome (on) {
-    $('title').textContent = on && cfg.showTitle ? (cfg.title || model.valueName || '') : '';
+    $('title').textContent = on && cfg.showTitle ? (cfg.title ? fillParams(cfg.title) : (model.valueName || '')) : '';
+    $('subtitle').textContent = on && cfg.subtitle ? fillParams(cfg.subtitle) : '';
     const ctl = $('controls');
-    if (!on) { ctl.innerHTML = ''; $('legend').hidden = true; return; }
+    if (!on) { ctl.innerHTML = ''; $('legend').hidden = true; $('legendBottom').hidden = true; return; }
     const seg = (name, cur, items) => `<span class="tc-seg" data-ctl="${name}">${items.map(([v, t, ic]) => `<button type="button" data-v="${v}" class="${v === cur ? 'on' : ''}" title="${esc(t)}">${ic || ''}${esc(t)}</button>`).join('')}</span>`;
     const I = {
       bar: '<svg viewBox="0 0 14 14"><rect x="1" y="6" width="3" height="7" fill="currentColor"/><rect x="5.5" y="2" width="3" height="11" fill="currentColor"/><rect x="10" y="4" width="3" height="9" fill="currentColor"/></svg>',
@@ -371,10 +419,30 @@
     if (cfg.btnMode && model.hasColor && model.members.length > 1) html += seg('mode', vMode(), [['stack', 'Stacked'], ['pct', '100%']]);
     if (cfg.btnLabels) html += seg('labels', vLabels(), model.hasColor ? [['both', 'Value + %'], ['value', 'Value'], ['pct', '%'], ['none', 'None']] : [['value', 'Labels'], ['none', 'None']]);
     ctl.innerHTML = html;
-    $('header').hidden = !$('title').textContent && !html;
-    const lg = $('legend');
-    lg.hidden = !(cfg.showLegend && model.hasColor);
-    if (!lg.hidden) lg.innerHTML = model.members.map((m, i) => `<span><i${isLine(m.name) ? ' class="ln"' : ''} style="background:${memColor(m.name, i)}"></i>${esc(disp(m.name))}</span>`).join('') + (model.colorIgnored ? '<span class="tc-lg-note">Color is not used with several measures</span>' : '');
+    $('header').hidden = !$('title').textContent && !$('subtitle').textContent && !html;
+    drawLegend();
+  }
+  function legendPos () { return cfg.legendPos || (cfg.showLegend === false ? 'none' : 'top'); }
+  function drawLegend () {
+    const top = $('legend'); const bottom = $('legendBottom');
+    top.hidden = true; bottom.hidden = true; top.innerHTML = ''; bottom.innerHTML = '';
+    const pos = legendPos();
+    if (pos === 'none' || !model.hasColor) return;
+    const lg = pos === 'bottom' ? bottom : top;
+    const items = legendItems(); const off = offSet();
+    // values next to each item: the total in the date range, or the last period's value
+    let vals = null;
+    if (cfg.legendValues === 'total' || cfg.legendValues === 'latest') {
+      const PP = periods(items.map((m) => m.name)); vals = new Map();
+      items.forEach((m) => { if (!PP.length) return; const v = cfg.legendValues === 'total' ? PP.reduce((a, p) => a + (p.raw.get(m.name) || 0), 0) : (PP[PP.length - 1].raw.get(m.name) ?? null); if (v !== null) vals.set(m.name, v); });
+    }
+    const click = cfg.legendClick;
+    lg.classList.toggle('clickable', !!click);
+    lg.innerHTML = items.map((m) => `<span class="tc-lg-i${off.has(m.name) ? ' off' : ''}" data-lg="${esc(m.name)}"${click ? ' title="Click to switch off / on"' : ''}><i${isLine(m.name) ? ' class="ln"' : ''} style="background:${memColor(m.name)}"></i>${esc(disp(m.name))}${vals && vals.has(m.name) ? ` <b>${esc(fmtLab(vals.get(m.name), unitOf(m.name)))}</b>` : ''}</span>`).join('') +
+      (click && items.length >= 3 ? '<span class="sk-lgall"><button type="button" data-lgall="show">Show all</button> · <button type="button" data-lgall="none">Unselect all</button></span>' : '') +
+      (model.colorIgnored ? '<span class="tc-lg-note">Color is not used with several measures</span>' : '');
+    lg.hidden = false;
+    if (vals) lg.title = cfg.legendValues === 'total' ? 'Values: total in the date range' : 'Values: the last period';
   }
   function onControl (e) {
     if (e.target.closest('[data-range-btn]')) { e.stopPropagation(); toggleRange(e.target.closest('[data-range-btn]')); return; }
@@ -500,9 +568,10 @@
   function draw (box, W, H) {
     const type = vType(); const labs = vLabels();
     // several measures: 'line' ones are drawn on top, not stacked (and left out of 100%)
-    const mems = model.members.map((m) => m.name).filter((m) => !isLine(m));
+    const vis = shownMems().map((m) => m.name);
+    const mems = vis.filter((m) => !isLine(m));
     const pct = vMode() === 'pct' && model.hasColor && mems.length > 1;
-    const lineMems = pct ? [] : model.members.map((m) => m.name).filter(isLine);
+    const lineMems = pct ? [] : vis.filter(isLine);
     const n = P.length; const lab = +cfg.labelSize || 11; const ax = +cfg.axisSize || 11; const tot = +cfg.totalSize || 11;
     const lw = cfg.labelWeight || '600'; const totW = cfg.totalWeight || '700'; const axW = cfg.axisWeight || '400';
     const inkFor = (color) => (cfg.labelColorMode === 'custom' ? (cfg.labelColor || '#ffffff') : inkOn(color));
@@ -516,6 +585,9 @@
     });
     P.forEach((p) => lineMems.forEach((m) => { const v = p.y.get(m); if (v !== null && v !== undefined) { hi = Math.max(hi, v); lo = Math.min(lo, v); } }));
     if (pct) { lo = 0; hi = 1; }
+    // reference lines widen the value axis so they always show
+    const refs = pct ? [] : refValues(stacked, mems, yOf);
+    refs.forEach((r) => { hi = Math.max(hi, r.value); lo = Math.min(lo, r.value); });
     const showTot = !pct && stacked && cfg.showTotal && type !== 'line' && model.hasColor && mems.length > 1;
     const ticks = pct ? (H < 200 ? [0, 0.5, 1] : H < 320 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1]) : niceTicks(lo, hi * (showTot ? 1.08 : 1.04), Math.max(2, Math.min(6, Math.floor(H / 60))));
     const tStep = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 1;
@@ -548,7 +620,7 @@
     // labels never on top of each other (lines that come close)
     const placed = [];
     const free = (x, yy, w, h) => { const r = [x - w / 2, yy - h, x + w / 2, yy]; if (placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) return false; placed.push(r); return true; };
-    const valTxt = (p, m) => { const v = p.y.get(m); return v === null || v === undefined ? '' : isPctValue() ? fmtPct(v, 1) : fmtShort(v, model.unit); };
+    const valTxt = (p, m) => { const v = p.y.get(m); return v === null || v === undefined ? '' : isPctValue() ? fmtPct(v, 1) : fmtLab(v, unitOf(m)); };
     const pctTxt = (p, m) => fmtPct(share(p, m), 2);
     const labelLines = (p, m) => (labs === 'both' ? [valTxt(p, m), pctTxt(p, m)] : labs === 'value' ? [valTxt(p, m)] : labs === 'pct' ? [pctTxt(p, m)] : []).filter(Boolean);
     // the same label, shorter (for narrow bars): 1,857.9M → 1,858M, 54.70% → 55%
@@ -609,7 +681,7 @@
           const p = P[q.i];
           const dot = el('circle', { cx: q.x, cy: q.y1, r: n <= 60 ? 3.4 : 2, fill: color, stroke: '#fff', 'stroke-width': 1.5, class: 'tc-odot' }, svg);
           if (hover) { pick(dot, p, [m]); dot.addEventListener('mousemove', (e) => showTip(e, p, m)); dot.addEventListener('mouseleave', hideTooltip); }
-          if (labs !== 'none' && n <= 40 && !showTot) { const t = isPctValue() ? fmtPct(q.v, 1) : fmtShort(q.v, unitOf(m)); const w = tw(t, lab - 1, lw); if (w <= step * 1.6 && free(q.x, q.y1 - 8, w + 4, lab + 1)) el('text', { x: q.x, y: q.y1 - 8, 'text-anchor': 'middle', 'font-size': lab - 1, 'font-weight': lw, fill: color, class: 'tc-lab tc-olab' }, svg, t); }
+          if (labs !== 'none' && n <= 40 && !showTot) { const t = isPctValue() ? fmtPct(q.v, 1) : fmtLab(q.v, unitOf(m)); const w = tw(t, lab - 1, lw); if (w <= step * 1.6 && free(q.x, q.y1 - 8, w + 4, lab + 1)) el('text', { x: q.x, y: q.y1 - 8, 'text-anchor': 'middle', 'font-size': lab - 1, 'font-weight': lw, fill: color, class: 'tc-lab tc-olab' }, svg, t); }
         });
       });
     }
@@ -642,7 +714,7 @@
           // one series: the value above the bar
           if (single && lines.length) pendingTop.push({ variants: [lines, [valShort(p, s.m)]], w: step - 1, h: tot + 6, x: cx(i), y: (fs) => (s.v >= 0 ? y1 - 5 - fs / 3 : y2 + fs) });
         });
-        if (showTot && pos > 0) pendingTop.push({ variants: [[isPctValue() ? fmtPct(p.yTotal, 1) : fmtShort(p.yTotal, model.unit)], [isPctValue() ? fmtPct(p.yTotal, 0) : compactNum(p.yTotal)]], w: step - 1, h: tot + 6, x: cx(i), y: (fs) => y(pos) - 5 - fs / 3 });
+        if (showTot && pos > 0) pendingTop.push({ variants: [[isPctValue() ? fmtPct(p.yTotal, 1) : fmtLab(p.yTotal, model.unit)], [isPctValue() ? fmtPct(p.yTotal, 0) : compactNum(p.yTotal)]], w: step - 1, h: tot + 6, x: cx(i), y: (fs) => y(pos) - 5 - fs / 3 });
       });
       flushLabels();
       drawLines(true);
@@ -673,7 +745,7 @@
         });
       });
       flushLabels();
-      if (type === 'area' && showTot) P.forEach((p, i) => { const tot = mems.reduce((a, m) => a + Math.max(0, yOf(p, m) || 0), 0); const t = fmtShort(p.yTotal, model.unit); if (n <= 40 && tw(t, +cfg.totalSize || 11, totW) <= step + 4) el('text', { x: cx(i), y: y(tot) - 5, 'text-anchor': 'middle', 'font-size': +cfg.totalSize || 11, 'font-weight': totW, fill: cfg.totalColor || '#0b0b0b', class: 'tc-total' }, svg, t); });
+      if (type === 'area' && showTot) P.forEach((p, i) => { const tot = mems.reduce((a, m) => a + Math.max(0, yOf(p, m) || 0), 0); const t = fmtLab(p.yTotal, model.unit); if (n <= 40 && tw(t, +cfg.totalSize || 11, totW) <= step + 4) el('text', { x: cx(i), y: y(tot) - 5, 'text-anchor': 'middle', 'font-size': +cfg.totalSize || 11, 'font-weight': totW, fill: cfg.totalColor || '#0b0b0b', class: 'tc-total' }, svg, t); });
       drawLines(false);
       // one hover / click target per period
       const guide = el('line', { y1: T, y2: T + ih, class: 'tc-guide', display: 'none' }, svg);
@@ -684,6 +756,52 @@
         hit.addEventListener('mouseleave', () => { guide.setAttribute('display', 'none'); hideTooltip(); });
       });
     }
+    drawRefs(svg, refs, { L, R, W, y, fmtY, ax });
+  }
+  // ---- reference lines (Format → Reference lines): a fixed number, a calculation over the periods shown, or a parameter
+  const REF_CALC = { avg: 'Average', median: 'Median', min: 'Minimum', max: 'Maximum' };
+  function parseFixed (s) {
+    const t = String(s ?? '').trim().replace(/,/g, ''); if (!t) return null;
+    const m = t.match(/^(-?[\d.]+)\s*([kmb%]|mn|bn)?$/i); if (!m) return null;
+    const v = parseFloat(m[1]); if (!Number.isFinite(v)) return null;
+    const u = (m[2] || '').toLowerCase();
+    return u === '%' ? v / 100 : u === 'k' ? v * 1e3 : (u === 'm' || u === 'mn') ? v * 1e6 : (u === 'b' || u === 'bn') ? v * 1e9 : v;
+  }
+  function refValues (stacked, mems, yOf) {
+    if (!Array.isArray(cfg.refLines) || !cfg.refLines.length || !P || !P.length) return [];
+    const out = [];
+    // the values a calculation runs over: each period's total (stacked or one series), else every line's points
+    const ys = (stacked || mems.length <= 1 ? P.map((p) => mems.reduce((a, m) => a + (yOf(p, m) || 0), 0)) : [].concat(...P.map((p) => mems.map((m) => yOf(p, m)).filter((v) => v !== null && v !== undefined)))).filter(Number.isFinite).sort((a, b) => a - b);
+    for (const d of cfg.refLines) {
+      let value = null; let auto = '';
+      if (d.source === 'fixed') { value = parseFixed(d.value); auto = 'Target'; } else if (d.source === 'param') {
+        const p = (pbar ? pbar.all() : []).find((x) => x.name === d.param);
+        if (p && p.currentValue) { value = toNumber(p.currentValue); auto = p.name; }
+      } else if (ys.length) {
+        const k = d.calc || 'avg';
+        value = k === 'median' ? (ys.length % 2 ? ys[(ys.length - 1) / 2] : (ys[ys.length / 2 - 1] + ys[ys.length / 2]) / 2) : k === 'min' ? ys[0] : k === 'max' ? ys[ys.length - 1] : ys.reduce((a, b) => a + b, 0) / ys.length;
+        auto = REF_CALC[k] || 'Average';
+      }
+      if (value === null || !Number.isFinite(value)) continue;
+      const num = isPctValue() ? fmtPct(value, 1) : fmtLab(value, model.unit);
+      const label = d.label ? (d.label.includes('{value}') ? d.label.replace('{value}', num) : d.label) : `${auto} ${num}`;
+      out.push({ def: d, value, label });
+    }
+    return out;
+  }
+  function drawRefs (svg, refs, { L, R, W, y, ax }) {
+    if (!refs.length) return;
+    const g = el('g', { class: 'tc-refs' }, svg);
+    const dash = (st, w) => (st === 'solid' ? null : st === 'dotted' ? `${w} ${w * 2}` : `${w * 4} ${w * 3}`);
+    refs.forEach((r) => {
+      const d = r.def; const w = +d.width || 1.5; const c = d.color || '#52514e'; const yy = y(r.value);
+      el('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: c, 'stroke-width': w, 'stroke-dasharray': dash(d.style || 'dashed', w) }, g);
+      if (d.labelPos === 'none') return;
+      const fs = Math.max(9, (+cfg.axisSize || 11) - 1); const left = d.labelPos === 'left';
+      const x = left ? L + 4 : W - R - 4; const ty = yy - 4;
+      const bg = el('text', { x, y: ty, 'text-anchor': left ? 'start' : 'end', 'font-size': fs, 'font-weight': 600, stroke: 'var(--halo)', 'stroke-width': 3, 'stroke-linejoin': 'round', fill: 'none' }, g, r.label); void bg;
+      el('text', { x, y: ty, 'text-anchor': left ? 'start' : 'end', 'font-size': fs, 'font-weight': 600, fill: c }, g, r.label);
+    });
   }
   // a rectangle with its own top and bottom corner radius (each capped so the shape stays valid)
   function roundRect (x, y, w, h, rt, rb) {
@@ -704,7 +822,7 @@
   function inkOn (hex) { const c = String(hex).replace('#', ''); if (c.length < 6) return '#0b0b0b'; const r = parseInt(c.slice(0, 2), 16); const g = parseInt(c.slice(2, 4), 16); const b = parseInt(c.slice(4, 6), 16); return (0.299 * r + 0.587 * g + 0.114 * b) < 150 ? '#ffffff' : '#0b0b0b'; }
 
   function showTip (e, p, focus) {
-    const all = model.members.map((m) => m.name); const mems = all.filter((m) => !isLine(m)); const lines = all.filter(isLine);
+    const all = shownMems().map((m) => m.name); const mems = all.filter((m) => !isLine(m)); const lines = all.filter(isLine);
     const showAsName = { value: '', pctPeriod: '% of period', pctTotal: '% of total', running: 'Running total', diff: 'Change vs previous' }[cfg.showAs];
     let html = `<div class="tc-tt-head">${esc(p.label)}</div>`;
     html += mems.filter((m) => p.raw.get(m) !== 0 || p.by.has(m)).map((m, j) => {
@@ -715,7 +833,7 @@
     }).join('');
     if (model.hasColor && mems.length > 1) html += `<div class="tc-tt-row tot"><span>Total</span><b>${esc(fmtFull(p.total, model.unit))}</b></div>`;
     html += lines.filter((m) => p.by.has(m)).map((m) => { const i = model.members.findIndex((x) => x.name === m); return `<div class="tc-tt-row${m === focus ? ' hl' : ''}"><span><i class="ln" style="background:${memColor(m, i)}"></i>${esc(disp(m))}</span><b>${esc(fmtFull(p.raw.get(m), unitOf(m)))}</b></div>`; }).join('');
-    const tt = $('tooltip'); tt.innerHTML = html; tt.hidden = false;
+    const tt = $('tooltip'); tt.innerHTML = html; tt.className = 'tc-tooltip' + tipClass(); tt.hidden = false;
     const b = tt.getBoundingClientRect();
     let x = e.clientX + 14; let yy = e.clientY + 14;
     if (x + b.width > innerWidth - 4) x = e.clientX - b.width - 14;
@@ -810,18 +928,34 @@
     r.setProperty('--font', font()); r.setProperty('--title-weight', cfg.titleWeight || '700'); r.setProperty('--title-color', cfg.titleColor || '#0b0b0b');
     r.setProperty('--axis-color', cfg.axisColor || '#898781');
     r.setProperty('--legend-size', (+cfg.legendSize || 11) + 'px'); r.setProperty('--legend-color', cfg.legendColor || '#52514e');
+    r.setProperty('--subtitle-size', (+cfg.subtitleSize || 11) + 'px'); r.setProperty('--subtitle-color', cfg.subtitleColor || '#898781');
+    r.setProperty('--tip-bg', cfg.tipStyle === 'custom' ? (cfg.tipBg || '#ffffff') : cfg.tipStyle === 'dark' ? '#101114' : '#ffffff');
+    const bg = cfg.background === 'white' ? '#ffffff' : cfg.background === 'custom' ? (cfg.bgColor || '#ffffff') : 'rgba(255,255,255,.85)'; r.setProperty('--halo', bg);
   }
   function hideTooltip () { const t = $('tooltip'); if (t) t.hidden = true; }
+  function tipClass () {
+    if (cfg.tipStyle === 'dark') return ' dark';
+    if (cfg.tipStyle !== 'custom') return '';
+    const c = String(cfg.tipBg || '#ffffff').replace('#', ''); if (c.length < 6) return '';
+    const lum = (0.299 * parseInt(c.slice(0, 2), 16) + 0.587 * parseInt(c.slice(2, 4), 16) + 0.114 * parseInt(c.slice(4, 6), 16)) / 255;
+    return lum < 0.55 ? ' dark' : '';
+  }
   function showEmpty (html) { const e = $('empty'); e.innerHTML = `<div>${html}</div>`; e.hidden = false; }
   function loadSettings () {
     let saved = {};
     try { const raw = tableau.extensions.settings.get('config'); if (raw) saved = JSON.parse(raw); } catch (e) { /* none */ }
     if (saved.corners && saved.cornerRadius === undefined) { saved.cornerRadius = { square: 0, slight: 3, rounded: 8, pill: 99 }[saved.corners] ?? 6; if (saved.corners === 'square') saved.roundWhere = 'none'; }
-    cfg = { ...DEFAULTS, ...saved }; cfg.colors = cfg.colors || {}; ['measureNames', 'measureRole'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; }); cfg.grains = Array.isArray(cfg.grains) ? cfg.grains : GRAINS.slice();
+    if (saved.showLegend === false && saved.legendPos === undefined) saved.legendPos = 'none'; // before 1.6.0: one Legend checkbox
+    cfg = { ...DEFAULTS, ...saved }; cfg.colors = cfg.colors || {};
+    ['hidden', 'legendOff', 'refLines'].forEach((k) => { cfg[k] = Array.isArray(cfg[k]) ? cfg[k] : []; });
+    ['paramStyle', 'paramLabel'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; }); ['measureNames', 'measureRole'].forEach((k) => { cfg[k] = cfg[k] && typeof cfg[k] === 'object' ? cfg[k] : {}; }); cfg.grains = Array.isArray(cfg.grains) ? cfg.grains : GRAINS.slice();
   }
   async function openFormatDialog () {
     const url = new URL('format.html' + window.location.search, window.location.href).href;
+    const prm = pbar ? pbar.all() : [];
     const c2 = model && model.members ? { members: model.members.map((m, i) => ({ name: m.name, color: memColor(m.name, i) })), isDate: model.isDate, native: model.native, hasColor: model.hasColor, multi: !!model.multi, colorIgnored: !!model.colorIgnored } : { members: [] };
+    c2.paramList = pbar ? pbar.list() : [];
+    c2.numParams = prm.filter((p) => /int|float|real|number|double/i.test(String(p.dataType || ''))).map((p) => p.name);
     try { await tableau.extensions.ui.displayDialogAsync(url, JSON.stringify({ ctx: c2, defaults: DEFAULTS }), { width: 540, height: 720 }); } catch (e) { if (!(tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser)) console.error(e); }
     settingsChanged();
   }
