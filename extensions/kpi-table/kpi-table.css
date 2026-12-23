@@ -169,14 +169,14 @@ tr.kt-others td.m.sub { font-style: italic; color: var(--ink-2); }
 .kt-c.oth { opacity: .85; cursor: default; }
 .kt-topseg button small { margin-left: 5px; font-size: 10px; color: var(--ink-3); font-weight: 400; }
 .kt-topseg button svg { width: 12px; height: 12px; margin-right: 4px; vertical-align: -2px; }
-.kt-top { width: 300px; display: block; }
-.kt-top > * + * { margin-top: 6px; }
+.kt-toppop { width: 300px; display: block; }
+.kt-toppop > * + * { margin-top: 6px; }
 .kt-top-h { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); margin: 4px 4px 4px; }
 .kt-top-n { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
 .kt-top-n button, .kt-top-by button { font: inherit; border: 0; background: #f4f5f8; padding: 6px 8px; border-radius: 7px; cursor: pointer; color: var(--ink-2); text-align: left; }
 .kt-top-n button.on, .kt-top-by button.on { background: #e8edfb; color: #1f3fa8; font-weight: 600; }
 .kt-top-by { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
 .kt-top-by small { display: block; font-size: 10px; color: var(--ink-3); font-weight: 400; margin-top: 1px; }
-.kt-top .kt-cal-sec input { width: 70px; }
-.kt-top .kt-cal-sec .go { font: inherit; border: 1px solid #3156d3; background: #3156d3; color: #fff; border-radius: 7px; padding: 4px 11px; cursor: pointer; font-weight: 600; }
-.kt-top .kt-cal-sec { grid-template-columns: 30px 1fr auto; }
+.kt-toppop .kt-cal-sec input { width: 70px; }
+.kt-toppop .kt-cal-sec .go { font: inherit; border: 1px solid #3156d3; background: #3156d3; color: #fff; border-radius: 7px; padding: 4px 11px; cursor: pointer; font-weight: 600; }
+.kt-toppop .kt-cal-sec { grid-template-columns: 30px 1fr auto; }

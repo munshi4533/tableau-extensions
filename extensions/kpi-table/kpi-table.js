@@ -682,7 +682,7 @@
     hideTooltip(); closeCalendar();
     const n = vTop(); const by = vTopBy(); const order = CUR ? CUR.order : model.order;
     const lastLabel = topByText(order.slice(-1)).replace(/^the total of .*/, '');
-    const pop = document.createElement('div'); pop.id = 'topPop'; pop.className = 'kt-cal kt-top';
+    const pop = document.createElement('div'); pop.id = 'topPop'; pop.className = 'kt-cal kt-toppop';
     pop.innerHTML = `<div class="kt-top-h">Show</div><div class="kt-top-n">${[5, 10, 15, 20, 25].map((k) => `<button type="button" data-tn="${k}" class="${n === k ? 'on' : ''}">Top ${k}</button>`).join('')}<button type="button" data-tn="0" class="${n ? '' : 'on'}">All</button></div>
       <div class="kt-cal-sec"><span>Top</span><input type="number" id="topNum" min="1" max="500" step="1" value="${n || ''}" placeholder="e.g. 8"><button type="button" id="topGo" class="go">Show</button></div>
       <div class="kt-top-h">Rank by</div><div class="kt-top-by"><button type="button" data-tb="latest" class="${by === 'latest' ? 'on' : ''}">Latest period<small>${esc(lastLabel || '')}</small></button><button type="button" data-tb="range" class="${by === 'range' ? 'on' : ''}">All periods shown<small>their total</small></button></div>
@@ -699,7 +699,7 @@
     });
     pop.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'topNum') { const v = Math.floor(+e.target.value); if (v > 0) set('topN', v); } });
   }
-  document.addEventListener('click', (e) => { if ($('topPop') && !e.target.closest('.kt-top, #topBtn')) closeTop(); });
+  document.addEventListener('click', (e) => { if ($('topPop') && !e.target.closest('.kt-toppop, #topBtn')) closeTop(); });
   function onControl (e) {
     if (e.target.closest('#topBtn')) { openTop(e.target.closest('#topBtn')); return; }
     if (e.target.closest('#mtBtn')) { const mn = $('mtMenu'); mn.hidden = !mn.hidden; pickerOpen = !mn.hidden; hideTooltip(); return; }
