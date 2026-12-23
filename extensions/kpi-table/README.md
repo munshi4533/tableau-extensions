@@ -15,6 +15,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Groups** (Customers, Transfers, Amount…), a **trend** per row (Format → Table to hide it), **Last N / All**.
 - **Tooltip**: the value, vs the previous period, vs the same period last year, rank.
 - **Tableau parameters** as buttons (up to 4 values) or dropdowns: clicking one changes the parameter in the workbook.
+- **Top N**: with a long breakdown (countries…), only the top rows by the latest period or the total of the periods shown, ranked per metric (Top button).
 - **Click a cell** to filter the dashboard to that period (and breakdown value).
 
 ## Format Extension
@@ -24,6 +25,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.3.0**: **Top N breakdown rows**: with a long breakdown (e.g. Receiving Country), show the top 5 / 10 / 15 / 20 / 25 or any number, ranked by the **latest period** (e.g. December MTD) or the **total of the periods shown**. Each metric is ranked on its own, biggest first, with its rank number and "Top 10 of 180 · by Dec-2026 MTD". Optional **Others** row adding up the rest. A Top button on the table for viewers; Format → Table → Breakdown rows for the start setting. The download follows the rows shown.
 - **1.2.0**: Standard kit (shared with every extension): **Filters** shelf (new, optional): up to 10 dimensions, each a drop-down on the chart with Show all · Unselect all, search and "only"; each list shows only the values the other drop-downs leave. Sums add up across them; unique counts / averages need one value picked (a note says so). Needs the extension re-added from the new .trex.
 - **1.1.7**: Metrics menu: "Unselect all" (then tick the few to show); with none ticked the table says so and the menu stays open.
 - **1.1.6**: Calendar next to Last 6 / 12 / All (as in Smooth Trend): this month, last month, last 3 / 6 months, YTD, last year, or From – To; the columns are the periods in those dates. Saved with the workbook when picked while editing (Format → Show the last → My own dates).

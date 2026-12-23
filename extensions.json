@@ -29,7 +29,7 @@
   {
     "id": "flow-funnel",
     "name": "Flow Funnel",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "A branching funnel from the dimensions on the Steps shelf (e.g. All customers \u2192 has a savings account \u2192 funded / not funded \u2192 balance bracket): funnel with exits, flow ribbons, decomposition tree or tree table, by any measure on Values, with % of the step before or % of all.",
     "manifestName": "FlowFunnel",
     "trex": "manifests/FlowFunnel.trex",
@@ -65,7 +65,7 @@
   {
     "id": "kpi-table",
     "name": "KPI Table",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "A premium metric table: one row per measure, one column per period (month, week or day, from your own field). Soft rounded cells colored per row (heat, up / down, or off), the change vs the previous period (pp for rates), the current period marked MTD / WTD, a trend per row, groups, lower-is-better rows, and your Tableau parameters as buttons or dropdowns. Tableau computes every cell, so unique counts stay exact.",
     "manifestName": "KPITable",
     "trex": "manifests/KPITable.trex",

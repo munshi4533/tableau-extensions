@@ -9,7 +9,7 @@
   const form = document.getElementById('form');
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NUM = new Set(['colPx', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize', 'nameMax']);
+  const NUM = new Set(['topN', 'colPx', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize', 'nameMax']);
   const BOOL = new Set(['wrapNames']);
   const SKIP = new Set(['metrics', 'params', 'paramStyle', 'paramLabel', 'paramOrder', 'groupShow', 'valueText', 'metricOrder', 'durationParam']);
   const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });

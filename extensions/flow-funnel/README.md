@@ -24,4 +24,5 @@ Steps: Has Sanabil, sanabil_funding_status, sanabil_balance_bracket, sanabil_acc
 Format → Steps: funding status only under Has Sanabil = Sanabil account; balance bracket only under Funded; account only under Not Funded.
 
 ## Version history
+- **1.0.1**: Fix: in Tableau the right-click menu (Format Extension…) closed the moment it opened, and clicks could lose pop-ups: the focus hand-back now skips right-clicks and open menus / pop-ups.
 - **1.0.0**: First version: four views, measure buttons, % of step before / of all, snapshot date, Filters shelf, only-under steps, value order / names / colors, dashboard filtering, CSV.

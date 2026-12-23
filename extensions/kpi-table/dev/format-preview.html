@@ -4,13 +4,13 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.2.0" />
+  <meta name="ext-version" content="1.3.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Table (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.2.0" />
+  <link rel="stylesheet" href="./format.css?v=1.3.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="../../shared/pointer-sort.js?v=1.2.0"></script>
-  <script src="./format.js?v=1.2.0" defer></script>
+  <script src="../../shared/pointer-sort.js?v=1.3.0"></script>
+  <script src="./format.js?v=1.3.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -66,6 +66,13 @@
           <div class="fx-grid"><label class="fx-field">Order <select name="bOrder"><option value="smart">Smart: by the numbers in the labels (3 to 9, 12 to 24, 60+), else A–Z</option><option value="largest">Largest first (the first metric, latest complete period)</option><option value="az">A–Z</option><option value="data">As in Tableau (the order of the data)</option></select></label></div>
           <label class="fx-check"><input type="checkbox" name="bReverse" /> Reverse</label>
           <p class="fx-hint">Other / Unknown / Null always go last.</p>
+          <div class="fx-grid">
+            <label class="fx-field">Show <select name="topN"><option value="0">Every row</option><option value="5">Top 5</option><option value="10">Top 10</option><option value="15">Top 15</option><option value="20">Top 20</option><option value="25">Top 25</option><option value="50">Top 50</option></select></label>
+            <label class="fx-field">Rank by <select name="topBy"><option value="latest">The latest period shown (e.g. December MTD)</option><option value="range">The total of the periods shown</option></select></label>
+            <label class="fx-field">The other rows <select name="topRest"><option value="hide">Leave them out</option><option value="others">Add them up in an "Others" row</option></select></label>
+          </div>
+          <label class="fx-check"><input type="checkbox" name="btnTop" /> Top N button on the table <small>(viewers pick Top 5 / 10 / 15 / 20 / 25 / All or any number, and latest or total)</small></label>
+          <p class="fx-hint">Top N ranks each metric on its own, biggest first (e.g. the top 10 receiving countries by December MTD). The "Others" row is not shown for % metrics, and for unique counts it adds the rows up (a customer in two countries counts twice).</p>
         </section>
         <section>
           <h2>Trend</h2>

@@ -42,6 +42,11 @@
     params: null, // the parameters to show (names); null = every list parameter
     paramOrder: null, // the order of the parameters (names); null = by name, numbers in order (Dimension 1, 2, 3)
     bOrder: 'smart', bReverse: false, // breakdown rows: smart (by the numbers in the labels, else A–Z) | largest | az | data
+    // Top N breakdown rows (e.g. the top 10 receiving countries), ranked per metric, biggest first
+    topN: 0, // 0 = every row
+    topBy: 'latest', // latest (the last period shown, e.g. December MTD) | range (the total of the periods shown)
+    topRest: 'hide', // the rest: hide | others (one "Others" row adding them up; not for % metrics)
+    btnTop: true, // a Top N button on the table
     paramStyle: {}, paramLabel: {}, paramPos: 'bar', // bar (under the title) | top (next to the buttons)
     tipStyle: 'light', tipBg: '#ffffff',
     upColor: '#14804a', downColor: '#c8372d', lowerColor: '#c8372d',
@@ -176,7 +181,7 @@
     await readParams(false); drawParams();
   }
 
-  const VIEW_OF = { show: 'show', color: 'color', lastN: 'range' };
+  const VIEW_OF = { show: 'show', color: 'color', lastN: 'range', topN: 'topN', topBy: 'topBy' };
   async function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
@@ -369,7 +374,32 @@
   const mName = (m) => nameText(mc(m).name || findReplace(m.raw));
   const mColor = (m) => mc(m).color || (mc(m).lower ? cfg.lowerColor : PALETTE[m.i % PALETTE.length]);
   const isPct = (m) => (mc(m).fmt === 'pct' ? true : mc(m).fmt === 'number' ? false : !!m.unit.pct);
-  const cell = (m, bk, c) => model.cells.get(m.id + '|' + bk + '|' + c) || null;
+  const OTHERS = '__kt_others__'; let OTH = new Map(); // the "Others" row: metric|col → { v }
+  const cell = (m, bk, c) => (bk === OTHERS ? OTH.get(m.id + '|' + c) || null : model.cells.get(m.id + '|' + bk + '|' + c) || null);
+  const bkLabel = (bk, nRest) => (bk === OTHERS ? `Others (${nRest})` : bk);
+  // ---------------------------------------------------------------- Top N breakdown rows
+  const vTop = () => { const n = view.topN !== undefined ? view.topN : cfg.topN; return Math.max(0, Math.floor(+n || 0)); };
+  const vTopBy = () => view.topBy || cfg.topBy || 'latest';
+  // the rows of one metric: all of them, or its top N by the latest period / the total of the periods shown (+ an Others row)
+  function topRows (m, keys, order) {
+    const n = vTop();
+    if (!n || keys.length <= n) return { keys, rest: 0, total: keys.length };
+    const by = vTopBy(); const last = order[order.length - 1];
+    const score = (bk) => {
+      if (by === 'latest') { const x = cell(m, bk, last); return x ? x.v : -Infinity; }
+      let sum = 0; let k = 0; order.forEach((c) => { const x = cell(m, bk, c); if (x) { sum += x.v; k++; } });
+      return k ? (isPct(m) ? sum / k : sum) : -Infinity;
+    };
+    const sc = new Map(keys.map((k) => [k, score(k)]));
+    const ranked = keys.slice().sort((a, b) => sc.get(b) - sc.get(a)); // stable: equal scores keep the order chosen in Format
+    const top = ranked.slice(0, n); const rest = ranked.slice(n);
+    if (cfg.topRest === 'others' && !isPct(m) && rest.length) {
+      model.order.forEach((c) => { let sum = 0; let any = false; rest.forEach((bk) => { const x = model.cells.get(m.id + '|' + bk + '|' + c); if (x) { sum += x.v; any = true; } }); if (any) OTH.set(m.id + '|' + c, { v: sum, text: null }); });
+      return { keys: top.concat([OTHERS]), rest: rest.length, total: keys.length };
+    }
+    return { keys: top, rest: rest.length, total: keys.length };
+  }
+  const topByText = (order) => { const c = order[order.length - 1]; return vTopBy() === 'latest' ? `${model.cols[c].label}${CUR && CUR.partial && c === CUR.lastIdx ? ' ' + CUR.partialTag : ''}` : `the total of ${order.length} period${order.length === 1 ? '' : 's'}`; };
   // the change: relative % for numbers, percentage points for a %
   const change = (m, a, b) => { if (a === null || b === null || a === undefined || b === undefined) return null; if (isPct(m)) return a - b; return b ? a / b - 1 : null; };
   const chgText = (m, g, signed) => { const n = Math.abs(g * 100); const s = signed ? (g > 0.00049 ? '+' : g < -0.00049 ? '−' : '') : ''; return isPct(m) ? `${s}${n.toFixed(1)} pp` : `${s}${n.toFixed(n < 10 ? 1 : 0)}%`; };
@@ -440,6 +470,9 @@
     const show = vShow(); const color = vColor();
     const isPartial = (c) => partial && c === lastIdx;
     const broken = model.shownDims.length > 0; const bkeys = broken ? sortBkeys(model.bkeys, metrics, order, isPartial) : model.bkeys;
+    OTH = new Map(); const tops = new Map(); // per metric: its rows (Top N)
+    metrics.forEach((m) => tops.set(m.id, broken ? topRows(m, bkeys, order) : { keys: bkeys, rest: 0, total: bkeys.length }));
+    CUR.tops = tops;
     // the scale of each row (or each metric): complete periods shown
     const range = (m, keys) => { let lo = Infinity; let hi = -Infinity; keys.forEach((bk) => order.forEach((c) => { if (isPartial(c)) return; const x = cell(m, bk, c); if (x) { lo = Math.min(lo, x.v); hi = Math.max(hi, x.v); } })); return [lo, hi]; };
     const cls = ['kt', cfg.align === 'left' ? 'left' : cfg.align === 'center' ? 'center' : '', cfg.wrapNames ? 'wrapnames' : '', cfg.colWidth === 'fill' ? '' : cfg.colWidth === 'custom' || +cfg.colWidth > 0 ? 'fixed fit' : 'fit'].join(' ');
@@ -453,11 +486,13 @@
       if (g && g !== group) h += `<tr class="grp"><td colspan="${ncol}"><span>${esc(nameText(g))}</span></td></tr>`; // the label sticks left while the table scrolls
       group = g;
       const col = mColor(m);
-      const metricRange = cfg.scale === 'metric' ? range(m, bkeys) : null;
-      if (broken) h += `<tr class="mh"><td class="m"><b><span class="dot" style="background:${esc(col)}"></span>${esc(mName(m))}${mc(m).lower ? '<i class="kt-low" title="Lower is better: a drop is good (green), a rise is bad (red)">↓ better</i>' : ''}</b></td><td colspan="${ncol - 1}"></td></tr>`;
-      bkeys.forEach((bk) => {
+      const T = tops.get(m.id); const mkeys = T.keys;
+      const metricRange = cfg.scale === 'metric' ? range(m, mkeys.filter((k) => k !== OTHERS)) : null;
+      const topNote = T.rest ? `<span class="kt-topnote">Top ${mkeys.length - (mkeys.includes(OTHERS) ? 1 : 0)} of ${T.total} · by ${esc(topByText(order))}</span>` : '';
+      if (broken) h += `<tr class="mh"><td class="m"><b><span class="dot" style="background:${esc(col)}"></span>${esc(mName(m))}${mc(m).lower ? '<i class="kt-low" title="Lower is better: a drop is good (green), a rise is bad (red)">↓ better</i>' : ''}</b>${topNote}</td><td colspan="${ncol - 1}"></td></tr>`;
+      mkeys.forEach((bk, ri) => {
         const [lo, hi] = metricRange || range(m, [bk]);
-        h += `<tr>${broken ? `<td class="m sub">${esc(bk || '–')}</td>` : `<td class="m"><b><span class="dot" style="background:${esc(col)}"></span>${esc(mName(m))}${mc(m).lower ? '<i class="kt-low" title="Lower is better: a drop is good (green), a rise is bad (red)">↓ better</i>' : ''}</b></td>`}`;
+        h += `<tr${bk === OTHERS ? ' class="kt-others"' : ''}>${broken ? `<td class="m sub">${T.rest && bk !== OTHERS ? `<i class="kt-rank">${ri + 1}</i>` : ''}${esc(bkLabel(bk, T.rest) || '–')}</td>` : `<td class="m"><b><span class="dot" style="background:${esc(col)}"></span>${esc(mName(m))}${mc(m).lower ? '<i class="kt-low" title="Lower is better: a drop is good (green), a rise is bad (red)">↓ better</i>' : ''}</b></td>`}`;
         order.forEach((c) => {
           const x = cell(m, bk, c); const part = isPartial(c);
           if (!x) { h += '<td><div class="kt-c empty">–</div></td>'; return; }
@@ -468,7 +503,7 @@
           const dir = g === null ? '' : Math.abs(g) < 0.0005 ? 'flat' : isGood(m, g) ? 'up' : 'down';
           const sm = part ? '<small class="flat">so far</small>' : g === null ? '' : `<small class="${dir}">${g >= 0 ? '▲' : '▼'} ${esc(chgText(m, g))}</small>`;
           const main = show === 'change' ? (g === null || part ? '<span class="chg flat">–</span>' : `<span class="chg ${dir}">${esc(chgText(m, g, true))}</span>`) : esc(valText(m, x));
-          h += `<td><div class="kt-c${part ? ' partial' : ''}" style="background:${bg}" data-m="${m.i}" data-b="${esc(bk)}" data-c="${c}">${main}${show === 'both' ? sm : ''}</div></td>`;
+          h += `<td><div class="kt-c${part ? ' partial' : ''}${bk === OTHERS ? ' oth' : ''}" style="background:${bg}" data-m="${m.i}" data-b="${esc(bk)}" data-c="${c}">${main}${show === 'both' ? sm : ''}</div></td>`;
         });
         if (cfg.showTrend) h += `<td class="spark">${spark(m, bk, order.filter((c) => !isPartial(c)), col)}</td>`;
         h += '</tr>';
@@ -546,6 +581,7 @@
       const cbd = customBounds(); const items = ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]);
       if (model.kind) items.push(['custom', `${CAL}${cbd ? `<span class="kt-cal-txt">${dmy(cbd.from)} – ${dmy(cbd.to)}</span>` : ''}`]);
       if (cfg.btnRange && items.length > 1) html += seg('range', vN() === 'custom' ? 'custom' : vN() > 0 && vN() < model.order.length ? vN() : 0, items);
+      if (cfg.btnTop && model.shownDims.length && model.bkeys.length > 5) { const n = vTop(); html += `<span class="kt-seg kt-topseg"><button type="button" id="topBtn" class="${n ? 'on' : ''}" title="Show the top rows of the breakdown">${TOPI}${n ? `Top ${n}` : 'All rows'}<small>${n ? (vTopBy() === 'latest' ? 'latest' : 'total') : ''}</small></button></span>`; }
       if (cfg.btnMetrics && model.metrics.length > 1) html += metricsPicker();
       if (cfg.btnDownload) html += `<span class="kt-dl"><button type="button" class="kt-dl-btn" id="dlBtn" title="Download">${DL}</button><span class="kt-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="csvAll">Download CSV, all periods</button><button type="button" data-dl="copy">Copy the table <small>paste into Excel</small></button></span></span>`;
     }
@@ -639,7 +675,33 @@
     });
   }
   document.addEventListener('click', (e) => { if ($('calPop') && !e.target.closest('.kt-cal, [data-ctl=range]')) closeCalendar(); });
+  const TOPI = '<svg viewBox="0 0 16 16"><path d="M3 4h10M3 8h7M3 12h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  function closeTop () { const p = $('topPop'); if (p) p.remove(); }
+  function openTop (btn) {
+    if ($('topPop')) { closeTop(); return; }
+    hideTooltip(); closeCalendar();
+    const n = vTop(); const by = vTopBy(); const order = CUR ? CUR.order : model.order;
+    const lastLabel = topByText(order.slice(-1)).replace(/^the total of .*/, '');
+    const pop = document.createElement('div'); pop.id = 'topPop'; pop.className = 'kt-cal kt-top';
+    pop.innerHTML = `<div class="kt-top-h">Show</div><div class="kt-top-n">${[5, 10, 15, 20, 25].map((k) => `<button type="button" data-tn="${k}" class="${n === k ? 'on' : ''}">Top ${k}</button>`).join('')}<button type="button" data-tn="0" class="${n ? '' : 'on'}">All</button></div>
+      <div class="kt-cal-sec"><span>Top</span><input type="number" id="topNum" min="1" max="500" step="1" value="${n || ''}" placeholder="e.g. 8"><button type="button" id="topGo" class="go">Show</button></div>
+      <div class="kt-top-h">Rank by</div><div class="kt-top-by"><button type="button" data-tb="latest" class="${by === 'latest' ? 'on' : ''}">Latest period<small>${esc(lastLabel || '')}</small></button><button type="button" data-tb="range" class="${by === 'range' ? 'on' : ''}">All periods shown<small>their total</small></button></div>
+      <div class="kt-cal-note">Each metric is ranked on its own, biggest first.${cfg.topRest === 'others' ? ' The rest add up in an Others row.' : ''}${authoring() ? ' Saved with the workbook.' : ''}</div>`;
+    document.body.appendChild(pop);
+    const r = btn.getBoundingClientRect(); const w = pop.offsetWidth;
+    pop.style.top = (r.bottom + 6) + 'px'; pop.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left)) + 'px';
+    const set = (k, v) => { view[k] = v; saveView(); saveStartView(); render(); const b2 = $('topBtn'); closeTop(); if (b2) openTop(b2); };
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const tn = e.target.closest('[data-tn]'); if (tn) { set('topN', +tn.dataset.tn); return; }
+      const tb = e.target.closest('[data-tb]'); if (tb) { set('topBy', tb.dataset.tb); return; }
+      if (e.target.id === 'topGo') { const v = Math.floor(+$('topNum').value); if (v > 0) set('topN', v); }
+    });
+    pop.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'topNum') { const v = Math.floor(+e.target.value); if (v > 0) set('topN', v); } });
+  }
+  document.addEventListener('click', (e) => { if ($('topPop') && !e.target.closest('.kt-top, #topBtn')) closeTop(); });
   function onControl (e) {
+    if (e.target.closest('#topBtn')) { openTop(e.target.closest('#topBtn')); return; }
     if (e.target.closest('#mtBtn')) { const mn = $('mtMenu'); mn.hidden = !mn.hidden; pickerOpen = !mn.hidden; hideTooltip(); return; }
     const mu = e.target.closest('[data-mu]'); if (mu) {
       // swap with the next metric on show (metrics hidden by a group rule are skipped)
@@ -665,10 +727,10 @@
     const order = all ? model.order : CUR.order; const broken = model.shownDims.length > 0;
     const head = ['Metric'].concat(broken ? model.shownDims.map((d) => d.name || 'Breakdown') : [], order.map((c) => model.cols[c].label + (CUR.partial && c === CUR.lastIdx ? ` (${CUR.partialTag})` : '')));
     const out = [head];
-    CUR.metrics.forEach((m) => model.bkeys.forEach((bk) => {
-      const parts = broken ? bk.split(' · ') : [];
+    CUR.metrics.forEach((m) => { const T = CUR.tops && CUR.tops.get(m.id); (T ? T.keys : model.bkeys).forEach((bk) => {
+      const parts = broken ? (bk === OTHERS ? [bkLabel(bk, T.rest)].concat(model.shownDims.slice(1).map(() => '')) : bk.split(' · ')) : [];
       out.push([mName(m)].concat(parts, order.map((c) => { const x = cell(m, bk, c); return x ? +x.v.toFixed(6) : ''; })));
-    }));
+    }); });
     return out;
   }
   async function download (kind) {
@@ -708,7 +770,8 @@
     const part = CUR.partial && col === CUR.lastIdx;
     const row = (l, r) => `<div class="kt-tt-row"><span>${l}</span>${r}</div>`;
     const vs = (oc) => { if (oc === null || oc === undefined) return ''; const ox = cell(m, bk, oc); if (!ox) return ''; const g = change(m, x.v, ox.v); if (g === null) return ''; return row(`vs ${esc(model.cols[oc].label)}`, `<span class="${isGood(m, g) ? 'up' : 'down'}">${esc(chgText(m, g, true))}</span>`); };
-    let html = `<div class="kt-tt-head">${esc(mName(m))}</div><div class="kt-tt-sub">${esc(model.cols[col].label)}${part ? ` (${esc(CUR.partialTag)}, not complete)` : ''}${bk ? ' · ' + esc(bk) : ''}</div>`;
+    const oth = bk === OTHERS; const T = CUR.tops && CUR.tops.get(m.id);
+    let html = `<div class="kt-tt-head">${esc(mName(m))}</div><div class="kt-tt-sub">${esc(model.cols[col].label)}${part ? ` (${esc(CUR.partialTag)}, not complete)` : ''}${bk ? ' · ' + esc(oth ? `Others: the ${T ? T.rest : ''} rows outside the top ${vTop()}, added up` : bk) : ''}</div>`;
     html += row('Value', `<b>${esc(valText(m, x))}</b>`);
     html += vs(CUR.prevOf(col)); html += vs(CUR.lyOf(col));
     if (!part) {
@@ -735,6 +798,7 @@
   const allKeys = (mm) => [...mm.tuples.keys()].map((k) => { const [bk, c] = k.split('|'); return bk + '|' + mm.cols[+c].label; });
   $('table').addEventListener('click', (e) => {
     const c = e.target.closest('.kt-c:not(.empty)'); if (!c) return; e.stopPropagation();
+    if (c.dataset.b === OTHERS) return; // Others is a sum made here: no marks to select
     const k = c.dataset.b + '|' + model.cols[+c.dataset.c].label;
     selected = selected && selected.size === 1 && selected.has(k) ? null : new Set([k]);
     hideTooltip(); paintSelection(); sendSelection({ pageX: e.pageX, pageY: e.pageY });
@@ -779,6 +843,8 @@
     if (view.show) next.show = view.show;
     if (view.color) next.color = view.color;
     if (view.order) next.metricOrder = view.order;
+    if (view.topN !== undefined) next.topN = view.topN;
+    if (view.topBy) next.topBy = view.topBy;
     if (view.range !== undefined) { next.lastN = view.range; if (view.range === 'custom') { next.rangeFrom = view.from; next.rangeTo = view.to; } } // Last 6 / Last 12 / All / dates picked while editing: saved with the workbook
     try { cfg = next; tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (e) { /* n/a */ }
   }

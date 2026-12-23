@@ -61,14 +61,22 @@
       hideTooltip();
       const n = hoverNode;
       return [
-        n && { label: `Filter the dashboard to ${n.path.length ? n.path.map(labelOf).join(' › ') : 'all'}`, icon: 'filter', action: () => select(n) },
+        n && n.depth > 0 && { label: `Filter the dashboard to ${chain(n)}`, icon: 'filter', action: () => select(n) },
         selected && { label: 'Clear the dashboard filter', icon: 'clear', action: () => select(null) },
         { label: 'Download as CSV', icon: 'download', action: downloadCsv },
         ExtMenu.authoring() && 'separator',
         ExtMenu.authoring() && { label: 'Format Extension…', icon: 'format', action: openFormatDialog }
       ];
     });
-    document.addEventListener('pointerup', (e) => { if (!e.target.closest('input, select, textarea')) setTimeout(() => { try { window.parent.focus(); } catch (er) { /* n/a */ } }, 0); });
+    // Tableau Server draws a focus border around the zone while the extension has the keyboard focus: after a click,
+    // hand the focus back to the dashboard. Not on a right-click (handing it back would close the Format menu at once),
+    // not while a menu or pop-up is open, not while typing.
+    document.addEventListener('pointerup', (ev) => setTimeout(() => {
+      if (ev.button !== 0 || document.querySelector('.ext-menu, .sk-pop')) return;
+      const a = document.activeElement;
+      if (a && a.matches && a.matches('input, select, textarea')) return;
+      try { window.parent.focus(); } catch (er) { /* not allowed here */ }
+    }, 0));
     load();
   }
   let loading = false; let loadAgain = false; let eventTimer = 0;
@@ -245,6 +253,8 @@
     return { root, all, measure: m, date: d };
   }
   const keyOf = (n) => n.path.join('\u203a');
+  // Funded › 150K+ (the box and the boxes above it, without the top one)
+  function chain (n) { const out = []; for (let a = n; a && a.depth > 0; a = a.parent) out.unshift(labelOf(a)); return out.join(' › '); }
   // colors: a branch that splits further gets its own color, the last split shades of its parent, a dead end grey
   function colorTree (root) {
     root.color = cfg.rootColor || '#1f2a44';
@@ -502,7 +512,7 @@
     const n = findNode(el.dataset.p); if (!n) return; hoverNode = n;
     const u = T.measure.unit; const tt = $('tooltip');
     const others = orderedMeasures().filter((x) => x.key !== T.measure.key);
-    let h = `<h4>${esc(n.depth ? n.path.map((x, i) => labelOfName(i, x, n)).join(' › ') : labelOf(n))}</h4><div class="r"><span>${esc(mLabel(T.measure))}</span><b>${esc(fmtFull(n.v, u))}</b></div>`;
+    let h = `<h4>${esc(n.depth ? chain(n) : labelOf(n))}</h4><div class="r"><span>${esc(mLabel(T.measure))}</span><b>${esc(fmtFull(n.v, u))}</b></div>`;
     if (n.parent) h += `<div class="r"><span>% of ${esc(labelOf(n.parent))}</span><b>${fmtPct(n.parent.v ? n.v / n.parent.v : null)}</b></div>`;
     if (n.depth > 1) h += `<div class="r"><span>% of ${esc(labelOf(T.root))}</span><b>${fmtPct(T.root.v ? n.v / T.root.v : null)}</b></div>`;
     others.forEach((o) => { let s = 0; n.rows.forEach((r) => { const y = toNumber(r[o.key]); if (y !== null) s += y; }); h += `<div class="r"><span>${esc(mLabel(o))}</span><b>${esc(fmtFull(s, o.unit))}</b></div>`; });
@@ -516,7 +526,6 @@
     if (y + b.height > innerHeight - 4) y = Math.max(4, e.clientY - b.height - 14);
     tt.style.left = Math.max(4, x) + 'px'; tt.style.top = y + 'px';
   });
-  function labelOfName (i, name, n) { let a = n; while (a.depth > i + 1) a = a.parent; return labelOf(a); }
 
   // ---- download: the tree as rows (path, value, % of step before, % of all, other measures)
   function downloadCsv () {
