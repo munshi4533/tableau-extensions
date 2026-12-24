@@ -64,5 +64,17 @@
     return { columns, types: ['date', 'string', 'float', 'int', 'int'], data,
       encodings: [{ id: 'date', field: M.field(columns[0]) }, { id: 'color', field: M.field(columns[1]) }, ...columns.slice(2).map((c) => ({ id: 'value', field: M.field(c) }))] };
   });
+  // approvals by how fast they were booked (several counts that add up to the total)
+  MockTableau.scenario('booking', (M) => {
+    const rnd = rng(13);
+    const columns = ['DAY(approved_date)', 'SUM(same_day)', 'SUM(same_week)', 'SUM(same_month)', 'SUM(later_month)', 'SUM(not_booked)'];
+    const data = [];
+    for (let t = Date.UTC(2025, 1, 1); t <= Date.UTC(2025, 5, 30); t += 864e5) {
+      if (rnd() < 0.35) continue;
+      const k = [rnd() * 3, rnd() * 2, rnd() * 1.4, rnd() * 0.8, rnd() * 4].map(Math.floor);
+      data.push([M.dv(M.iso(new Date(t)), new Date(t), M.fmtDay(new Date(t))), ...k.map((v) => M.dv(v, v, String(v)))]);
+    }
+    return { columns, types: ['date', 'int', 'int', 'int', 'int', 'int'], data, encodings: [{ id: 'date', field: M.field(columns[0]) }, ...columns.slice(1).map((c) => ({ id: 'value', field: M.field(c) }))] };
+  });
   MockTableau.scenario('empty', () => ({ columns: [], data: [], encodings: [] }));
 })();

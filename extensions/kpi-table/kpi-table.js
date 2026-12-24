@@ -47,6 +47,11 @@
     topBy: 'latest', // latest (the last period shown, e.g. December MTD) | range (the total of the periods shown)
     topRest: 'hide', // the rest: hide | others (one "Others" row adding them up; not for % metrics)
     btnTop: true, // a Top N button on the table
+    // Same days in every period (Dec 1–24 vs Nov 1–24 …): a button that sets a Tableau parameter; a calc filter in the
+    // workbook keeps those days, so the numbers stay exact (unique counts too)
+    sameParam: 'auto', // the parameter: 'auto' (found by its name / values), '' (none) or its name
+    sameTo: 'today', // the days kept, for the labels: up to today | yesterday (as in the calc filter)
+    btnSame: true, // the "Full months | Same days" button
     paramStyle: {}, paramLabel: {}, paramPos: 'bar', // bar (under the title) | top (next to the buttons)
     tipStyle: 'light', tipBg: '#ffffff',
     upColor: '#14804a', downColor: '#c8372d', lowerColor: '#c8372d',
@@ -96,7 +101,7 @@
   let paramWatch = new Set();
   async function readParams (listen) {
     try { params = await worksheet.getParametersAsync(); } catch (e) { params = []; }
-    if (listen) params.forEach((p) => { if (paramWatch.has(p.name)) return; paramWatch.add(p.name); try { p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await readParams(false); if (model && !model.empty && !model.error && durParam() && durParam().name === p.name) render(); else drawParams(); }); } catch (e) { /* n/a */ } });
+    if (listen) params.forEach((p) => { if (paramWatch.has(p.name)) return; paramWatch.add(p.name); try { p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await readParams(false); if (model && !model.empty && !model.error && ((durParam() && durParam().name === p.name) || (sameParam() && sameParam().name === p.name))) render(); else drawParams(); }); } catch (e) { /* n/a */ } });
   }
   // ---------------------------------------------------------------- the Date Duration parameter: group rules + "Period" → Month / Week / Year
   const DUR_NAME = /duration|period|grain|granularity|date ?level|frequency|time ?unit|date ?type/i;
@@ -107,6 +112,33 @@
     if (cfg.durationParam !== 'auto') return params.find((p) => p.name === cfg.durationParam) || null;
     const vals = (p) => p.allowableValues.allowableValues.map((v) => String(v.formattedValue ?? v.value).trim());
     return lists.find((p) => DUR_NAME.test(p.name) && vals(p).some((v) => DUR_VAL.test(v))) || lists.find((p) => vals(p).filter((v) => DUR_VAL.test(v)).length >= 2) || null;
+  }
+  // ---------------------------------------------------------------- Same days in every period (a Tableau parameter + a calc filter)
+  const SAME_NAME = /same|like.?for.?like|lfl|period basis|compare basis|cut.?off|days basis|mtd basis/i;
+  const SAME_VAL = /same|to.?date|mtd|like|days|cut/i;
+  const pVals = (p) => p.allowableValues.allowableValues;
+  const pText = (v) => String(v.formattedValue ?? v.value).trim();
+  function sameParam () {
+    if (!cfg.sameParam) return null;
+    const lists = params.filter((p) => isList(p) && pVals(p).length === 2);
+    if (cfg.sameParam !== 'auto') return lists.find((p) => p.name === cfg.sameParam) || null;
+    const two = (p) => pVals(p).some((v) => SAME_VAL.test(pText(v))) && pVals(p).some((v) => !SAME_VAL.test(pText(v)));
+    return lists.find((p) => SAME_NAME.test(p.name) && two(p)) || lists.find((p) => SAME_NAME.test(p.name)) || null;
+  }
+  // the parameter's two values: { full, same }
+  function sameVals (p) { const vs = pVals(p); const same = vs.find((v) => SAME_VAL.test(pText(v))) || vs[1]; return { same, full: vs.find((v) => v !== same) }; }
+  function sameOn () { const p = sameParam(); if (!p || !p.currentValue) return false; return String(p.currentValue.value) === String(sameVals(p).same.value); }
+  // the last day kept in every period (for the labels): today, or yesterday
+  function cutDay () { const t = todayUTC() - (cfg.sameTo === 'yesterday' ? DAY : 0); return new Date(t).getUTCDate(); }
+  const sameTag = (kind) => (kind === 'month' ? `1–${cutDay()}` : kind === 'week' ? 'same weekdays' : 'to date');
+  async function setSame (on) {
+    const p = sameParam(); if (!p) return;
+    const dv = on ? sameVals(p).same : sameVals(p).full;
+    setUpdating(true); setTimeout(() => { if (!loading) setUpdating(false); }, 5000);
+    let ok = false;
+    for (const v of [dv.formattedValue, String(dv.value)].filter((x, k, a) => x !== undefined && x !== null && a.indexOf(x) === k)) { try { await p.changeValueAsync(v); ok = true; break; } catch (er) { console.warn('Parameter value not accepted:', v, er); } }
+    if (!ok) setUpdating(false);
+    await readParams(false); render();
   }
   const durValue = () => { const p = durParam(); const c = p && p.currentValue; return c ? String(c.formattedValue ?? c.value) : null; };
   // names may hold a parameter in braces: "During {Date Duration}" → "During Month" (Format → Metrics sets how each value reads)
@@ -131,7 +163,7 @@
     const pos = (p) => { const i = cfg.paramOrder.indexOf(p.name); return i < 0 ? 1e6 + byName.indexOf(p) : i; }; // new parameters go last
     return byName.sort((a, b) => pos(a) - pos(b));
   }
-  const shownParams = () => orderedParams().filter((p) => (Array.isArray(cfg.params) ? cfg.params.includes(p.name) : isList(p)));
+  const shownParams = () => { const sp = cfg.btnSame ? sameParam() : null; return orderedParams().filter((p) => (!sp || p.name !== sp.name) && (Array.isArray(cfg.params) ? cfg.params.includes(p.name) : isList(p))); };
   function paramHtml (p) {
     const label = cfg.paramLabel && cfg.paramLabel[p.name] !== undefined ? cfg.paramLabel[p.name] : p.name;
     const cur = p.currentValue || {}; const curV = String(cur.value);
@@ -477,7 +509,8 @@
     const range = (m, keys) => { let lo = Infinity; let hi = -Infinity; keys.forEach((bk) => order.forEach((c) => { if (isPartial(c)) return; const x = cell(m, bk, c); if (x) { lo = Math.min(lo, x.v); hi = Math.max(hi, x.v); } })); return [lo, hi]; };
     const cls = ['kt', cfg.align === 'left' ? 'left' : cfg.align === 'center' ? 'center' : '', cfg.wrapNames ? 'wrapnames' : '', cfg.colWidth === 'fill' ? '' : cfg.colWidth === 'custom' || +cfg.colWidth > 0 ? 'fixed fit' : 'fit'].join(' ');
     let h = `<table class="${cls}"><thead><tr><th class="m">${esc(broken ? 'Metric · ' + model.shownDims.map((d) => d.name).join(' · ') : 'Metric')}</th>`;
-    order.forEach((c) => { const cur = isPartial(c); h += `<th class="${cur ? 'cur' : ''}">${esc(model.cols[c].label)}${cur ? `<small>${esc(partialTag)}</small>` : ''}</th>`; });
+    const same = sameOn() && model.kind; CUR.same = same;
+    order.forEach((c) => { const cur = isPartial(c); h += `<th class="${cur ? 'cur' : ''}${same && !cur ? ' same' : ''}">${esc(model.cols[c].label)}${cur ? `<small>${esc(partialTag)}</small>` : same ? `<small>${esc(sameTag(model.kind))}</small>` : ''}</th>`; });
     if (cfg.showTrend) h += '<th class="spark">Trend</th>';
     h += '</tr></thead><tbody>';
     let group = null; const ncol = order.length + 1 + (cfg.showTrend ? 1 : 0);
@@ -565,7 +598,7 @@
   const ICON = '<svg viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M6 6.5v7" stroke="currentColor" stroke-width="1.6"/></svg>';
   function heading (order) {
     if (!cfg.showTitle) { $('heading').innerHTML = ''; return; }
-    const sub = order && order.length && cfg.showSub ? `${model.cols[order[0]].label} – ${model.cols[order[order.length - 1]].label} · ${order.length} period${order.length === 1 ? '' : 's'}` : '';
+    const sub = order && order.length && cfg.showSub ? `${model.cols[order[0]].label} – ${model.cols[order[order.length - 1]].label} · ${order.length} period${order.length === 1 ? '' : 's'}${sameOn() && model.kind ? ` · same days (${sameTag(model.kind)}) in each` : ''}` : '';
     const title = cfg.title || (cfg.eyebrow ? '' : 'KPI Table');
     $('heading').innerHTML = `${cfg.titleIcon ? `<i class="kt-ico" style="--ic:#3156d3">${ICON}</i>` : ''}<div>${cfg.eyebrow ? `<div class="kt-eyebrow">${esc(cfg.eyebrow)}</div>` : ''}${title ? `<div class="kt-title">${esc(title)}</div>` : ''}${sub ? `<div class="kt-sub">${esc(sub)}</div>` : ''}</div>`;
   }
@@ -581,6 +614,8 @@
       const cbd = customBounds(); const items = ns.map((k) => [k, `Last ${k}`]).concat([[0, 'All']]);
       if (model.kind) items.push(['custom', `${CAL}${cbd ? `<span class="kt-cal-txt">${dmy(cbd.from)} – ${dmy(cbd.to)}</span>` : ''}`]);
       if (cfg.btnRange && items.length > 1) html += seg('range', vN() === 'custom' ? 'custom' : vN() > 0 && vN() < model.order.length ? vN() : 0, items);
+      const sp = cfg.btnSame ? sameParam() : null;
+      if (sp && model.kind && model.kind !== 'day') { const K = { month: 'months', week: 'weeks', quarter: 'quarters', year: 'years' }[model.kind] || 'periods'; const on = sameOn(); html += `<span class="kt-seg" data-ctl="same" title="Every ${model.kind} cut to the same days as the current one (Tableau parameter ${esc(sp.name)})"><button type="button" data-v="full" class="${on ? '' : 'on'}">Full ${K}</button><button type="button" data-v="same" class="${on ? 'on' : ''}">Same days<small class="kt-same-d">${esc(sameTag(model.kind))}</small></button></span>`; }
       if (cfg.btnTop && model.shownDims.length && model.bkeys.length > 5) { const n = vTop(); html += `<span class="kt-seg kt-topseg"><button type="button" id="topBtn" class="${n ? 'on' : ''}" title="Show the top rows of the breakdown">${TOPI}${n ? `Top ${n}` : 'All rows'}<small>${n ? (vTopBy() === 'latest' ? 'latest' : 'total') : ''}</small></button></span>`; }
       if (cfg.btnMetrics && model.metrics.length > 1) html += metricsPicker();
       if (cfg.btnDownload) html += `<span class="kt-dl"><button type="button" class="kt-dl-btn" id="dlBtn" title="Download">${DL}</button><span class="kt-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="csvAll">Download CSV, all periods</button><button type="button" data-dl="copy">Copy the table <small>paste into Excel</small></button></span></span>`;
@@ -718,6 +753,7 @@
     const d = e.target.closest('[data-dl]'); if (d) { $('dlMenu').hidden = true; download(d.dataset.dl); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
     if (g.dataset.ctl === 'range' && b.dataset.v === 'custom') { openCalendar(b); return; }
+    if (g.dataset.ctl === 'same') { [...g.children].forEach((x) => x.classList.toggle('on', x === b)); setSame(b.dataset.v === 'same'); return; }
     view[g.dataset.ctl] = g.dataset.ctl === 'range' ? +b.dataset.v : b.dataset.v; saveView(); saveStartView();
     render();
   }
@@ -725,7 +761,7 @@
   const DL = '<svg viewBox="0 0 16 16"><path d="M8 2.5v7.5M4.8 7.2 8 10.4l3.2-3.2M3 12.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function tableRows (all) {
     const order = all ? model.order : CUR.order; const broken = model.shownDims.length > 0;
-    const head = ['Metric'].concat(broken ? model.shownDims.map((d) => d.name || 'Breakdown') : [], order.map((c) => model.cols[c].label + (CUR.partial && c === CUR.lastIdx ? ` (${CUR.partialTag})` : '')));
+    const head = ['Metric'].concat(broken ? model.shownDims.map((d) => d.name || 'Breakdown') : [], order.map((c) => model.cols[c].label + (CUR.partial && c === CUR.lastIdx ? ` (${CUR.partialTag})` : CUR.same ? ` (${sameTag(model.kind)})` : '')));
     const out = [head];
     CUR.metrics.forEach((m) => { const T = CUR.tops && CUR.tops.get(m.id); (T ? T.keys : model.bkeys).forEach((bk) => {
       const parts = broken ? (bk === OTHERS ? [bkLabel(bk, T.rest)].concat(model.shownDims.slice(1).map(() => '')) : bk.split(' · ')) : [];
@@ -772,6 +808,7 @@
     const vs = (oc) => { if (oc === null || oc === undefined) return ''; const ox = cell(m, bk, oc); if (!ox) return ''; const g = change(m, x.v, ox.v); if (g === null) return ''; return row(`vs ${esc(model.cols[oc].label)}`, `<span class="${isGood(m, g) ? 'up' : 'down'}">${esc(chgText(m, g, true))}</span>`); };
     const oth = bk === OTHERS; const T = CUR.tops && CUR.tops.get(m.id);
     let html = `<div class="kt-tt-head">${esc(mName(m))}</div><div class="kt-tt-sub">${esc(model.cols[col].label)}${part ? ` (${esc(CUR.partialTag)}, not complete)` : ''}${bk ? ' · ' + esc(oth ? `Others: the ${T ? T.rest : ''} rows outside the top ${vTop()}, added up` : bk) : ''}</div>`;
+    if (CUR.same && !part) html += `<div class="kt-tt-sub">Same days as the current ${esc(model.kind)}: ${esc(sameTag(model.kind))}</div>`;
     html += row('Value', `<b>${esc(valText(m, x))}</b>`);
     html += vs(CUR.prevOf(col)); html += vs(CUR.lyOf(col));
     if (!part) {
@@ -879,6 +916,7 @@
     const c2 = {
       metrics: model && model.metrics ? model.metrics.map((m) => ({ id: m.id, raw: m.raw, pct: !!m.unit.pct, color: PALETTE[m.i % PALETTE.length] })) : [],
       params: params.map((p) => ({ name: p.name, list: !!isList(p), n: isList(p) ? p.allowableValues.allowableValues.length : 0, values: isList(p) ? p.allowableValues.allowableValues.map((v) => String(v.formattedValue ?? v.value)) : [] })),
+      sameAuto: (() => { const keep = cfg.sameParam; cfg.sameParam = 'auto'; const p = sameParam(); cfg.sameParam = keep; return p ? p.name : ''; })(),
       durAuto: (() => { const keep = cfg.durationParam; cfg.durationParam = 'auto'; const p = durParam(); cfg.durationParam = keep; return p ? p.name : ''; })(),
       periods: model && model.order ? model.order.length : 0
     };

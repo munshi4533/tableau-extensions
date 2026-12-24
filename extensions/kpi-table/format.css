@@ -184,3 +184,7 @@ section[hidden] { display: none; }
 .fx-gr-v label { display: inline-flex; align-items: center; gap: 4px; }
 .fx-vt { width: 180px; padding: 4px 8px; border: 1px solid var(--field); border-radius: 7px; font: inherit; font-size: 12px; }
 #valueTexts .fx-grules { margin-bottom: 10px; }
+.fx-how { margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--soft); }
+.fx-how summary { cursor: pointer; font-weight: 600; color: var(--ink-2); }
+.fx-how ol { margin: 8px 0 4px; padding-left: 18px; line-height: 1.55; color: var(--ink-2); }
+.fx-how code { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; font-size: 11px; }

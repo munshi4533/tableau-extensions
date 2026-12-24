@@ -16,6 +16,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Tooltip**: the value, vs the previous period, vs the same period last year, rank.
 - **Tableau parameters** as buttons (up to 4 values) or dropdowns: clicking one changes the parameter in the workbook.
 - **Top N**: with a long breakdown (countries…), only the top rows by the latest period or the total of the periods shown, ranked per metric (Top button).
+- **Same days**: Full months | Same days (1–24 in every month, like MTD), driven by a Tableau parameter + a calc filter (see below).
 - **Click a cell** to filter the dashboard to that period (and breakdown value).
 
 ## Format Extension
@@ -25,6 +26,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.4.0**: **Same days in every period**: a "Full months | Same days 1–24" button compares December 1–24 with November 1–24, October 1–24…; switch back for full months. It sets a Tableau parameter (e.g. *Period Basis*: Full month / Same days) and one calc filter keeps those days, so the numbers stay exact (unique counts too). Past columns are marked "1–24". Format → Table → Same days in every period has the step-by-step setup.
 - **1.3.0**: **Top N breakdown rows**: with a long breakdown (e.g. Receiving Country), show the top 5 / 10 / 15 / 20 / 25 or any number, ranked by the **latest period** (e.g. December MTD) or the **total of the periods shown**. Each metric is ranked on its own, biggest first, with its rank number and "Top 10 of 180 · by Dec-2026 MTD". Optional **Others** row adding up the rest. A Top button on the table for viewers; Format → Table → Breakdown rows for the start setting. The download follows the rows shown.
 - **1.2.0**: Standard kit (shared with every extension): **Filters** shelf (new, optional): up to 10 dimensions, each a drop-down on the chart with Show all · Unselect all, search and "only"; each list shows only the values the other drop-downs leave. Sums add up across them; unique counts / averages need one value picked (a note says so). Needs the extension re-added from the new .trex.
 - **1.1.7**: Metrics menu: "Unselect all" (then tick the few to show); with none ticked the table says so and the menu stays open.
@@ -46,3 +48,10 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **1.0.2**: Lower-is-better metrics are marked "↓ better" next to their name in the table.
 - **1.0.1**: Fixed: changing a parameter gave "bad value: value-string" (Tableau wants the text it shows, e.g. "15th to 14th", not the stored value). New: a download button: CSV (opens in Excel; the periods shown or all) or copy the table to paste into Excel.
 - **1.0.0**: First version.
+
+## Same days in every period (Dec 1–24 vs Nov 1–24 …)
+1. Parameter **Period Basis**: String, List: `Full month`, `Same days`.
+2. Calculated field **Same Days Filter**: `[Period Basis] = "Full month" OR DAY([Txn Date]) <= DAY(TODAY())` (up to yesterday: `DAY(TODAY()-1)`).
+3. Put it on Filters (True) on the sheet, Apply to worksheets as needed.
+4. The table finds the parameter by itself (or pick it in Format → Table) and shows it as a **Full months | Same days** button.
+

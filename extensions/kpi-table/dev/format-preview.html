@@ -4,13 +4,13 @@
   <base href="../" />
   <!-- GENERATED preview (tools/build.py): sample data instead of Tableau -->
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.3.0" />
+  <meta name="ext-version" content="1.4.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Table (preview)</title>
-  <link rel="stylesheet" href="./format.css?v=1.3.0" />
+  <link rel="stylesheet" href="./format.css?v=1.4.0" />
   <script>window.tableau = window.parent.__mockDialogTableau;</script>
-  <script src="../../shared/pointer-sort.js?v=1.3.0"></script>
-  <script src="./format.js?v=1.3.0" defer></script>
+  <script src="../../shared/pointer-sort.js?v=1.4.0"></script>
+  <script src="./format.js?v=1.4.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -38,6 +38,24 @@
           <label class="fx-check"><input type="checkbox" name="btnMetrics" /> "Metrics" button: tick the metrics to show (viewers too, for themselves)</label>
           <label class="fx-check"><input type="checkbox" name="btnDownload" /> Download button (CSV for Excel, or copy the table)</label>
           <p class="fx-hint" id="periodHint"></p>
+        </section>
+        <section>
+          <h2>Same days in every period</h2>
+          <p class="fx-hint">Compare December 1–24 with November 1–24, October 1–24… A <b>Full months | Same days</b> button sets a Tableau parameter, and one calculated field on the Filters shelf keeps the same days in every month, so every number stays exact (unique customers too).</p>
+          <div class="fx-grid">
+            <label class="fx-field">Parameter <select name="sameParam" id="sameParamSel"></select></label>
+            <label class="fx-field">Days kept <select name="sameTo"><option value="today">Day 1 up to today (1–24)</option><option value="yesterday">Day 1 up to yesterday (1–23)</option></select></label>
+          </div>
+          <label class="fx-check"><input type="checkbox" name="btnSame" /> "Full months | Same days" button on the table</label>
+          <details class="fx-how"><summary>How to set it up in Tableau (2 minutes)</summary>
+            <ol>
+              <li>Create a parameter <b>Period Basis</b>: String, List, values <code>Full month</code> and <code>Same days</code>.</li>
+              <li>Create a calculated field <b>Same Days Filter</b> (use your date field):<br><code>[Period Basis] = "Full month"<br>OR DAY([Txn Date]) &lt;= DAY(TODAY())</code><br><small>Up to yesterday: <code>DAY(TODAY()-1)</code>. For weeks: <code>DATEDIFF('day', DATETRUNC('week',[Txn Date]), [Txn Date]) &lt;= DATEDIFF('day', DATETRUNC('week',TODAY()), TODAY())</code>.</small></li>
+              <li>Drag <b>Same Days Filter</b> to Filters on this sheet, keep <b>True</b>. Right-click it → Apply to worksheets → all the sheets that should follow it.</li>
+              <li>Pick the parameter above (Auto finds a parameter named like "Period Basis" / "Same days"). It is shown as this button, not in the parameter bar.</li>
+            </ol>
+          </details>
+          <p class="fx-hint" id="sameHint"></p>
         </section>
         <section>
           <h2>In the cells</h2>

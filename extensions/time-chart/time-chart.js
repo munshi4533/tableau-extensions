@@ -52,6 +52,7 @@
     // several measures on Value
     measureMode: 'switch', // switch (buttons on the chart, one measure at a time; Color still splits it) | together (each measure a series)
     btnMeasure: true, // the measure buttons
+    btnMeasureMode: true, // a "One at a time | Together" button on the chart (with 2+ measures)
     measure: '', // the measure shown first (switch)
     measureAdds: {}, // measure -> false: a distinct count / average that does not add up across days → it stays daily (auto: CNTD, AVG, MEDIAN)
     measureNames: {}, // measure -> the name to show
@@ -109,7 +110,7 @@
   }
   // new settings: keep what the viewer picked with the buttons (Month, Line, 100%…), except a start setting
   // the author just changed in Format (that one applies right away)
-  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range', legendOff: 'off', measure: 'measure' };
+  const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range', legendOff: 'off', measure: 'measure', measureMode: 'measureMode' };
   function settingsChanged () {
     const before = { ...cfg };
     loadSettings();
@@ -220,7 +221,7 @@
     return list.map((m, k) => ({ ...m, k })).sort((a, b) => { const pa = want.indexOf(a.name); const pb = want.indexOf(b.name); return (pa < 0 ? 1e6 + a.k : pa) - (pb < 0 ? 1e6 + b.k : pb); });
   }
   const adds = (m) => (cfg.measureAdds && cfg.measureAdds[m.name] !== undefined ? !!cfg.measureAdds[m.name] : !m.distinct);
-  const switching = () => (cfg.measureMode || 'switch') === 'switch';
+  const switching = () => (view.measureMode || cfg.measureMode || 'switch') === 'switch';
   // the measure shown doesn't add up across days (distinct count, average): it stays at the level of the data
   function nonAdd () { if (!model || !model.measList) return false; const a = model.measList.find((m) => m.name === model.active); return !!a && !adds(a); }
   const mName = (n) => (cfg.measureNames && cfg.measureNames[n]) || n;
@@ -446,6 +447,7 @@
       html += `<span class="tc-seg"><button type="button" data-range-btn class="tc-range${r.kind !== 'all' ? ' on' : ''}" title="Date range"><svg viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 5.5h11M4.5 1v3M9.5 1v3" stroke="currentColor" stroke-width="1.3"/></svg>${esc(rangeName(r))}${rb ? `<small>${esc(fmtDay(rb.from) + ' – ' + fmtDay(rb.to))}</small>` : ''}</button></span>`;
     }
     if (model.measList && cfg.btnMeasure !== false) html = seg('measure', model.active, model.measList.map((m) => [m.name, mName(m.name)])) + html;
+    if (cfg.btnMeasureMode !== false && lastEnc && (lastEnc.value || []).length > 1) html = seg('mmode', switching() ? 'switch' : 'together', [['switch', 'One at a time'], ['together', 'Together']]) + html;
     const gAll = grainsAll();
     if (cfg.btnGrain && nonAdd() && gAll.length > 1) html += `<span class="tc-seg" data-ctl="grain" title="${esc(mName(model.active))} doesn't add up across days (a distinct count or an average), so it is shown by ${GRAIN_NAME[model.native].toLowerCase()}">${gAll.map((g) => `<button type="button" data-v="${g}" class="${g === currentGrain() ? 'on' : ''}" ${g === model.native ? '' : 'disabled'}>${esc(GRAIN_NAME[g])}</button>`).join('')}</span>`;
     else if (cfg.btnGrain && gs.length > 1) html += seg('grain', currentGrain(), gs.map((g) => [g, GRAIN_NAME[g]]));
@@ -487,7 +489,8 @@
     try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ }
     saveStartView();
     if (k === 'grain') { selected = null; sendSelection(); }
-    if (k === 'measure') { if (selected) { selected = null; sendSelection(); } if (lastData) { try { model = buildModel(lastData, lastEnc); } catch (er) { model = { error: er.message }; } } }
+    if (k === 'mmode') { delete view.mmode; view.measureMode = b.dataset.v; try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ } saveStartView(); }
+    if (k === 'measure' || k === 'mmode') { if (selected) { selected = null; sendSelection(); } if (lastData) { try { model = buildModel(lastData, lastEnc); } catch (er) { model = { error: er.message }; } } }
     render();
   }
 
@@ -512,6 +515,7 @@
     if (view.mode) next.mode = view.mode;
     if (view.labels) next.labels = view.labels;
     if (view.measure) next.measure = view.measure;
+    if (view.measureMode) next.measureMode = view.measureMode;
     if (view.range) {
       next.range = r.kind;
       if (r.kind === 'lastN') next.rangeN = r.n;
