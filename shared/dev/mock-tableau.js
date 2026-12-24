@@ -61,15 +61,22 @@
   try { store = JSON.parse(sessionStorage.getItem(storeKey) || '{}'); } catch (e) { /* ignore */ }
   if (params.get('cfg')) store = { config: params.get('cfg') };
 
+  let saving = false;
   const settings = {
     get: (k) => store[k],
     set: (k, v) => { store[k] = v; },
     getAll: () => ({ ...store }),
     erase: (k) => { delete store[k]; },
+    // like Tableau: a save takes a moment, and a second save while one is in progress is refused
     saveAsync: async () => {
-      try { sessionStorage.setItem(storeKey, JSON.stringify(store)); } catch (e) { /* ignore */ }
-      settingsListeners.forEach((fn) => fn({ newSettings: { ...store } }));
-      return { ...store };
+      if (saving) { const e = new Error('Settings save already in progress'); e.errorCode = 'settings-save-in-progress'; throw e; }
+      saving = true; const snap = JSON.stringify(store);
+      await new Promise((r) => setTimeout(r, +params.get('saveLatency') || 80));
+      saving = false;
+      try { sessionStorage.setItem(storeKey, snap); } catch (e) { /* ignore */ }
+      const saved = JSON.parse(snap); store = { ...store }; Object.assign(store, saved);
+      settingsListeners.forEach((fn) => fn({ newSettings: { ...saved } }));
+      return saved;
     },
     addEventListener: (type, fn) => { settingsListeners.push(fn); return () => {}; }
   };

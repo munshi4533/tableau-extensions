@@ -111,7 +111,22 @@
   // new settings: keep what the viewer picked with the buttons (Month, Line, 100%…), except a start setting
   // the author just changed in Format (that one applies right away)
   const VIEW_OF = { grain: 'grain', chartType: 'type', mode: 'mode', labels: 'labels', range: 'range', rangeN: 'range', rangeAnchor: 'range', rangeFrom: 'range', rangeTo: 'range', legendOff: 'off', measure: 'measure', measureMode: 'measureMode' };
+  // Saving settings: Tableau refuses a save while another one is still running, so saves go one after the other
+  // (only the newest waits), and the SettingsChanged event of our own save is not taken for an author's change
+  let saveChain = Promise.resolve(); let pendingCfg = null; const ownJson = [];
+  function saveConfig (next) {
+    cfg = next; pendingCfg = next;
+    saveChain = saveChain.then(async () => {
+      if (!pendingCfg) return;
+      const json = JSON.stringify(pendingCfg); pendingCfg = null;
+      ownJson.push(json); if (ownJson.length > 8) ownJson.shift();
+      try { tableau.extensions.settings.set('config', json); await tableau.extensions.settings.saveAsync(); } catch (e) { console.warn('Could not save the settings', e); }
+    });
+    return saveChain;
+  }
   function settingsChanged () {
+    let raw = null; try { raw = tableau.extensions.settings.get('config'); } catch (e) { /* n/a */ }
+    if (raw && (ownJson.includes(raw) || pendingCfg)) return; // our own save (cfg is already up to date)
     const before = { ...cfg };
     loadSettings();
     let dropped = false;
@@ -207,7 +222,7 @@
     cfg: () => cfg, view: () => (SK_VIEW || view),
     saveView: () => { try { if (typeof saveView === 'function') saveView(); } catch (er) { /* n/a */ } },
     authoring: () => { try { return tableau.extensions.environment.mode === 'authoring'; } catch (er) { return false; } },
-    saveCfg: (next) => { cfg = next; try { tableau.extensions.settings.set('config', JSON.stringify(next)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } },
+    saveCfg: (next) => { saveConfig(next); },
     onChange: () => { if (lastData) { try { model = buildModel(lastData, SK_ENC); } catch (er) { model = { error: er.message }; } } render(); }
   });
   function buildModel (data, enc) { SK_ENC = enc; return buildModelCore(SF.prepare(data, enc), enc); }
@@ -382,7 +397,7 @@
   function legendItems () { return model.members.filter((m) => !excluded(m.name)); }
   function setOff (names) {
     const list = [...names];
-    if (authoring()) { cfg.legendOff = list; delete view.off; try { tableau.extensions.settings.set('config', JSON.stringify(cfg)); tableau.extensions.settings.saveAsync().catch(() => {}); } catch (er) { /* n/a */ } } else view.off = list;
+    if (authoring()) { delete view.off; saveConfig({ ...cfg, legendOff: list }); } else view.off = list;
     try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ }
     if (selected) { selected = null; sendSelection(); }
     render();
@@ -485,11 +500,11 @@
     if (e.target.closest('[data-range-btn]')) { e.stopPropagation(); toggleRange(e.target.closest('[data-range-btn]')); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
     if (b.disabled) return;
-    const k = g.dataset.ctl; view[k] = b.dataset.v;
+    const k = g.dataset.ctl;
+    if (k === 'mmode') view.measureMode = b.dataset.v; else view[k] = b.dataset.v;
     try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ }
     saveStartView();
     if (k === 'grain') { selected = null; sendSelection(); }
-    if (k === 'mmode') { delete view.mmode; view.measureMode = b.dataset.v; try { sessionStorage.setItem(viewKey(), JSON.stringify(view)); } catch (er) { /* storage blocked */ } saveStartView(); }
     if (k === 'measure' || k === 'mmode') { if (selected) { selected = null; sendSelection(); } if (lastData) { try { model = buildModel(lastData, lastEnc); } catch (er) { model = { error: er.message }; } } }
     render();
   }
@@ -521,11 +536,7 @@
       if (r.kind === 'lastN') next.rangeN = r.n;
       if (r.kind === 'custom') { next.rangeFrom = isoDay(r.from); next.rangeTo = isoDay(r.to); }
     }
-    try {
-      cfg = next; // the event that follows then finds nothing changed and keeps the view as it is
-      tableau.extensions.settings.set('config', JSON.stringify(next));
-      tableau.extensions.settings.saveAsync().catch((e) => console.warn('Could not save the start view', e));
-    } catch (e) { console.warn('Could not save the start view', e); }
+    saveConfig(next);
   }
   function anchorT () {
     if (cfg.rangeAnchor === 'today') { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
