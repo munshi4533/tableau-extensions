@@ -53,5 +53,13 @@
       "icon": "grid",
       "tooltip": "Optional: up to 10 dimensions, a drop-down each on the chart (each lists only the values left by the others). Sums and counts add up across them; a distinct count needs one value picked."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Trends over time",
+    "bestFor": "One measure (or a few) over time as bars, lines or areas, split by a Color dimension; stacked / 100%.",
+    "scenario": "funding",
+    "cfg": {
+      "grain": "month"
+    }
+  }
 }

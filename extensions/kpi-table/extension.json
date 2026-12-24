@@ -53,5 +53,10 @@
       "icon": "grid",
       "tooltip": "Optional: up to 10 dimensions, a drop-down each on the chart (each lists only the values left by the others). Sums and counts add up across them; a distinct count needs one value picked."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Tables",
+    "bestFor": "Metrics as rows, periods as columns, heat / up-down cells, breakdowns, Top N, same days.",
+    "scenario": "salary"
+  }
 }

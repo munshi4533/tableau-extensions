@@ -43,5 +43,13 @@
       "icon": "grid",
       "tooltip": "Optional: up to 10 dimensions, a drop-down each on the chart (each lists only the values left by the others). Sums and counts add up across them; a distinct count needs one value picked."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Trends over time",
+    "bestFor": "Before vs after a campaign start date: uplift per measure.",
+    "scenario": "remittance",
+    "cfg": {
+      "campaignStart": "2026-10-15"
+    }
+  }
 }

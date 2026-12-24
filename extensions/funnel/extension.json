@@ -32,5 +32,10 @@
       "icon": "grid",
       "tooltip": "Optional: up to 10 dimensions, a drop-down each on the chart (each lists only the values left by the others). Sums and counts add up across them; a distinct count needs one value picked."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Funnels & flows",
+    "bestFor": "A straight conversion funnel from measures: % of start, % of previous, weakest step.",
+    "scenario": "applications"
+  }
 }

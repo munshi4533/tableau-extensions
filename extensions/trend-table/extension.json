@@ -53,5 +53,10 @@
       "icon": "grid",
       "tooltip": "Optional: up to 10 dimensions to filter the table itself (a drop-down each, on the table). Sums and counts add up correctly; a distinct count does not."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Tables",
+    "bestFor": "A crosstab by up to 3 dimensions × day / week / month with subtotals and heat.",
+    "scenario": "retail"
+  }
 }

@@ -54,5 +54,10 @@
       "icon": "grid",
       "tooltip": "Optional: up to 10 dimensions, a drop-down each on the chart (each lists only the values left by the others). Sums and counts add up across them; a distinct count needs one value picked."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Trends over time",
+    "bestFor": "This month day by day vs last month and the 3 / 6 month average.",
+    "scenario": "amount"
+  }
 }

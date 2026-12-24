@@ -53,5 +53,10 @@
       "icon": "grid",
       "tooltip": "Optional: up to 10 dimensions, a drop-down each on the chart (each lists only the values left by the others). Sums and counts add up across them; a distinct count needs one value picked."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Trends over time",
+    "bestFor": "Balances over time: end-of-period values (not sums) per account, stacked or 100%.",
+    "scenario": "accounts"
+  }
 }

@@ -53,5 +53,38 @@
       "icon": "grid",
       "tooltip": "Optional: up to 10 dimensions (e.g. customer type), a drop-down each on the chart; each lists only the values the others leave."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Funnels & flows",
+    "bestFor": "A branching funnel by dimensions (e.g. account → funded → balance bracket) with exits, flow or tree.",
+    "scenario": "sanabil",
+    "cfg": {
+      "stepCfg": {
+        "sanabil_funding_status": {
+          "only": {
+            "step": "Has Sanabil",
+            "values": [
+              "Sanabil account"
+            ]
+          }
+        },
+        "sanabil_balance_bracket": {
+          "only": {
+            "step": "sanabil_funding_status",
+            "values": [
+              "Funded"
+            ]
+          }
+        },
+        "sanabil_account": {
+          "only": {
+            "step": "sanabil_funding_status",
+            "values": [
+              "Not Funded"
+            ]
+          }
+        }
+      }
+    }
+  }
 }

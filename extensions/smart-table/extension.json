@@ -6,12 +6,22 @@
   "entry": "index.html",
   "icon": "icon.png",
   "formatDialog": true,
-  "previewPages": ["index.html", "format.html"],
+  "previewPages": [
+    "index.html",
+    "format.html"
+  ],
   "encodings": [
     {
-      "id": "fields", "name": "Fields",
-      "maxCount": 60, "icon": "grid",
+      "id": "fields",
+      "name": "Fields",
+      "maxCount": 60,
+      "icon": "grid",
       "tooltip": "Every field you want as a column, in the order you want them. Dimensions and measures both work. Fields on Detail are not shown but can drive colors and actions."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Tables",
+    "bestFor": "A fast flat table for big data (20k+ rows): sort, filter, search, colors, actions.",
+    "scenario": "small"
+  }
 }

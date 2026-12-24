@@ -6,31 +6,55 @@
   "entry": "index.html",
   "icon": "icon.png",
   "formatDialog": true,
-  "previewPages": ["index.html", "format.html"],
+  "previewPages": [
+    "index.html",
+    "format.html"
+  ],
   "encodings": [
     {
-      "id": "stage", "name": "Stage",
-      "roles": ["discrete-dimension"],
-      "maxCount": 1, "icon": "letter-x",
+      "id": "stage",
+      "name": "Stage",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "letter-x",
       "tooltip": "The furthest stage each application reached (one row per application in your data). Order: Format Extension, or a rank field (e.g. MIN(furthest_rank)) on Detail."
     },
     {
-      "id": "outcome", "name": "Outcome",
-      "roles": ["discrete-dimension"],
-      "maxCount": 1, "icon": "color",
+      "id": "outcome",
+      "name": "Outcome",
+      "roles": [
+        "discrete-dimension"
+      ],
+      "maxCount": 1,
+      "icon": "color",
       "tooltip": "How it ended, e.g. Disbursed / Rejected / Cancelled / In progress / Cancelled after disbursement."
     },
     {
-      "id": "count", "name": "Count",
-      "dataType": "numeric", "roles": ["continuous-measure"],
-      "maxCount": 1, "icon": "metric",
+      "id": "count",
+      "name": "Count",
+      "dataType": "numeric",
+      "roles": [
+        "continuous-measure"
+      ],
+      "maxCount": 1,
+      "icon": "metric",
       "tooltip": "How many, e.g. COUNTD(id)."
     },
     {
-      "id": "reason", "name": "Reason",
-      "roles": ["discrete-dimension"],
+      "id": "reason",
+      "name": "Reason",
+      "roles": [
+        "discrete-dimension"
+      ],
       "maxCount": 2,
       "tooltip": "Optional. Reason and sub reason (e.g. reject_reason, reject_sub_reason): shown on hover over a leak."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Funnels & flows",
+    "bestFor": "Applications through stages, what drops out at each stage and why.",
+    "scenario": "loans"
+  }
 }

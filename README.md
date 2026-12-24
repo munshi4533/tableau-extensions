@@ -66,6 +66,12 @@ cd ~/Documents/tableau-extensions
 After changing code: switch to another sheet and back (or reopen the workbook).
 After changing `extension.json` (shelves, name, version): run `python3 tools/build.py`, then remove and re-add the extension in Tableau.
 
+## Gallery (landing page)
+`index.html` is a gallery: a picture of every extension (its live preview with sample data), what it is best for, its shelves, category filters, search and a "Which one should I use?" list.
+- What each card says comes from `"gallery"` in the extension's `extension.json`: `category`, `bestFor`, and the `scenario` / `cfg` used for the picture.
+- Pictures: serve the repo (`./tools/serve.sh`), then `node tools/gallery_shots.js` (all) or `node tools/gallery_shots.js time-chart` (one) → `extensions/<id>/sample.jpg`. Needs Playwright.
+- The "Which one should I use?" list is `PICK` in `tools/build.py`.
+
 ## Add a new extension
 
 ```bash

@@ -53,5 +53,10 @@
       "icon": "grid",
       "tooltip": "Optional: up to 10 dimensions, a drop-down each above the chart (order and sorting in Format → Measures & filters). A distinct count (Customers) needs one value picked in each, or use Tableau's own filters."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Trends over time",
+    "bestFor": "A trend you explore: measure buttons, filters on the chart, breakdown into several lines.",
+    "scenario": "multi"
+  }
 }

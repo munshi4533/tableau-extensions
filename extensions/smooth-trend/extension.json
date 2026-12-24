@@ -54,5 +54,10 @@
       "icon": "metric",
       "tooltip": "Optional. Your own calculation for the header number (e.g. MTD Sales). Add a second measure to compare against it (e.g. Last Month Sales). Its value at the latest date is used."
     }
-  ]
+  ],
+  "gallery": {
+    "category": "Trends over time",
+    "bestFor": "A headline KPI (latest / MTD / YTD) with a smooth trend line and growth colors.",
+    "scenario": "single"
+  }
 }
