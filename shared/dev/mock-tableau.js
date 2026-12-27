@@ -172,7 +172,9 @@
           wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.25);display:grid;place-items:center;z-index:99';
           const frame = document.createElement('iframe');
           const page = url.split('?')[0].split('/').pop().replace(/\.html$/, '');
-          frame.src = new URL(`${page}-preview.html`, location.href).href;
+          // a page of another extension (e.g. the How-to Guide) opens as it is; this extension's own pages open as previews
+          const own = new URL('./', document.baseURI).pathname; const abs = new URL(url, document.baseURI);
+          frame.src = abs.pathname.startsWith(own) ? new URL(`${page}-preview.html`, location.href).href : abs.href;
           frame.style.cssText = `width:${opts.width || 460}px;height:${Math.min(opts.height || 680, innerHeight - 20)}px;border:0;border-radius:8px;background:white;box-shadow:0 10px 40px rgba(0,0,0,.3)`;
           wrap.appendChild(frame);
           document.body.appendChild(wrap);

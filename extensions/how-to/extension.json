@@ -1,0 +1,16 @@
+{
+  "name": "How-to Guide",
+  "manifestName": "HowToGuide",
+  "version": "1.0.0",
+  "kind": "dashboard",
+  "description": "An animated, step-by-step guide that plays inside the dashboard: the real extension with sample data, a cursor, highlights and captions, in four chapters. D360 brand colors. Also opens from the ? button of the KPI Table.",
+  "entry": "index.html",
+  "icon": "icon.png",
+  "previewPages": [
+    "index.html"
+  ],
+  "gallery": {
+    "category": "Guides",
+    "bestFor": "Teaching viewers how to use the KPI Table, right on the dashboard. No video file to host."
+  }
+}

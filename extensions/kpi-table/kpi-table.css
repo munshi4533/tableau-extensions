@@ -183,3 +183,10 @@ tr.kt-others td.m.sub { font-style: italic; color: var(--ink-2); }
 /* Same days in every period */
 .kt-same-d { margin-left: 5px; font-size: 10px; color: var(--ink-3); font-weight: 400; }
 th.same small { display: block; font-size: 9.5px; font-weight: 600; color: #8a6d1f; letter-spacing: .02em; }
+
+/* how-to guide */
+.kt-help-btn svg { width: 16px; height: 16px; }
+.kt-helpov { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; background: #263244; color: #fff; }
+.kt-helpov-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.kt-helpov-top button { font: inherit; border: 0; border-radius: 9px; padding: 5px 12px; background: #fff; color: #101114; font-weight: 600; cursor: pointer; }
+.kt-helpov iframe { flex: 1 1 auto; min-height: 0; width: 100%; border: 0; border-radius: 10px; background: #fff; }

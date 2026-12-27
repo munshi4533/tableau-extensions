@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="ext-version" content="1.0.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>How-to Guide</title>
+  <link rel="stylesheet" href="./how-to.css?v=1.0.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.0.0"></script>
+  <script src="./guides.js?v=1.0.0"></script>
+  <script src="./how-to.js?v=1.0.0" defer></script>
+</head>
+<body>
+  <div class="ht" id="app">
+    <header class="ht-top">
+      <div class="ht-title"><i class="ht-mark"></i><div><b id="title">How to use</b><small id="sub"></small></div></div>
+      <nav class="ht-chaps" id="chaps"></nav>
+      <div class="ht-btns">
+        <button type="button" class="ht-btn" id="play" title="Pause"></button>
+        <button type="button" class="ht-btn" id="restart" title="Start again"></button>
+        <button type="button" class="ht-btn ht-close" id="close" hidden>Close</button>
+      </div>
+    </header>
+    <div class="ht-prog"><i id="prog"></i></div>
+    <main class="ht-area" id="area">
+      <div class="ht-stage" id="stage">
+        <iframe id="frame" title="Example with sample data" tabindex="-1"></iframe>
+        <div class="ht-over" id="over">
+          <div class="ht-ring" id="ring"></div>
+          <div class="ht-ripple" id="ripple"></div>
+          <div class="ht-cursor" id="cursor"></div>
+        </div>
+        <div class="ht-tag">Sample data</div>
+      </div>
+    </main>
+    <footer class="ht-cap" id="capbar"><span class="ht-step" id="step"></span><span class="ht-text" id="cap"></span></footer>
+  </div>
+</body>
+</html>

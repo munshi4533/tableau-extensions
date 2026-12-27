@@ -14,7 +14,7 @@ const fs = require('fs'); const path = require('path');
     const g = m.gallery || {};
     const q = new URLSearchParams(); if (g.scenario) q.set('scenario', g.scenario); if (g.cfg) q.set('cfg', JSON.stringify(g.cfg));
     const p = await b.newPage({ viewport: { width: 1000, height: 560 }, deviceScaleFactor: 1 });
-    await p.goto(`http://localhost:${port}/extensions/${id}/dev/preview.html?${q}`); await p.waitForTimeout(1600);
+    await p.goto(`http://localhost:${port}/extensions/${id}/dev/preview.html?${q}`); await p.waitForTimeout(id === "how-to" ? 7000 : 1600);
     await p.evaluate(() => { const s = document.querySelector('select[title="Sample data scenario"]'); if (s && s.parentElement) s.parentElement.remove(); }); // the preview toolbar
     await p.screenshot({ path: path.join(root, 'extensions', id, 'sample.jpg'), type: 'jpeg', quality: 78 });
     console.log('  ✓', id); await p.close();

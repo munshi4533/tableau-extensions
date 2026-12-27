@@ -51,9 +51,9 @@
 <body>
   <main>
     <h1>Tableau Viz Extensions</h1>
-    <p class="lead">16 extensions · Tableau 2024.2+ (Desktop, Server, Cloud) · every picture is the live preview with sample data: click it to try the buttons.</p>
+    <p class="lead">17 extensions · Tableau 2024.2+ (Desktop, Server, Cloud) · every picture is the live preview with sample data: click it to try the buttons.</p>
     <section class="pick"><h3>Which one should I use?</h3><ul><li><span>A measure over time, split by a dimension (stacked / 100%)</span><a href="#time-chart">Time Chart</a></li><li><span>One KPI headline with its trend and growth</span><a href="#smooth-trend">Smooth Trend</a></li><li><span>Explore a trend: switch measures, filter, break down into lines</span><a href="#trend-explorer">Trend Explorer</a></li><li><span>Several different measures on one chart (lines / bars / own axis)</span><a href="#multi-trend">Multi Measure Trend</a></li><li><span>Balances (end of period, not a sum) by account</span><a href="#balance-chart">Balance Chart</a></li><li><span>This month so far vs last month and the usual month</span><a href="#month-compare">Month Compare</a></li><li><span>Did a campaign work? Before vs after a start date</span><a href="#campaign-impact">Campaign Impact</a></li><li><span>A row of KPI cards (MTD, last month, last day)</span><a href="#kpi-card">KPI Card</a></li><li><span>All KPIs in one searchable list with a big chart</span><a href="#kpi-explorer">KPI Explorer</a></li><li><span>Metrics × months table with heat, breakdowns, Top N</span><a href="#kpi-table">KPI Table</a></li><li><span>A crosstab: rows by dimensions × days / weeks / months</span><a href="#trend-table">Trend Table</a></li><li><span>A big flat list of records (20k+ rows) to sort and filter</span><a href="#smart-table">Smart Table</a></li><li><span>Rank categories (top N, % of total, drill-down)</span><a href="#bar-list">Bar List</a></li><li><span>A straight funnel from measures (started → approved → disbursed)</span><a href="#funnel">Funnel</a></li><li><span>Where applications drop out, stage by stage, and why</span><a href="#stage-flow">Stage Flow</a></li><li><span>A branching funnel by dimensions (who has / funded / bracket)</span><a href="#flow-funnel">Flow Funnel</a></li></ul></section>
-    <div class="bar"><input class="search" id="q" type="search" placeholder="Search: funnel, balance, table, MTD…" /><button type="button" class="chip on" data-c="">All</button><button type="button" class="chip" data-c="Trends over time">Trends over time</button><button type="button" class="chip" data-c="KPIs">KPIs</button><button type="button" class="chip" data-c="Tables">Tables</button><button type="button" class="chip" data-c="Rankings &amp; breakdowns">Rankings &amp; breakdowns</button><button type="button" class="chip" data-c="Funnels &amp; flows">Funnels &amp; flows</button></div>
+    <div class="bar"><input class="search" id="q" type="search" placeholder="Search: funnel, balance, table, MTD…" /><button type="button" class="chip on" data-c="">All</button><button type="button" class="chip" data-c="Trends over time">Trends over time</button><button type="button" class="chip" data-c="KPIs">KPIs</button><button type="button" class="chip" data-c="Tables">Tables</button><button type="button" class="chip" data-c="Rankings &amp; breakdowns">Rankings &amp; breakdowns</button><button type="button" class="chip" data-c="Funnels &amp; flows">Funnels &amp; flows</button><button type="button" class="chip" data-c="Guides">Guides</button></div>
     <div class="grid" id="grid">
     <article class="card" data-cat="Trends over time" data-text="balance chart balances over time: end-of-period values (not sums) per account, stacked or 100%. balances over time (stacked area, bars, lines or 100%). week / month / quarter / year show the balance at the end of the period, not a sum. each account can be its own measure (drag them all onto accounts) or one balance measure split by color. header: the total with its day / week / month / year change, and a breakdown panel with each account&#x27;s balance and % share; click an account to hide / show it." id="balance-chart">
       <a class="shot" href="extensions/balance-chart/dev/preview.html" title="Open the live preview"><img loading="lazy" src="extensions/balance-chart/sample.jpg?v=1.2.0" alt="Balance Chart sample" /></a>
@@ -183,9 +183,9 @@
       </div>
     </article>
     <article class="card" data-cat="Tables" data-text="kpi table metrics as rows, periods as columns, heat / up-down cells, breakdowns, top n, same days. a premium metric table: one row per measure, one column per period (month, week or day, from your own field). soft rounded cells colored per row (heat, up / down, or off), the change vs the previous period (pp for rates), the current period marked mtd / wtd, a trend per row, groups, lower-is-better rows, and your tableau parameters as buttons or dropdowns. tableau computes every cell, so unique counts stay exact." id="kpi-table">
-      <a class="shot" href="extensions/kpi-table/dev/preview.html" title="Open the live preview"><img loading="lazy" src="extensions/kpi-table/sample.jpg?v=1.4.0" alt="KPI Table sample" /></a>
+      <a class="shot" href="extensions/kpi-table/dev/preview.html" title="Open the live preview"><img loading="lazy" src="extensions/kpi-table/sample.jpg?v=1.5.0" alt="KPI Table sample" /></a>
       <div class="body">
-        <div class="top"><h2>KPI Table</h2><span class="ver">v1.4.0</span><span class="cat">Tables</span></div>
+        <div class="top"><h2>KPI Table</h2><span class="ver">v1.5.0</span><span class="cat">Tables</span></div>
         <p class="best">Metrics as rows, periods as columns, heat / up-down cells, breakdowns, Top N, same days.</p>
         <div class="shelves"><span class="lbl">Shelves</span><span class="shelf">Period</span><span class="shelf">Metrics</span><span class="shelf">Breakdown</span><span class="shelf">Filters</span></div>
         <details><summary>More</summary><p>A premium metric table: one row per measure, one column per period (month, week or day, from your own field). Soft rounded cells colored per row (heat, up / down, or off), the change vs the previous period (pp for rates), the current period marked MTD / WTD, a trend per row, groups, lower-is-better rows, and your Tableau parameters as buttons or dropdowns. Tableau computes every cell, so unique counts stay exact.</p></details>
@@ -276,6 +276,20 @@
         <div class="links">
           <a class="btn" href="extensions/stage-flow/dev/preview.html">Live preview</a>
           <a href="manifests/StageFlow.trex" download>Download .trex</a>
+          
+        </div>
+      </div>
+    </article>
+    <article class="card" data-cat="Guides" data-text="how-to guide teaching viewers how to use the kpi table, right on the dashboard. no video file to host. an animated, step-by-step guide that plays inside the dashboard: the real extension with sample data, a cursor, highlights and captions, in four chapters. d360 brand colors. also opens from the ? button of the kpi table." id="how-to">
+      <a class="shot" href="extensions/how-to/dev/preview.html" title="Open the live preview"><img loading="lazy" src="extensions/how-to/sample.jpg?v=1.0.0" alt="How-to Guide sample" /></a>
+      <div class="body">
+        <div class="top"><h2>How-to Guide</h2><span class="ver">v1.0.0</span><span class="cat">Guides</span></div>
+        <p class="best">Teaching viewers how to use the KPI Table, right on the dashboard. No video file to host.</p>
+        <div class="shelves"><span class="lbl">Shelves</span></div>
+        <details><summary>More</summary><p>An animated, step-by-step guide that plays inside the dashboard: the real extension with sample data, a cursor, highlights and captions, in four chapters. D360 brand colors. Also opens from the ? button of the KPI Table.</p></details>
+        <div class="links">
+          <a class="btn" href="extensions/how-to/dev/preview.html">Live preview</a>
+          <a href="manifests/HowToGuide.trex" download>Download .trex</a>
           
         </div>
       </div>

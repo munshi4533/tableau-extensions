@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="ext-version" content="1.4.0" />
+  <meta name="ext-version" content="1.5.0" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Format KPI Table</title>
-  <link rel="stylesheet" href="./format.css?v=1.4.0" />
-  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.4.0"></script>
-  <script src="../../shared/pointer-sort.js?v=1.4.0"></script>
-  <script src="./format.js?v=1.4.0" defer></script>
+  <link rel="stylesheet" href="./format.css?v=1.5.0" />
+  <script src="../../shared/lib/tableau.extensions.1.latest.min.js?v=1.5.0"></script>
+  <script src="../../shared/pointer-sort.js?v=1.5.0"></script>
+  <script src="./format.js?v=1.5.0" defer></script>
 </head>
 <body>
   <form id="form" class="fx" autocomplete="off">
@@ -35,6 +35,7 @@
           <label class="fx-check"><input type="checkbox" name="btnRange" /> "Last 6 / Last 12 / All" buttons on the table</label>
           <label class="fx-check"><input type="checkbox" name="btnMetrics" /> "Metrics" button: tick the metrics to show (viewers too, for themselves)</label>
           <label class="fx-check"><input type="checkbox" name="btnDownload" /> Download button (CSV for Excel, or copy the table)</label>
+          <label class="fx-check"><input type="checkbox" name="btnHelp" /> Help button (? opens the animated how-to guide)</label>
           <p class="fx-hint" id="periodHint"></p>
         </section>
         <section>

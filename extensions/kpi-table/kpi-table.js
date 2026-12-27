@@ -27,6 +27,7 @@
     showTrend: true, // the trend column on the right
     btnMetrics: true, // a Metrics button: tick the metrics to show (keep / remove rows)
     btnDownload: true, // a download button: CSV (opens in Excel) or copy the table
+    btnHelp: true, // a "?" button that opens the How-to Guide (an animated walkthrough of this table)
     scale: 'row', // color scale: each row | each metric (all its breakdown rows together)
     align: 'right', // numbers in the cells: right | center | left
     colWidth: 'fit', // period columns: 'fit' (as wide as the numbers), 'fill' (share the whole width) or 'custom' (colPx)
@@ -619,6 +620,7 @@
       if (cfg.btnTop && model.shownDims.length && model.bkeys.length > 5) { const n = vTop(); html += `<span class="kt-seg kt-topseg"><button type="button" id="topBtn" class="${n ? 'on' : ''}" title="Show the top rows of the breakdown">${TOPI}${n ? `Top ${n}` : 'All rows'}<small>${n ? (vTopBy() === 'latest' ? 'latest' : 'total') : ''}</small></button></span>`; }
       if (cfg.btnMetrics && model.metrics.length > 1) html += metricsPicker();
       if (cfg.btnDownload) html += `<span class="kt-dl"><button type="button" class="kt-dl-btn" id="dlBtn" title="Download">${DL}</button><span class="kt-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="csvAll">Download CSV, all periods</button><button type="button" data-dl="copy">Copy the table <small>paste into Excel</small></button></span></span>`;
+      if (cfg.btnHelp) html += `<button type="button" class="kt-dl-btn kt-help-btn" id="helpBtn" title="How to use this table">${HELP}</button>`;
     }
     $('controls').innerHTML = html;
     if (pickerOpen && $('mtMenu')) $('mtMenu').hidden = false;
@@ -629,6 +631,27 @@
   function hiddenIds () {
     if (!authoring() && Array.isArray(view.hidden)) return new Set(view.hidden.filter((id) => model.metrics.some((m) => m.id === id)));
     return new Set(model.metrics.filter((m) => mc(m).hide).map((m) => m.id));
+  }
+  // ---------------------------------------------------------------- how-to guide ("?" button)
+  // Opens the How-to Guide (extensions/how-to, same site) as a Tableau dialog: an animated walkthrough of this table with
+  // sample data. If the dialog can't open (e.g. one is already open), the guide plays over the table instead.
+  const HELP = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>';
+  const guideUrl = (dlg) => new URL('../how-to/index.html?guide=kpi-table' + (dlg ? '&dialog=1' : ''), document.baseURI).href;
+  async function openHelp () {
+    try {
+      await tableau.extensions.ui.displayDialogAsync(guideUrl(true), '', { width: 1100, height: 720 });
+    } catch (e) {
+      if (tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser) return;
+      helpOverlay();
+    }
+  }
+  function helpOverlay () {
+    if (document.querySelector('.kt-helpov')) return;
+    const ov = document.createElement('div'); ov.className = 'kt-helpov';
+    ov.innerHTML = '<div class="kt-helpov-top"><b>How to use this table</b><button type="button">Close</button></div><iframe title="How-to guide"></iframe>';
+    ov.querySelector('iframe').src = guideUrl(false);
+    ov.querySelector('button').onclick = () => ov.remove();
+    document.body.appendChild(ov);
   }
   const MT = '<svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const CK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -749,6 +772,7 @@
     const mo = e.target.closest('[data-mo]'); if (mo) { const id = model.metrics[+mo.dataset.mo].id; setHidden(new Set(model.metrics.filter((m) => m.id !== id).map((m) => m.id))); return; }
     if (e.target.closest('[data-ma]')) { setHidden(new Set()); return; }
     if (e.target.closest('[data-mn]')) { setHidden(new Set(model.metrics.map((m) => m.id))); return; }
+    if (e.target.closest('#helpBtn')) { hideTooltip(); openHelp(); return; }
     if (e.target.closest('#dlBtn')) { const mn = $('dlMenu'); mn.hidden = !mn.hidden; hideTooltip(); return; }
     const d = e.target.closest('[data-dl]'); if (d) { $('dlMenu').hidden = true; download(d.dataset.dl); return; }
     const b = e.target.closest('[data-v]'); const g = e.target.closest('[data-ctl]'); if (!b || !g) return;
