@@ -27,7 +27,7 @@
     showTrend: true, // the trend column on the right
     btnMetrics: true, // a Metrics button: tick the metrics to show (keep / remove rows)
     btnDownload: true, // a download button: CSV (opens in Excel) or copy the table
-    btnHelp: true, // a "?" button that opens the How-to Guide (an animated walkthrough of this table)
+    btnHelp: true, // a "How to use" (i) button that opens the How-to Guide (an animated walkthrough of this table)
     scale: 'row', // color scale: each row | each metric (all its breakdown rows together)
     align: 'right', // numbers in the cells: right | center | left
     colWidth: 'fit', // period columns: 'fit' (as wide as the numbers), 'fill' (share the whole width) or 'custom' (colPx)
@@ -620,7 +620,7 @@
       if (cfg.btnTop && model.shownDims.length && model.bkeys.length > 5) { const n = vTop(); html += `<span class="kt-seg kt-topseg"><button type="button" id="topBtn" class="${n ? 'on' : ''}" title="Show the top rows of the breakdown">${TOPI}${n ? `Top ${n}` : 'All rows'}<small>${n ? (vTopBy() === 'latest' ? 'latest' : 'total') : ''}</small></button></span>`; }
       if (cfg.btnMetrics && model.metrics.length > 1) html += metricsPicker();
       if (cfg.btnDownload) html += `<span class="kt-dl"><button type="button" class="kt-dl-btn" id="dlBtn" title="Download">${DL}</button><span class="kt-dl-menu" id="dlMenu" hidden><button type="button" data-dl="csv">Download CSV <small>opens in Excel</small></button><button type="button" data-dl="csvAll">Download CSV, all periods</button><button type="button" data-dl="copy">Copy the table <small>paste into Excel</small></button></span></span>`;
-      if (cfg.btnHelp) html += `<button type="button" class="kt-dl-btn kt-help-btn" id="helpBtn" title="How to use this table">${HELP}</button>`;
+      if (cfg.btnHelp) html += `<button type="button" class="kt-help-btn" id="helpBtn" title="Watch a short guide to this table">${HELP}<span>How to use</span></button>`;
     }
     $('controls').innerHTML = html;
     if (pickerOpen && $('mtMenu')) $('mtMenu').hidden = false;
@@ -635,7 +635,7 @@
   // ---------------------------------------------------------------- how-to guide ("?" button)
   // Opens the How-to Guide (extensions/how-to, same site) as a Tableau dialog: an animated walkthrough of this table with
   // sample data. If the dialog can't open (e.g. one is already open), the guide plays over the table instead.
-  const HELP = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>';
+  const HELP = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="5" r="1" fill="currentColor"/><path d="M8 7.4v4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const guideUrl = (dlg) => new URL('../how-to/index.html?guide=kpi-table' + (dlg ? '&dialog=1' : ''), document.baseURI).href;
   async function openHelp () {
     try {
