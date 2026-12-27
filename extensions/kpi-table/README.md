@@ -26,6 +26,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.6.0**: **Same days follow your End Date parameter**: with a filter calc like `DAY([transfer_dt]) <= DAY([End Date])`, the labels read the day from End Date (found by its name, or Format → Same days → Last day kept), e.g. "Same days 1–25", and change when End Date changes. With Same days on, the current month is labelled with the same days too (not MTD). Without a date parameter, today / yesterday as before.
 - **1.5.2**: **How to use** now plays the guide over the table itself, not in a pop-up window, so no web address shows. Close brings the table back as it was.
 - **1.5.1**: the help button is now a clear **ⓘ How to use** button (it was a small ? icon).
 - **1.5.0**: **How-to guide**: a help button (top right) opens the How-to Guide in a Tableau dialog, an animated walkthrough of this table with sample data in D360 colours (Read it · Choose · Focus · Dig in). Format → Viewer buttons → Help button turns it off.

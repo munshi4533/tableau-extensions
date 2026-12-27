@@ -51,7 +51,8 @@
     // Same days in every period (Dec 1–24 vs Nov 1–24 …): a button that sets a Tableau parameter; a calc filter in the
     // workbook keeps those days, so the numbers stay exact (unique counts too)
     sameParam: 'auto', // the parameter: 'auto' (found by its name / values), '' (none) or its name
-    sameTo: 'today', // the days kept, for the labels: up to today | yesterday (as in the calc filter)
+    sameTo: 'today', // the days kept, for the labels: up to today | yesterday (as in the calc filter), when there's no end date parameter
+    sameEnd: 'auto', // a date parameter (e.g. End Date) whose day is the last day kept: 'auto' (found by its name), '' (none: today / yesterday) or its name
     btnSame: true, // the "Full months | Same days" button
     paramStyle: {}, paramLabel: {}, paramPos: 'bar', // bar (under the title) | top (next to the buttons)
     tipStyle: 'light', tipBg: '#ffffff',
@@ -102,7 +103,7 @@
   let paramWatch = new Set();
   async function readParams (listen) {
     try { params = await worksheet.getParametersAsync(); } catch (e) { params = []; }
-    if (listen) params.forEach((p) => { if (paramWatch.has(p.name)) return; paramWatch.add(p.name); try { p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await readParams(false); if (model && !model.empty && !model.error && ((durParam() && durParam().name === p.name) || (sameParam() && sameParam().name === p.name))) render(); else drawParams(); }); } catch (e) { /* n/a */ } });
+    if (listen) params.forEach((p) => { if (paramWatch.has(p.name)) return; paramWatch.add(p.name); try { p.addEventListener(tableau.TableauEventType.ParameterChanged, async () => { await readParams(false); if (model && !model.empty && !model.error && ((durParam() && durParam().name === p.name) || (sameParam() && sameParam().name === p.name) || (endParam() && endParam().name === p.name))) render(); else drawParams(); }); } catch (e) { /* n/a */ } });
   }
   // ---------------------------------------------------------------- the Date Duration parameter: group rules + "Period" → Month / Week / Year
   const DUR_NAME = /duration|period|grain|granularity|date ?level|frequency|time ?unit|date ?type/i;
@@ -130,7 +131,28 @@
   function sameVals (p) { const vs = pVals(p); const same = vs.find((v) => SAME_VAL.test(pText(v))) || vs[1]; return { same, full: vs.find((v) => v !== same) }; }
   function sameOn () { const p = sameParam(); if (!p || !p.currentValue) return false; return String(p.currentValue.value) === String(sameVals(p).same.value); }
   // the last day kept in every period (for the labels): today, or yesterday
-  function cutDay () { const t = todayUTC() - (cfg.sameTo === 'yesterday' ? DAY : 0); return new Date(t).getUTCDate(); }
+  // the end date parameter: the calc filter uses DAY([End Date]), so the labels follow its day
+  const END_NAME = /end|to.?date|until|up.?to|as.?of|cut.?off/i; const START_NAME = /start|from|begin/i;
+  const isDateP = (p) => /date/i.test(String(p.dataType || ''));
+  function endParam () {
+    if (!cfg.sameEnd) return null;
+    const dates = params.filter(isDateP);
+    if (cfg.sameEnd !== 'auto') return dates.find((p) => p.name === cfg.sameEnd) || null;
+    return dates.find((p) => END_NAME.test(p.name) && !START_NAME.test(p.name)) || null;
+  }
+  // the day of the month of a date parameter's value (a Date, "2026-12-25", or the workbook's own format)
+  function paramDay (p) {
+    const cv = p && p.currentValue; if (!cv) return null;
+    for (const v of [cv.value, cv.nativeValue]) {
+      if (v instanceof Date && !isNaN(v)) return v.getUTCHours() === 0 ? v.getUTCDate() : v.getDate();
+      const m = String(v ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return +m[3];
+    }
+    const t = Date.parse(cv.formattedValue); return Number.isFinite(t) ? new Date(t).getDate() : null;
+  }
+  function cutDay () {
+    const d = paramDay(endParam()); if (d) return d;
+    const t = todayUTC() - (cfg.sameTo === 'yesterday' ? DAY : 0); return new Date(t).getUTCDate();
+  }
   const sameTag = (kind) => (kind === 'month' ? `1–${cutDay()}` : kind === 'week' ? 'same weekdays' : 'to date');
   async function setSame (on) {
     const p = sameParam(); if (!p) return;
@@ -511,7 +533,8 @@
     const cls = ['kt', cfg.align === 'left' ? 'left' : cfg.align === 'center' ? 'center' : '', cfg.wrapNames ? 'wrapnames' : '', cfg.colWidth === 'fill' ? '' : cfg.colWidth === 'custom' || +cfg.colWidth > 0 ? 'fixed fit' : 'fit'].join(' ');
     let h = `<table class="${cls}"><thead><tr><th class="m">${esc(broken ? 'Metric · ' + model.shownDims.map((d) => d.name).join(' · ') : 'Metric')}</th>`;
     const same = sameOn() && model.kind; CUR.same = same;
-    order.forEach((c) => { const cur = isPartial(c); h += `<th class="${cur ? 'cur' : ''}${same && !cur ? ' same' : ''}">${esc(model.cols[c].label)}${cur ? `<small>${esc(partialTag)}</small>` : same ? `<small>${esc(sameTag(model.kind))}</small>` : ''}</th>`; });
+    const curTag = same && model.kind === 'month' ? sameTag(model.kind) : partialTag; CUR.curTag = curTag;
+    order.forEach((c) => { const cur = isPartial(c); h += `<th class="${cur ? 'cur' : ''}${same && !cur ? ' same' : ''}">${esc(model.cols[c].label)}${cur ? `<small>${esc(curTag)}</small>` : same ? `<small>${esc(sameTag(model.kind))}</small>` : ''}</th>`; });
     if (cfg.showTrend) h += '<th class="spark">Trend</th>';
     h += '</tr></thead><tbody>';
     let group = null; const ncol = order.length + 1 + (cfg.showTrend ? 1 : 0);
@@ -782,7 +805,7 @@
   const DL = '<svg viewBox="0 0 16 16"><path d="M8 2.5v7.5M4.8 7.2 8 10.4l3.2-3.2M3 12.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function tableRows (all) {
     const order = all ? model.order : CUR.order; const broken = model.shownDims.length > 0;
-    const head = ['Metric'].concat(broken ? model.shownDims.map((d) => d.name || 'Breakdown') : [], order.map((c) => model.cols[c].label + (CUR.partial && c === CUR.lastIdx ? ` (${CUR.partialTag})` : CUR.same ? ` (${sameTag(model.kind)})` : '')));
+    const head = ['Metric'].concat(broken ? model.shownDims.map((d) => d.name || 'Breakdown') : [], order.map((c) => model.cols[c].label + (CUR.partial && c === CUR.lastIdx ? ` (${CUR.curTag || CUR.partialTag})` : CUR.same ? ` (${sameTag(model.kind)})` : '')));
     const out = [head];
     CUR.metrics.forEach((m) => { const T = CUR.tops && CUR.tops.get(m.id); (T ? T.keys : model.bkeys).forEach((bk) => {
       const parts = broken ? (bk === OTHERS ? [bkLabel(bk, T.rest)].concat(model.shownDims.slice(1).map(() => '')) : bk.split(' · ')) : [];
@@ -828,7 +851,7 @@
     const row = (l, r) => `<div class="kt-tt-row"><span>${l}</span>${r}</div>`;
     const vs = (oc) => { if (oc === null || oc === undefined) return ''; const ox = cell(m, bk, oc); if (!ox) return ''; const g = change(m, x.v, ox.v); if (g === null) return ''; return row(`vs ${esc(model.cols[oc].label)}`, `<span class="${isGood(m, g) ? 'up' : 'down'}">${esc(chgText(m, g, true))}</span>`); };
     const oth = bk === OTHERS; const T = CUR.tops && CUR.tops.get(m.id);
-    let html = `<div class="kt-tt-head">${esc(mName(m))}</div><div class="kt-tt-sub">${esc(model.cols[col].label)}${part ? ` (${esc(CUR.partialTag)}, not complete)` : ''}${bk ? ' · ' + esc(oth ? `Others: the ${T ? T.rest : ''} rows outside the top ${vTop()}, added up` : bk) : ''}</div>`;
+    let html = `<div class="kt-tt-head">${esc(mName(m))}</div><div class="kt-tt-sub">${esc(model.cols[col].label)}${part ? (CUR.same && model.kind === 'month' ? ` (${esc(sameTag(model.kind))})` : ` (${esc(CUR.partialTag)}, not complete)`) : ''}${bk ? ' · ' + esc(oth ? `Others: the ${T ? T.rest : ''} rows outside the top ${vTop()}, added up` : bk) : ''}</div>`;
     if (CUR.same && !part) html += `<div class="kt-tt-sub">Same days as the current ${esc(model.kind)}: ${esc(sameTag(model.kind))}</div>`;
     html += row('Value', `<b>${esc(valText(m, x))}</b>`);
     html += vs(CUR.prevOf(col)); html += vs(CUR.lyOf(col));
@@ -936,7 +959,8 @@
     await readParams(false);
     const c2 = {
       metrics: model && model.metrics ? model.metrics.map((m) => ({ id: m.id, raw: m.raw, pct: !!m.unit.pct, color: PALETTE[m.i % PALETTE.length] })) : [],
-      params: params.map((p) => ({ name: p.name, list: !!isList(p), n: isList(p) ? p.allowableValues.allowableValues.length : 0, values: isList(p) ? p.allowableValues.allowableValues.map((v) => String(v.formattedValue ?? v.value)) : [] })),
+      params: params.map((p) => ({ name: p.name, date: isDateP(p), list: !!isList(p), n: isList(p) ? p.allowableValues.allowableValues.length : 0, values: isList(p) ? p.allowableValues.allowableValues.map((v) => String(v.formattedValue ?? v.value)) : [] })),
+      endAuto: (() => { const keep = cfg.sameEnd; cfg.sameEnd = 'auto'; const p = endParam(); cfg.sameEnd = keep; return p ? p.name : ''; })(),
       sameAuto: (() => { const keep = cfg.sameParam; cfg.sameParam = 'auto'; const p = sameParam(); cfg.sameParam = keep; return p ? p.name : ''; })(),
       durAuto: (() => { const keep = cfg.durationParam; cfg.durationParam = 'auto'; const p = durParam(); cfg.durationParam = keep; return p ? p.name : ''; })(),
       periods: model && model.order ? model.order.length : 0

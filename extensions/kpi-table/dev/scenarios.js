@@ -59,12 +59,12 @@
     const W = {}; C.forEach((c, i) => { W[c] = Math.pow(0.82, i % 17) * (0.4 + r()) * (['Pakistan', 'India', 'Bangladesh', 'Egypt', 'Philippines'].includes(c) ? 30 : 1); });
     const data = [];
     for (let i = 6; i >= 0; i--) {
-      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); const lab = `${MON[d.getUTCMonth()]}-${d.getUTCFullYear()}`; const same = M.param('Period Basis', 'Full month') === 'Same days'; const part = i === 0 ? Math.max(0.2, now.getUTCDate() / 31) : same ? Math.min(1, now.getUTCDate() / 30) : 1;
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); const lab = `${MON[d.getUTCMonth()]}-${d.getUTCFullYear()}`; const same = M.param('Period Basis', 'Full month') === 'Same days'; const endDay = +String(M.param('End Date', '')).slice(8, 10) || now.getUTCDate(); const part = i === 0 ? Math.max(0.2, (same ? Math.min(endDay, now.getUTCDate()) : now.getUTCDate()) / 31) : same ? Math.min(1, endDay / 30) : 1;
       C.forEach((c) => { const cu = Math.round(900 * W[c] * part * (0.8 + r() * 0.4)); if (!cu) return; data.push([t(lab), t(c), t('All'), n(cu), n(cu * (2100 + r() * 900))]); });
     }
     return {
       columns: ['Formatted Date', 'Dimension 1', 'Dimension 2', 'AGG(No. of Transacting Customers)', 'AGG(Transfer Amount (SAR))'], types: ['string', 'string', 'string', 'float', 'float'], data,
-      params: [{ name: 'Dimension 1 Selector', value: 'Receiving Country', list: ['All', 'Receiving Country', 'Channel'] }, { name: 'Period Basis', value: 'Full month', list: ['Full month', 'Same days'] }],
+      params: [{ name: 'Dimension 1 Selector', value: 'Receiving Country', list: ['All', 'Receiving Country', 'Channel'] }, { name: 'Period Basis', value: 'Full month', list: ['Full month', 'Same days'] }, { name: 'Start Date', value: '2026-06-01', dataType: 'date' }, { name: 'End Date', value: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), dataType: 'date' }],
       encodings: [{ id: 'period', field: M.field('Formatted Date') }, { id: 'metrics', field: M.field('AGG(No. of Transacting Customers)') }, { id: 'metrics', field: M.field('AGG(Transfer Amount (SAR))') }, { id: 'breakdown', field: M.field('Dimension 1') }, { id: 'breakdown', field: M.field('Dimension 2') }]
     };
   });

@@ -11,7 +11,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NUM = new Set(['topN', 'colPx', 'radius', 'titleSize', 'numSize', 'nameSize', 'headSize', 'nameMax']);
   const BOOL = new Set(['wrapNames']);
-  const SKIP = new Set(['sameParam', 'metrics', 'params', 'paramStyle', 'paramLabel', 'paramOrder', 'groupShow', 'valueText', 'metricOrder', 'durationParam']);
+  const SKIP = new Set(['sameParam', 'sameEnd', 'metrics', 'params', 'paramStyle', 'paramLabel', 'paramOrder', 'groupShow', 'valueText', 'metricOrder', 'durationParam']);
   const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
   const pOrder = () => { const byName = ctx.params.slice().sort((a, b) => natural(a.name, b.name)); if (!Array.isArray(cfg.paramOrder)) return byName; const pos = (p) => { const i = cfg.paramOrder.indexOf(p.name); return i < 0 ? 1e6 + byName.indexOf(p) : i; }; return byName.sort((a, b) => pos(a) - pos(b)); };
   const verMeta = document.querySelector('meta[name="ext-version"]');
@@ -29,6 +29,7 @@
     drawMetrics(); drawParams(); fillSimple(); refresh(); drawGroups();
     $('durParam').addEventListener('change', () => { cfg.durationParam = $('durParam').value; drawGroups(); scheduleSave(); });
     $('sameParamSel').addEventListener('change', () => { cfg.sameParam = $('sameParamSel').value; sameHint(); scheduleSave(); });
+    $('sameEndSel').addEventListener('change', () => { cfg.sameEnd = $('sameEndSel').value; sameHint(); scheduleSave(); });
     fillSame();
     $('metricList').addEventListener('change', (e) => { if (e.target.dataset.k === 'group') drawGroups(); });
     $('valueTexts').addEventListener('input', (e) => {
@@ -117,11 +118,17 @@
     $('sameParamSel').innerHTML = `<option value="auto">Auto${ctx.sameAuto ? ` (${esc(ctx.sameAuto)})` : ' (none found yet)'}</option><option value="">None</option>` + two.map((p) => `<option value="${esc(p.name)}">${esc(p.name)} (${esc(p.values.join(' / '))})</option>`).join('');
     $('sameParamSel').value = cfg.sameParam === undefined ? 'auto' : cfg.sameParam;
     if ($('sameParamSel').value !== String(cfg.sameParam ?? 'auto')) $('sameParamSel').value = 'auto';
+    const dates = ctx.params.filter((p) => p.date);
+    $('sameEndSel').innerHTML = `<option value="auto">Auto${ctx.endAuto ? ` (${esc(ctx.endAuto)})` : ' (none found)'}</option><option value="">None: today / yesterday</option>` + dates.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
+    $('sameEndSel').value = cfg.sameEnd === undefined ? 'auto' : cfg.sameEnd;
+    if ($('sameEndSel').value !== String(cfg.sameEnd ?? 'auto')) $('sameEndSel').value = 'auto';
     sameHint();
   }
   function sameHint () {
     const v = cfg.sameParam ?? 'auto'; const name = v === 'auto' ? ctx.sameAuto : v;
-    $('sameHint').textContent = !v ? 'Off: no button.' : name ? `Using "${name}". The button shows when the columns are months, weeks, quarters or years.` : 'No two-value parameter found yet: create "Period Basis" (Full month / Same days) as shown above, then reopen this window.';
+    const e = cfg.sameEnd ?? 'auto'; const end = e === 'auto' ? ctx.endAuto : e;
+    $('sameToF').hidden = !!end;
+    $('sameHint').textContent = (!v ? 'Off: no button.' : name ? `Using "${name}". The button shows when the columns are months, weeks, quarters or years.` : 'No two-value parameter found yet: create "Period Basis" (Full month / Same days) as shown above, then reopen this window.') + (v && end ? ` The labels show the day of "${end}" (e.g. 1–25).` : '');
   }
   function durName () { const v = cfg.durationParam ?? 'auto'; return v === 'auto' ? ctx.durAuto : v; }
   function durVals () { const p = ctx.params.find((x) => x.name === durName()); return p && p.values ? p.values : []; }
