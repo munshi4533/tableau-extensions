@@ -633,26 +633,23 @@
     return new Set(model.metrics.filter((m) => mc(m).hide).map((m) => m.id));
   }
   // ---------------------------------------------------------------- how-to guide ("?" button)
-  // Opens the How-to Guide (extensions/how-to, same site) as a Tableau dialog: an animated walkthrough of this table with
-  // sample data. If the dialog can't open (e.g. one is already open), the guide plays over the table instead.
+  // Opens the How-to Guide (extensions/how-to, same site): an animated walkthrough of this table with sample data.
   const HELP = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="5" r="1" fill="currentColor"/><path d="M8 7.4v4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
-  const guideUrl = (dlg) => new URL('../how-to/index.html?guide=kpi-table' + (dlg ? '&dialog=1' : ''), document.baseURI).href;
-  async function openHelp () {
-    try {
-      await tableau.extensions.ui.displayDialogAsync(guideUrl(true), '', { width: 1100, height: 720 });
-    } catch (e) {
-      if (tableau.ErrorCodes && e.errorCode === tableau.ErrorCodes.DialogClosedByUser) return;
-      helpOverlay();
-    }
-  }
-  function helpOverlay () {
+  // The guide plays over the table itself (no pop-up window, so no web address shows); Close brings the table back.
+  const guideUrl = () => new URL('../how-to/index.html?guide=kpi-table&inline=1', document.baseURI).href;
+  function openHelp () {
     if (document.querySelector('.kt-helpov')) return;
     const ov = document.createElement('div'); ov.className = 'kt-helpov';
-    ov.innerHTML = '<div class="kt-helpov-top"><b>How to use this table</b><button type="button">Close</button></div><iframe title="How-to guide"></iframe>';
-    ov.querySelector('iframe').src = guideUrl(false);
-    ov.querySelector('button').onclick = () => ov.remove();
+    ov.innerHTML = '<iframe title="How to use this table"></iframe>';
+    ov.querySelector('iframe').src = guideUrl();
     document.body.appendChild(ov);
+    requestAnimationFrame(() => ov.classList.add('on'));
   }
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.data !== 'howto-close') return;
+    const ov = document.querySelector('.kt-helpov'); if (!ov) return;
+    ov.classList.remove('on'); setTimeout(() => ov.remove(), 220);
+  });
   const MT = '<svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const CK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   // ---------------------------------------------------------------- metric order: drag or ↑↓ (Metrics menu, Format → Metrics)

@@ -1,7 +1,7 @@
 {
   "name": "How-to Guide",
   "manifestName": "HowToGuide",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "dashboard",
   "description": "An animated, step-by-step guide that plays inside the dashboard: the real extension with sample data, a cursor, highlights and captions, in four chapters. D360 brand colors. Also opens from the ? button of the KPI Table.",
   "entry": "index.html",

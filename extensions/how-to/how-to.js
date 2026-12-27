@@ -9,7 +9,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const q = new URLSearchParams(location.search);
-  const dialog = q.get('dialog') === '1';
+  const dialog = q.get('dialog') === '1'; const inline = q.get('inline') === '1'; // inline: played over the KPI Table itself
   const ICON = {
     pause: '<svg viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" rx="1" fill="currentColor"/></svg>',
     play: '<svg viewBox="0 0 16 16"><path d="M4.5 2.8v10.4l8.3-5.2z" fill="currentColor"/></svg>',
@@ -24,7 +24,7 @@
   async function start () {
     // outside Tableau (or in a browser preview) initialize never answers: don't wait for it
     try {
-      const init = dialog ? tableau.extensions.initializeDialogAsync() : tableau.extensions.initializeAsync();
+      const init = inline ? null : dialog ? tableau.extensions.initializeDialogAsync() : tableau.extensions.initializeAsync();
       await Promise.race([init, new Promise((r) => setTimeout(r, 2500))]);
     } catch (e) { /* the guide also runs on its own (preview, or outside Tableau) */ }
     let id = q.get('guide');
@@ -33,8 +33,8 @@
     $('title').textContent = guide.title; $('sub').textContent = guide.sub || '';
     $('chaps').innerHTML = guide.chapters.map((c, i) => `<button type="button" data-ch="${i}"><b>${i + 1}</b>${c.name}</button>`).join('');
     $('restart').innerHTML = ICON.restart;
-    $('close').hidden = !dialog;
-    $('close').onclick = () => { try { tableau.extensions.ui.closeDialog(''); } catch (e) { window.close(); } };
+    $('close').hidden = !(dialog || inline);
+    $('close').onclick = () => { if (inline) { window.parent.postMessage('howto-close', location.origin); return; } try { tableau.extensions.ui.closeDialog(''); } catch (e) { window.close(); } };
     $('chaps').onclick = (e) => { const b = e.target.closest('[data-ch]'); if (b) play(+b.dataset.ch); };
     $('play').onclick = () => setPaused(!paused);
     $('over').onclick = () => setPaused(!paused);

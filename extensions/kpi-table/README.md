@@ -26,6 +26,7 @@ A premium metric table: one **row per measure**, one **column per period**. Tabl
 - **Look**: title and icon, cell size and corner radius, frame, up / down colors, tooltip, fonts, background.
 
 ## Version history
+- **1.5.2**: **How to use** now plays the guide over the table itself, not in a pop-up window, so no web address shows. Close brings the table back as it was.
 - **1.5.1**: the help button is now a clear **ⓘ How to use** button (it was a small ? icon).
 - **1.5.0**: **How-to guide**: a help button (top right) opens the How-to Guide in a Tableau dialog, an animated walkthrough of this table with sample data in D360 colours (Read it · Choose · Focus · Dig in). Format → Viewer buttons → Help button turns it off.
 - **1.4.0**: **Same days in every period**: a "Full months | Same days 1–24" button compares December 1–24 with November 1–24, October 1–24…; switch back for full months. It sets a Tableau parameter (e.g. *Period Basis*: Full month / Same days) and one calc filter keeps those days, so the numbers stay exact (unique counts too). Past columns are marked "1–24". Format → Table → Same days in every period has the step-by-step setup.
