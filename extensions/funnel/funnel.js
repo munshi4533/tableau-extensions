@@ -16,7 +16,7 @@
     autoSize: true, // boxes, numbers and rings grow when the zone is bigger
     progress: 'side', // side (two bars side by side) | stack (one under the other) | ring (two small rings) | text (drop as text)
     arrows: 'drop', // drop (−386.5K) | step (18.6%) | none
-    values: 'auto', // auto (short when the box is narrow) | full (474,765) | short (474.8K)
+    values: 'auto', // auto (short when the box is narrow) | full (120,000) | short (120K)
     layout: 'auto', // auto (row; a column in a tall narrow zone) | row | column
     colorMode: 'palette', // progress bars / rings: palette (a color per stage) | single
     color: '#2a78d6',

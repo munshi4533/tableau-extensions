@@ -2,7 +2,7 @@
 /* global MockTableau */
 (function () {
   const STAGES = ['Responsible lending', 'Income details', 'Medical condition', 'Scoring', 'Originating', 'Contract agreed', 'Commodity buy agreed', 'Contract signed', 'Ownership transferred', 'Disbursed'];
-  const REACHED = [591405, 452300, 418900, 401200, 176400, 141800, 136900, 131200, 127500, 124100];
+  const REACHED = [150000, 121000, 110000, 104000, 58000, 47000, 44500, 42000, 40500, 39000];
   const SPLIT = [[0.02, 0.38, 0.60], [0.10, 0.45, 0.45], [0.55, 0.20, 0.25], [0.86, 0.09, 0.05], [0.30, 0.55, 0.15], [0.05, 0.75, 0.20], [0.03, 0.72, 0.25], [0.02, 0.70, 0.28], [0.02, 0.73, 0.25]];
   const SUBS = {
     'Affordability/Dbr': [['Dbr Breach - No Mortgage', 0.38], ['Dbr Breach - Include Mortgage', 0.22], ['Dbr - Credit Card', 0.18], ['Inputted Info And Expenses', 0.14], ['Approved Amount Less Than Product Min Amount', 0.08]],
@@ -28,8 +28,8 @@
       add(s, i + 1, 'Cancelled', null, null, d * can);
       add(s, i + 1, 'In progress', null, null, d * prog);
     });
-    add('Disbursed', 10, 'Disbursed', null, null, REACHED[9] - 3460);
-    add('Disbursed', 10, 'Cancelled after disbursement', null, null, 3460);
+    add('Disbursed', 10, 'Disbursed', null, null, REACHED[9] - 1200);
+    add('Disbursed', 10, 'Cancelled after disbursement', null, null, 1200);
     if (opts.shuffle) data.sort((a, b) => String(a[0].value).localeCompare(String(b[0].value)));
     const encodings = [{ id: 'stage', field: M.field('furthest_stage') }, { id: 'outcome', field: M.field('outcome') }, { id: 'count', field: M.field('CNTD(id)') }];
     if (!opts.noReason) encodings.push({ id: 'reason', field: M.field('reject_reason') }, { id: 'reason', field: M.field('reject_sub_reason') });

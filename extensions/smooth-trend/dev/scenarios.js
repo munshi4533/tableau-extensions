@@ -98,10 +98,10 @@ MockTableau.scenario('ordinal', (M) => {
 });
 
 MockTableau.scenario('overdraft', (M) => {
-  // all-negative daily balance, like an overdraft: -3.67M drifting to -3.84M
+  // all-negative daily balance drifting lower (made-up numbers)
   const columns = ['snap_dt', 'SUM(rtl_od_bal)'];
   const data = [];
-  let v = -3670000;
+  let v = -2000000;
   for (let i = 0; i < 33; i++) {
     const d = new Date(Date.UTC(2026, 9, 1 + i));
     v += -5200 - Math.max(0, Math.sin(i / 3)) * 9000 + (i === 25 ? 15000 : 0);
@@ -127,10 +127,10 @@ MockTableau.scenario('target', (M) => {
 });
 
 MockTableau.scenario('overdraftYear', (M) => {
-  // 306 days, -2.74M stepping down to -3.84M (like the real OD Total sheet)
+  // 306 days, negative and stepping down (made-up numbers)
   const columns = ['snap_dt', 'SUM(Total Overdrawn Amount (SAR))'];
   const data = [];
-  let v = -2740000;
+  let v = -1500000;
   for (let i = 0; i < 306; i++) {
     const d = new Date(Date.UTC(2026, 0, 1 + i));
     v += -3600 + Math.sin(i / 2.3) * 2500 + (i % 40 === 20 ? -120000 : 0);
