@@ -23,8 +23,8 @@
     const data = [];
     periods.forEach((p) => segs.forEach((s, si) => {
       const share = segs.length === 1 ? 1 : (si === 0 ? 0.62 : 0.38 / (segs.length - 1));
-      const c = Math.max(1, 30 * Math.pow(700, p.f) * share * p.part * (0.85 + r() * 0.3));
-      const tx = c * (1.1 + r() * 0.2); const amt = c * (5600 - p.f * 2500) * (0.9 + r() * 0.2);
+      const c = Math.max(1, 900 * Math.pow(6, p.f) * share * p.part * (0.85 + r() * 0.3));
+      const tx = c * (1.1 + r() * 0.2); const amt = c * (4200 + p.f * 900) * (0.9 + r() * 0.2);
       const n = (v) => M.dv(v, v, Math.round(v).toLocaleString('en-US'));
       const d = (v, k) => M.dv(v, v, v.toFixed(k));
       const pc = (v) => M.dv(v, v, (v * 100).toFixed(1) + '%');
@@ -43,9 +43,9 @@
   MockTableau.scenario('tenor', (M) => {
     const t = (v) => M.dv(v, v, v); const n = (v) => M.dv(v, v, Math.round(v).toLocaleString('en-US'));
     const B = ['60+ Months', 'Unknown', '36 to 60 Months', '12 to 24 Months', '3 to 9 Months'];
-    const W = { '60+ Months': 0.01, Unknown: 0.02, '36 to 60 Months': 0.55, '12 to 24 Months': 0.3, '3 to 9 Months': 0.12 };
+    const W = { '60+ Months': 0.08, Unknown: 0.04, '36 to 60 Months': 0.36, '12 to 24 Months': 0.32, '3 to 9 Months': 0.2 };
     const data = []; const now = new Date();
-    for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); const lab = `${MON[d.getUTCMonth()]}-${d.getUTCFullYear()}`; B.forEach((b) => { const loans = 10000 * (1 + (5 - i) * 0.2) * W[b]; data.push([t(lab), t(b), n(loans), n(loans * 47000)]); }); }
+    for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); const lab = `${MON[d.getUTCMonth()]}-${d.getUTCFullYear()}`; B.forEach((b) => { const loans = 3000 * (1 + (5 - i) * 0.2) * W[b]; data.push([t(lab), t(b), n(loans), n(loans * 31000)]); }); }
     return {
       columns: ['Formatted Date', 'Dimension 2', 'AGG(Total Disbursed Loans)', 'AGG(Total Disbursed Amount (SAR))'], types: ['string', 'string', 'float', 'float'], data,
       params: [{ name: 'Dimension 2 Selector', value: 'Tenor Bucket', list: ['All', 'Tenor Bucket', 'Product'] }, { name: 'Dimension 3 Selector', value: 'All', list: ['All', 'Gender', 'Region'] }, { name: 'Dimension 1 Selector', value: 'All', list: ['All', 'Nationality', 'Channel'] }, { name: 'Date Duration', value: 'Monthly', list: ['Monthly', 'Weekly', 'Daily', 'Quarterly', 'Yearly'] }],

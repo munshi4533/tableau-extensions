@@ -5,7 +5,7 @@
   // daily balances per account, 1 Dec 2025 – 3 Dec 2026
   function series () {
     const r = rng(3); const out = [];
-    let ca = 0.86e9; let ms = 1.75e9; let ds = 0.42e9; let pc = 14e6; let co = 25e6;
+    let ca = 0.30e9; let ms = 0.24e9; let ds = 0.16e9; let pc = 12e6; let co = 48e6;
     const days = []; for (let t = Date.UTC(2025, 11, 1); t <= Date.UTC(2026, 11, 3); t += 864e5) days.push(t);
     const N = days.length;
     days.forEach((t, i) => {
@@ -19,7 +19,7 @@
   }
   const ACC = ['SUM(Current Account )', 'SUM(Monthly Savings Account)', 'SUM(Daily Savings Account)', 'SUM(Prepaid Cards )', 'SUM(Corporate Balance)'];
   const fmt = (v) => Math.round(v).toLocaleString('en-US');
-  // as on the dashboard: every account its own measure, one row per day
+  // every account its own measure, one row per day
   MockTableau.scenario('accounts', (M) => {
     const columns = ['DAY(Snapshot Dt)', ...ACC];
     const data = series().map(({ d, v }) => [M.dv(M.iso(d), d, M.fmtDay(d)), ...v.map((x) => M.dv(x, x, fmt(x)))]);

@@ -12,11 +12,13 @@ Usage:
   python3 tools/build.py <github-user>   # also saves it into repo.json
 """
 import base64
+import hashlib
 import html
 import json
 import pathlib
 import re
 import sys
+import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EXT_DIR = ROOT / 'extensions'
@@ -174,11 +176,6 @@ def build_previews(m):
         (dev / name).write_text(out)
 
 
-def guide_link(m):
-    # extensions/<id>/guide.html: a "How to use" page for the team
-    return f'<a class="btn" href="extensions/{esc(m["id"])}/guide.html">How to use</a>\n          ' if (EXT_DIR / m['id'] / 'guide.html').exists() else ''
-
-
 CATS = ['Trends over time', 'KPIs', 'Tables', 'Rankings & breakdowns', 'Funnels & flows', 'Guides']
 PICK = [  # "which one should I use?" → extension ids
     ('A measure over time, split by a dimension (stacked / 100%)', 'time-chart'),
@@ -201,112 +198,50 @@ PICK = [  # "which one should I use?" → extension ids
 
 
 def landing(exts, repo):
-    base = f"https://{repo['githubUser']}.github.io/{repo['repoName']}"
+    """index.html = tools/landing.html filled in: an index on the left, one big sample per extension on the right.
+    A click on a picture runs that sample in place (dev/preview.html in a frame, same scenario and settings as the picture)."""
+    host = f"https://{repo['githubUser']}.github.io"
     byid = {m['id']: m for m in exts}
-    order = sorted(exts, key=lambda m: (CATS.index(m.get('gallery', {}).get('category')) if m.get('gallery', {}).get('category') in CATS else 99, m['name']))
-    cards = []
+    picks = [i for _, i in PICK]
+    cat_of = lambda m: m.get('gallery', {}).get('category', 'Other')
+    rank = lambda m: (CATS.index(cat_of(m)) if cat_of(m) in CATS else 99, picks.index(m['id']) if m['id'] in picks else 99, m['name'])
+    order = sorted(exts, key=rank)
+    heights = json.loads((ROOT / 'tools' / 'gallery_heights.json').read_text())   # picture heights (default 560)
+    cards, index, last = [], [], None
     for m in order:
-        g = m.get('gallery', {})
-        cat = g.get('category', 'Other')
-        shot = (EXT_DIR / m['id'] / 'sample.jpg').exists()
-        prev = f"extensions/{esc(m['id'])}/dev/preview.html"
-        img = f'<a class="shot" href="{prev}" title="Open the live preview"><img loading="lazy" src="extensions/{esc(m["id"])}/sample.jpg?v={esc(m["version"])}" alt="{esc(m["name"])} sample" /></a>' if shot else ''
-        shelves = ''.join(f'<span class="shelf">{esc(e.get("name", e["id"]))}</span>' for e in m.get('encodings', []))
-        cards.append(f'''    <article class="card" data-cat="{esc(cat)}" data-text="{esc((m['name'] + ' ' + g.get('bestFor', '') + ' ' + m.get('description', '')).lower())}" id="{esc(m['id'])}">
-      {img}
-      <div class="body">
-        <div class="top"><h2>{esc(m['name'])}</h2><span class="ver">v{esc(m['version'])}</span><span class="cat">{esc(cat)}</span></div>
-        <p class="best">{esc(g.get('bestFor', ''))}</p>
-        <div class="shelves"><span class="lbl">Shelves</span>{shelves}</div>
-        <details><summary>More</summary><p>{esc(m.get('description', ''))}</p></details>
-        <div class="links">
-          <a class="btn" href="{prev}">Live preview</a>
-          <a href="manifests/{esc(m['manifestName'])}.trex" download>Download .trex</a>
-          {guide_link(m)}
+        g = m.get('gallery', {}); i = esc(m['id']); name = esc(m['name']); cat = cat_of(m)
+        q = {k: v for k, v in (('scenario', g.get('scenario')), ('cfg', json.dumps(g['cfg'], separators=(',', ':')) if g.get('cfg') else None)) if v}
+        prev = f"extensions/{i}/dev/preview.html" + (esc('?' + urllib.parse.urlencode(q)) if q else '')
+        h = heights.get(m['id'], 560)
+        pic = EXT_DIR / m['id'] / 'sample.jpg'
+        stamp = hashlib.md5(pic.read_bytes()).hexdigest()[:8] if pic.exists() else ''   # a new picture = a new address, so browsers never show an old one
+        text = esc(' '.join([m['name'], cat, g.get('bestFor', ''), m.get('description', '')] + [q for q, x in PICK if x == m['id']]).lower())
+        shelves = ''.join(f'<tr><th scope="row">{esc(e.get("name", e["id"]))}</th><td>{esc(e.get("tooltip", ""))}</td></tr>' for e in m.get('encodings', []))
+        setup = f'<details class="setup"><summary>What goes on each shelf</summary><table>{shelves}</table></details>' if shelves else ''
+        page = next((g for g in (f"guides/{m['id']}.html", f"extensions/{m['id']}/guide.html") if (ROOT / g).exists()), None)   # tools/guides.js writes guides/
+        guide = f'<a href="{esc(page)}">How to use, with pictures</a>' if page else ''
+        if cat != last:
+            index.append(f'<h2 class="cat">{esc(cat)}</h2>'); last = cat
+        index.append(f'<a href="#{i}" data-for="{i}">{name}</a>')
+        cards.append(f'''      <article class="ext" id="{i}" data-text="{text}">
+        <header><h2>{name}</h2><span class="ver">v{esc(m['version'])}</span></header>
+        <p class="best">{esc(g.get('bestFor', '') or m.get('description', ''))}</p>
+        <div class="stage" style="--h:{h}">
+          <a class="shot" href="{prev}" aria-label="Run the {name} sample here"><img src="extensions/{i}/sample.jpg?v={stamp}" width="1000" height="{h}" alt="{name} with sample data"{' loading="lazy"' if cards else ''} /><span class="play">Try it here</span></a>
         </div>
-      </div>
-    </article>''')
-    picks = ''.join(f'<li><span>{esc(q)}</span><a href="#{esc(i)}">{esc(byid[i]["name"])}</a></li>' for q, i in PICK if i in byid)
-    chips = '<button type="button" class="chip on" data-c="">All</button>' + ''.join(f'<button type="button" class="chip" data-c="{esc(c)}">{esc(c)}</button>' for c in CATS if any(m.get('gallery', {}).get('category') == c for m in exts))
-    return f'''<!DOCTYPE html>
-<!-- GENERATED by tools/build.py. Do not edit by hand. Pictures: node tools/gallery_shots.js -->
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tableau Viz Extensions · gallery</title>
-  <style>
-    :root {{ --ink: #101114; --ink2: #565a63; --ink3: #8c9099; --line: #e6e8ec; --accent: #3156d3; --bg: #f6f6f3; --card: #fff; --soft: #f2f3f6; }}
-    * {{ box-sizing: border-box; }}
-    body {{ margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }}
-    main {{ max-width: 1240px; margin: 0 auto; padding: 34px 18px 60px; }}
-    h1 {{ font-size: 28px; margin: 0 0 2px; letter-spacing: -.01em; }}
-    .lead {{ color: var(--ink2); margin: 0 0 20px; }}
-    .bar {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 5; }}
-    .search {{ flex: 1 1 240px; max-width: 360px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; }}
-    .chip {{ font: inherit; font-size: 13px; border: 0; background: var(--soft); color: var(--ink2); padding: 6px 12px; border-radius: 999px; cursor: pointer; }}
-    .chip.on {{ background: var(--ink); color: #fff; }}
-    .grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }}
-    .card {{ background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 2px rgba(16,17,20,.04); }}
-    .card[hidden] {{ display: none; }}
-    .shot {{ display: block; aspect-ratio: 1000 / 560; background: #fafafa; border-bottom: 1px solid var(--line); overflow: hidden; }}
-    .shot img {{ width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; transition: transform .25s; }}
-    .shot:hover img {{ transform: scale(1.03); }}
-    .body {{ padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }}
-    .top {{ display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }}
-    h2 {{ font-size: 17px; margin: 0; }}
-    .ver {{ font-size: 12px; color: var(--ink3); }}
-    .cat {{ margin-left: auto; font-size: 11px; font-weight: 600; color: var(--accent); background: #e8edfb; padding: 2px 8px; border-radius: 999px; }}
-    .best {{ margin: 0; color: var(--ink2); }}
-    .shelves {{ display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 11.5px; }}
-    .shelves .lbl {{ color: var(--ink3); margin-right: 2px; }}
-    .shelf {{ background: var(--soft); border-radius: 6px; padding: 1px 7px; color: var(--ink2); }}
-    details {{ font-size: 12.5px; color: var(--ink2); }}
-    details summary {{ cursor: pointer; color: var(--ink3); }}
-    details p {{ margin: 6px 0 0; }}
-    .links {{ display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: auto; padding-top: 4px; }}
-    .links a {{ color: var(--accent); text-decoration: none; font-weight: 500; font-size: 13px; }}
-    .links a.btn {{ background: var(--accent); color: #fff; padding: 6px 12px; border-radius: 8px; }}
-    .pick {{ background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin: 0 0 22px; }}
-    .pick h3 {{ margin: 0 0 8px; font-size: 15px; }}
-    .pick ul {{ list-style: none; margin: 0; padding: 0; columns: 2 380px; column-gap: 28px; }}
-    .pick li {{ display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--line); break-inside: avoid; font-size: 13px; }}
-    .pick li span {{ color: var(--ink2); }}
-    .pick li a {{ color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap; }}
-    .how {{ margin-top: 30px; color: var(--ink2); }}
-    code {{ background: var(--soft); padding: 1px 5px; border-radius: 4px; }}
-    .card:target {{ outline: 3px solid var(--accent); outline-offset: 2px; }}
-  </style>
-</head>
-<body>
-  <main>
-    <h1>Tableau Viz Extensions</h1>
-    <p class="lead">{len(exts)} extensions · Tableau 2024.2+ (Desktop, Server, Cloud) · every picture is the live preview with sample data: click it to try the buttons.</p>
-    <section class="pick"><h3>Which one should I use?</h3><ul>{picks}</ul></section>
-    <div class="bar"><input class="search" id="q" type="search" placeholder="Search: funnel, balance, table, MTD…" />{chips}</div>
-    <div class="grid" id="grid">
-{chr(10).join(cards)}
-    </div>
-    <section class="how">
-      <h3>How to use</h3>
-      <ol>
-        <li>Download the <code>.trex</code> file of the extension.</li>
-        <li>In a worksheet, open the mark-type dropdown on the Marks card → <b>Viz Extensions → Add Extension → Access Local Viz Extensions</b> and pick the file.</li>
-        <li>Tableau Server / Cloud: an admin adds <code>{esc(base.split('/' + repo['repoName'])[0])}</code> to the allowed extensions list.</li>
-      </ol>
-    </section>
-  </main>
-  <script>
-    (function () {{
-      var q = document.getElementById('q'); var cat = '';
-      function apply () {{ var t = q.value.trim().toLowerCase(); document.querySelectorAll('.card').forEach(function (c) {{ c.hidden = (cat && c.dataset.cat !== cat) || (t && c.dataset.text.indexOf(t) < 0); }}); }}
-      q.addEventListener('input', apply);
-      document.querySelectorAll('.chip').forEach(function (b) {{ b.addEventListener('click', function () {{ cat = b.dataset.c; document.querySelectorAll('.chip').forEach(function (x) {{ x.classList.toggle('on', x === b); }}); apply(); }}); }});
-    }})();
-  </script>
-</body>
-</html>
-'''
+        <div class="actions">
+          <a class="btn" href="manifests/{esc(m['manifestName'])}.trex" download>Download .trex</a>
+          <button type="button" class="try" data-on="Show the picture" data-off="Try it here">Try it here</button>
+          <a href="{prev}" target="_blank" rel="noopener">Open full screen</a>
+          {guide}
+        </div>
+        {setup}
+      </article>''')
+    chooser = ''.join(f'<li><a href="#{esc(i)}"><span>{esc(q)}</span><b>{esc(byid[i]["name"])}</b></a></li>' for q, i in PICK if i in byid)
+    out = (ROOT / 'tools' / 'landing.html').read_text()
+    for k, v in {'COUNT': str(len(exts)), 'INDEX': '\n        '.join(index), 'CARDS': '\n'.join(cards), 'CHOOSER': chooser, 'HOST': esc(host), 'REPO': esc(f"https://github.com/{repo['githubUser']}/{repo['repoName']}")}.items():
+        out = out.replace('{{' + k + '}}', v)
+    return out
 
 
 def main():

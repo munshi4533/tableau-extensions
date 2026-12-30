@@ -8,12 +8,12 @@
   const N_ = (v) => Math.round(v).toLocaleString('en-US');
   const P_ = (v) => (v * 100).toFixed(2) + '%';
   const BANK = [
-    ['SUM(Deposit Balance)', (i, d, r) => 3.2e9 + i * 4.2e6 + Math.sin(i / 9) * 6e7 + r() * 3e7, M_],
-    ['SUM(Incoming Funds)', (i, d, r) => (d.getUTCDate() >= 24 && d.getUTCDate() <= 28 ? 2.6e8 : 1.15e8) * (1 + i / 900) * (0.85 + r() * 0.3), M_],
-    ['SUM(Outgoing Funds)', (i, d, r) => (d.getUTCDate() >= 25 ? 2.3e8 : 1.05e8) * (1 + i / 1000) * (0.85 + r() * 0.3), M_],
+    ['SUM(Deposit Balance)', (i, d, r) => 6.0e8 + i * 5e5 + Math.sin(i / 9) * 1.2e7 + r() * 6e6, M_],
+    ['SUM(Incoming Funds)', (i, d, r) => (d.getUTCDate() >= 24 && d.getUTCDate() <= 28 ? 4.4e7 : 2.1e7) * (1 + i / 900) * (0.85 + r() * 0.3), M_],
+    ['SUM(Outgoing Funds)', (i, d, r) => (d.getUTCDate() >= 25 ? 3.9e7 : 1.9e7) * (1 + i / 1000) * (0.85 + r() * 0.3), M_],
     ['AVG(Funding Ratio)', (i, d, r) => 0.42 + i / 6000 + r() * 0.02, P_],
     ['SUM(New Customers)', (i, d, r) => Math.round(900 + r() * 500), N_],
-    ['SUM(Active Customers)', (i, d, r) => Math.round(410000 + i * 350 + r() * 3000), N_],
+    ['SUM(Active Customers)', (i, d, r) => Math.round(90000 + i * 60 + r() * 900), N_],
     ['SUM(Churned Customers)', (i, d, r) => Math.round(90 + r() * 60), N_],
     ['SUM(Transaction Amount (SAR))', (i, d, r) => 3.8e7 * (1 + i / 700) * wk(d) * (0.85 + r() * 0.3), M_],
     ['SUM(No of Transactions)', (i, d, r) => Math.round(310000 * (1 + i / 800) * wk(d) * (0.85 + r() * 0.3)), N_],

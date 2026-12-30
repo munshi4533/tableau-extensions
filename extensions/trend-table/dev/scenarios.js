@@ -3,13 +3,13 @@
 (function () {
   function rng (seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
   const TYPES = [
-    ['Incoming Funds', [['Topup', 62000], ['RTGS Transfer', 2100], ['IPS Transfer', 118000], ['International Incoming Transfer', 560]]],
-    ['Outgoing Bank Transfer', [['RTGS Transfer', 900], ['IPS Transfer', 99000]]],
-    ['Mada Card Transactions', [['ATM Withdrawal', 10500], ['E-Commerce Purchase', 108000], ['Point of Sale Purchase', 380000]]],
-    ['Visa Card Transactions', [['ATM Withdrawal', 4200], ['E-Commerce Purchase', 47000], ['Point of Sale Purchase', 51000]]],
-    ['International Transfer', [['Outbound Remittance', 33000]]],
-    ['Sadad Payments', [['Bill Payment', 6000]]],
-    ['Internal Transfer', [['Between D360 Accounts', 59000]]]
+    ['Incoming Funds', [['Topup', 8200], ['RTGS Transfer', 1400], ['IPS Transfer', 9600], ['International Incoming Transfer', 900]]],
+    ['Outgoing Bank Transfer', [['RTGS Transfer', 1100], ['IPS Transfer', 7300]]],
+    ['Mada Card Transactions', [['ATM Withdrawal', 5200], ['E-Commerce Purchase', 6400], ['Point of Sale Purchase', 14500]]],
+    ['Visa Card Transactions', [['ATM Withdrawal', 1300], ['E-Commerce Purchase', 3900], ['Point of Sale Purchase', 2800]]],
+    ['International Transfer', [['Outbound Remittance', 2400]]],
+    ['Sadad Payments', [['Bill Payment', 3100]]],
+    ['Internal Transfer', [['Between Own Accounts', 4500]]]
   ];
   const CHANNELS = [['App', 0.82], ['Web', 0.18]];
   // daily retail transactions, 1 Oct – today, by Type › Sub Type (and a Channel filter)
