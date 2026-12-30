@@ -68,5 +68,14 @@
       encodings: [{ id: 'period', field: M.field('Formatted Date') }, { id: 'metrics', field: M.field('AGG(No. of Transacting Customers)') }, { id: 'metrics', field: M.field('AGG(Transfer Amount (SAR))') }, { id: 'breakdown', field: M.field('Dimension 1') }, { id: 'breakdown', field: M.field('Dimension 2') }]
     };
   });
+  // short number formats (K / M / B): the tooltip shows the full amount
+  MockTableau.scenario('short', (M) => {
+    const t = (v) => M.dv(v, v, v); const L = ['Oct-2026', 'Nov-2026', 'Dec-2026'];
+    const R = [['Customers', [226412, 234100, 198765], (v) => Math.round(v / 1e3) + 'K'], ['Amount (SAR)', [821456789.4, 1172345678.9, 1034567890.1], (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : Math.round(v / 1e6) + 'M')],
+      ['Spread', [5912345.67, 6312345.2, 4123456], (v) => 'SAR ' + (v / 1e6).toFixed(1) + ' Mn'], ['Net flow', [-1234567, 2345678, -345678], (v) => (v < 0 ? '-' : '') + 'SAR ' + (Math.abs(v) / 1e6).toFixed(1) + 'M'],
+      ['In millions', [1.234567, 2.345678, 3.1], (v) => v.toFixed(1) + ' Mn'], ['Rate', [0.444, 0.518, 0.534], (v) => (v * 100).toFixed(1) + '%'], ['Per customer', [2.7412, 2.5, 2.52], (v) => v.toFixed(2)], ['Average', [3628.4, 3736.2, 4400], (v) => Math.round(v).toLocaleString('en-US')]];
+    return { columns: ['Formatted Date'].concat(R.map((r) => `AGG(${r[0]})`)), types: ['string'].concat(R.map(() => 'float')), data: L.map((l, i) => [t(l)].concat(R.map((r) => M.dv(r[1][i], r[1][i], r[2](r[1][i]))))),
+      encodings: [{ id: 'period', field: M.field('Formatted Date') }].concat(R.map((r) => ({ id: 'metrics', field: M.field(`AGG(${r[0]})`) }))) };
+  });
   MockTableau.scenario('empty', () => ({ columns: [], data: [], encodings: [] }));
 })();

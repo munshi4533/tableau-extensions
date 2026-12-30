@@ -468,6 +468,16 @@
     if (f === 'full' || f === 'tableau') return x.text || nf(Math.abs(x.v) < 10 && x.v % 1 ? 2 : 0).format(x.v);
     return compactNum(x.v, m.unit);
   }
+  // the full amount behind a shortened number (1.17B, SAR 873M, 1.2 Mn, 226K), for the tooltip; null when the cell already shows it in full
+  const SCALE = { k: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, mio: 1e6, mil: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9, t: 1e12, tn: 1e12, trillion: 1e12 };
+  function fullText (m, x) {
+    if (isPct(m)) return null;
+    const p = valText(m, x).match(/^[\s\-−(]*([^\d.\-−(]*)[\-−(]?([\d.,]+)\s*([a-z]+)\.?(.*)$/i); const f = p && SCALE[p[3].toLowerCase()];
+    if (!f) return null;
+    let v = x.v; const seen = parseFloat(p[2].replace(/,/g, ''));
+    if (seen && Math.abs(v) < seen * 2) { if (Math.abs(Math.abs(v) - seen) < 1e-9) return null; v *= f; } // the calculation itself is already in millions; already rounded = the full amount isn't known
+    return (v < 0 ? '−' : '') + p[1] + new Intl.NumberFormat('en-US', { maximumFractionDigits: Math.abs(v) < 1000 ? 2 : 0 }).format(Math.abs(v)) + p[4].replace(/\)\s*$/, '');
+  }
 
   // ================================================================ render
   let drawn = { w: 0, h: 0 }; let CUR = null; let lastColsKey = '';
@@ -853,7 +863,9 @@
     const oth = bk === OTHERS; const T = CUR.tops && CUR.tops.get(m.id);
     let html = `<div class="kt-tt-head">${esc(mName(m))}</div><div class="kt-tt-sub">${esc(model.cols[col].label)}${part ? (CUR.same && model.kind === 'month' ? ` (${esc(sameTag(model.kind))})` : ` (${esc(CUR.partialTag)}, not complete)`) : ''}${bk ? ' · ' + esc(oth ? `Others: the ${T ? T.rest : ''} rows outside the top ${vTop()}, added up` : bk) : ''}</div>`;
     if (CUR.same && !part) html += `<div class="kt-tt-sub">Same days as the current ${esc(model.kind)}: ${esc(sameTag(model.kind))}</div>`;
-    html += row('Value', `<b>${esc(valText(m, x))}</b>`);
+    const full = fullText(m, x);
+    html += row('Value', `<b>${esc(full || valText(m, x))}</b>`);
+    if (full) html += row('Shown in the table as', esc(valText(m, x)));
     html += vs(CUR.prevOf(col)); html += vs(CUR.lyOf(col));
     if (!part) {
       const vals = model.order.filter((cc) => !(CUR.partial && cc === CUR.lastIdx)).map((cc) => cell(m, bk, cc)).filter(Boolean).map((y) => y.v);
